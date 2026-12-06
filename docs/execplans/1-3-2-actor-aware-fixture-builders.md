@@ -5,35 +5,39 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT
+Status: DRAFT (revision 2, reconciled with `main` at `18f195b`)
 
 Approval: not yet approved. Implementation must not begin until the user
 explicitly approves this plan or requests revisions.
 
-Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md`
-§1.3.2. Requires roadmap item 1.3.1, which is complete.
+Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md` §1.3.2
+(line 114 at the reconciled revision). Requires roadmap item 1.3.1, which is
+complete.
+
+Reading rule: every section except `Superseded history` is operative. Where an
+earlier revision said something different, the earlier text has been removed
+from the operative sections and summarized in `Superseded history`, with a
+pointer to its replacement. Nothing in `Superseded history` is a requirement.
 
 ## Purpose / big picture
 
 Simulacat Core simulates the GitHub REST and GraphQL APIs from seeded state.
 Today a test author seeds that state by handwriting an `initialState` object
-literal and passing it to `simulation({initialState})`. Every test repeats the
-same `users`, `organizations`, `repositories`, `branches`, and `blobs` arrays,
-and nothing checks that the pieces agree with each other. An issue can name an
-author who was never seeded. A pull request can name a head SHA that has no
-commit row (`tests/rest-request-urls.test.ts` lines 66-74 does exactly this). A
-branch row and its `refs/heads/...` ref row can carry different SHAs. Many
-schema defaults are drawn from Faker (a random fake-data library), so two runs
-of the same test produce different SHAs, timestamps, emails, and identifiers,
-even for state the test never mentions, such as the GitHub App installation the
+literal and passing it to `simulation({initialState})`. Nothing checks that the
+pieces agree with each other. An issue can name an author who was never seeded.
+A pull request can name a head SHA that has no commit row
+(`tests/rest-request-urls.test.ts` lines 66-74 does exactly this). A branch row
+and its ref row can carry different SHAs. Many schema defaults are drawn from
+Faker (a random fake-data library) or the wall clock, so two runs of the same
+test produce different SHAs, timestamps, emails, and identifiers, even for
+state the test never mentions, such as the GitHub App installation that the
 schema invents for every organization.
 
 The package already exports six thin builders (`buildRepositoryFixture` and
-friends in `src/store/builders.ts`), but each one only validates a single
-entity against its schema. They do not compose into a coherent seeded state,
-they know nothing about actors, and one of them (`buildRefFixture`) produces
-output that changes its own store key when it is fed back into `initialState`
-(see `Surprises & discoveries`).
+friends in `src/store/builders.ts`). Each validates one entity against its
+schema. They do not compose into a coherent seeded state and know nothing about
+actors. One of them, `buildRefFixture`, produces output whose store key changes
+when it is fed back into `initialState` (see `Surprises & discoveries`).
 
 After this change, a test author can write:
 
@@ -58,21 +62,27 @@ const app = simulation({initialState});
 
 Before the simulator starts, the builder guarantees four things. Every actor
 named by a fixture (repository owner, organization member, issue author, pull
-request author, commit author) is seeded. Issues and pull requests share one
-number sequence per repository, as on GitHub. Every branch and tag has a
-matching ref row and commit row with the same SHA. Building the same scenario
-twice yields identical state, both before and after the simulator's own schema
-parse. The handles it returns carry canonical coordinates (login, `owner/name`,
-number, branch name) and can be turned into request headers that select that
-actor through the existing `x-simulacat-actor` header.
+request author) is seeded. Issues and pull requests share one number sequence
+per repository, as on GitHub. Every branch and tag has a matching ref row and
+commit row with the same SHA. Building the same scenario twice yields identical
+state before parsing, after the simulator's schema parse, and after conversion
+to the indexed store. The handles it returns carry canonical coordinates (login,
+`owner/name`, number, branch name) and convert into the request header that
+selects that actor through the existing `x-simulacat-actor` header.
+
+Two small rules that the builder depends on are also corrected and proven for
+all inputs with a formal prover: how a Git ref name is canonicalized (the
+source of the `buildRefFixture` defect), and how the next issue or pull request
+number is allocated.
 
 Observable success: the new Gherkin feature
 `features/actor-aware-fixtures.feature` starts a real simulator from a built
-scenario and proves, over HTTP, that GraphQL `viewer`, REST `/user`, REST issue
-and pull request reads, and REST ref reads all agree with the handles. A new
-users-guide example installs the packed package into a throwaway consumer,
-type-checks it against the published declarations, and runs it. An existing
-hand-seeded test is migrated to the builder as an ergonomics check.
+scenario and shows, over HTTP, that GraphQL `viewer`, REST `/user`, REST issue
+and pull request reads, and REST and GraphQL ref reads all agree with the
+handles. A new users-guide example installs the packed package into a throwaway
+consumer, type-checks it against the published declarations, and runs it. An
+existing hand-seeded test is migrated to the builder. `make prove` reports
+every proof target verified by Dafny.
 
 ## Constraints
 
@@ -80,407 +90,710 @@ Hard invariants. Violating any of them requires escalation, not a workaround.
 
 - `C1` Boundary direction. Modules under `src/fixtures/` may directly import
   only: other `src/fixtures/` modules; `src/store/entities.ts`,
-  `src/store/entities/*.ts`, and `src/store/keys.ts` (schemas, types, and key
-  helpers); type-only imports and the exported header constants from
+  `src/store/entities/*.ts`, and `src/store/keys.ts` (schemas, types, kernels,
+  and key helpers); type-only imports and the exported header constant from
   `src/store/actors.ts`; `zod`; and `node:crypto`. They must not directly import
   `express`, `starfx`, `@simulacrum/foundation-simulator`, `@faker-js/faker`,
   or anything under `src/rest/`, `src/graphql/`, `src/middleware/`, or
   `src/store/actions/`. The rule covers direct imports only:
   `src/store/entities.ts` itself imports Faker and the foundation simulator,
-  which is acceptable because the builder never reaches the randomized defaults
-  (`C6`). A fitness test enforces the allow-list (`EP-M3`).
-- `C2` One validation path. Built state is validated by the same
-  `githubInitialStoreSchema` and `convertInitialStateToStoreState` that
-  `simulation()` uses, so a scenario that builds is a scenario that seeds.
-  Because `convertInitialStateToStoreState` silently overwrites duplicate
-  users, organizations, and installations (it uses the foundation package's
-  `convertObjToProp`), the builder also performs its own duplicate checks.
-- `C3` Input-shaped output. `buildFixtureScenario` returns `initialState` in
-  the input shape (`InitialState`), not the parsed shape, so the simulator
-  parses it exactly once.
+  which is acceptable because the builder never reaches a randomized default
+  (`C6`). A fitness test enforces the allow-list.
+- `C2` One validation path, checked on the effective state. Built state is
+  parsed by the same `githubInitialStoreSchema` and converted by the same
+  `convertInitialStateToStoreState` that `simulation()` uses. Referential
+  integrity is checked on the converted tables, not on the builder's input
+  rows, so the check sees exactly what the simulator will read. Because
+  `convertInitialStateToStoreState` silently keeps the last of two users,
+  organizations, or installations with one key, the builder performs its own
+  duplicate checks before conversion.
+- `C3` Input-shaped output. `buildFixtureScenario` returns `initialState`
+  typed as `InitialState`, which is `z.input<typeof githubInitialStoreSchema>`.
+  The simulator parses it exactly once. The builder never returns `z.output`
+  rows or indexed tables.
 - `C4` No authorization semantics. Actor-awareness means representation and
   referential integrity only. No permission checks, token validation,
-  collaborator lattices, or actor-derived `permissions` fields. Those belong to
-  roadmap items 4.3 and 9.5.2 (`docs/architecture.md` lines 186-188,
-  `docs/developers-guide.md` lines 424-427 and 478-485). Builder inputs must
-  not accept `permissions`.
+  collaborator lattices, or actor-derived `permissions` fields; those belong to
+  roadmap items 4.3.1, 4.3.2, and 9.5.2. Builder inputs do not accept
+  `permissions`. Installation request actors are out of scope.
 - `C5` No silent actor defaults. The builder never defaults a repository
-  owner, organization member, issue author, or pull request author to a seeded
-  user or to the schema's `octocat` fallback. Every attributable entity takes
-  an explicit handle. Commit authorship is a Git identity rather than a request
-  actor: when `author` is omitted, commits use the schema's neutral
-  `Simulacat Author` identity, which is not a seeded user.
-- `C6` No hidden randomness. Neither building nor the simulator's subsequent
-  `githubInitialStoreSchema.parse` of the built state may reach any
-  Faker-backed default. The builder supplies every such field explicitly,
-  including one installation row per organization.
-- `C7` No URL synthesis. The builder never populates URL fields; URLs stay
-  request-time projections (`docs/api-reference.md` lines 233-242).
-- `C8` No new store actions, and no pull request issue twins. This task adds
-  no create actions for any entity (roadmap phases 3 and 8), and does not seed
-  backing issue rows for pull requests (roadmap 3.3.1 owns the
-  issue-to-pull-request link). Fixtures seed through `initialState`; post-start
-  mutation continues to use the existing `updateRepository` spine.
-- `C9` Existing behaviour preserved. Existing tests and the six existing
-  `build*Fixture` exports keep their contracts, except for the documented
-  ref-normalization fix in `EP-M1`.
-- `C10` Repository conventions. No source file exceeds 400 lines. Exported
-  functions do not destructure parameters in their signatures
-  (`docs/developers-guide.md` lines 109-117) and carry `@param`, `@returns`,
-  `@throws`, and `@example` JSDoc where applicable. Biome, Oxlint (including
-  `unicorn`, `deslop`, and the local `df12` rules), and the TypeDoc
-  zero-warning gate must pass with no new suppressions or baseline entries.
-  Optional input fields are declared `?: T | undefined` because
-  `exactOptionalPropertyTypes` is enabled.
-- `C11` Zod major version. The package uses `zod` `^3.25.76`. Do not use
-  Zod 4 only APIs.
-- `C12` No new package dependencies. `lemmascript` is invoked through
-  `bunx --package lemmascript@0.6.10` from `make prove`; it is not added to
-  `package.json` or `bun.lock`, because its dependency tree (`ts-morph`,
-  `claimcheck`, and three cloud SDKs) would enter the audited CI install.
+  owner, organization member, issue author, or pull request author. Commit
+  authorship is a Git identity, not a request actor: when a branch's `author`
+  is omitted, its commit uses the fixed identity
+  `Simulacat Author <simulacat@example.test>`, which is not a seeded user.
+- `C6` No hidden nondeterminism. Neither building nor the simulator's parse
+  and conversion of the built state may consult Faker, the wall clock, or a
+  module-global counter. The builder supplies every field listed in the
+  determinism inventory (`Context and orientation`).
+- `C7` No URL synthesis. The builder never populates URL fields.
+- `C8` No new store actions and no pull request issue twins. This task adds
+  no create actions for any entity (roadmap 3.1.1 and 8.1.1) and does not seed
+  backing issue rows for pull requests or accept an issue's `pull_request` link
+  (roadmap 3.3.1).
+- `C9` Existing behaviour preserved, with two deliberate exceptions made in
+  `EP-M1` and `EP-M2`: the ref canonicalization policy (`Settled policies` §1)
+  and coordinate trimming in the repository, branch, and blob schemas
+  (`Settled policies` §2). Both are recorded in `CHANGELOG.md` and in a new
+  ADR. The six existing `build*Fixture` exports keep their signatures.
+- `C10` Repository conventions. No source file exceeds 400 lines; files that
+  already exceed it (`src/store/actors.ts` at 954, `src/store/index.ts` at 427,
+  `src/rest/index.ts` at 403) must not grow. Exported functions do not
+  destructure parameters in their signatures and carry `@param`, `@returns`,
+  `@throws`, and `@example` JSDoc where applicable. The one exception to the
+  single-parameter-object convention is
+  `buildFixtureScenario(compose, options?)`, whose first argument is a
+  callback. Biome, Oxlint, and the TypeDoc zero-warning gate pass with no new
+  suppressions or baseline entries. Optional input fields are declared
+  `?: T | undefined` because `exactOptionalPropertyTypes` is enabled. Indexed
+  reads must type-check under `noUncheckedIndexedAccess` without non-null
+  assertions.
+- `C11` Zod 4. The repository uses `zod` `^4.6.7`, resolved to `4.6.7` in
+  `bun.lock`. New code uses Zod 4 APIs as established in `Settled policies` §6
+  and must not reintroduce Zod 3 idioms removed by the migration on `main`
+  (`.passthrough()`, `z.ZodIssueCode`, `z.string().email()`, `z.string().url()`,
+  `z.string().datetime()`, `.optional().default({})` on objects whose defaults
+  must be validated).
+- `C12` Verification tooling is pinned and isolated. The root `package.json`
+  and root `bun.lock` do not change. LemmaScript `0.6.18` is declared exactly
+  in an isolated tool workspace, `tools/prove/package.json`, with its own
+  committed `tools/prove/bun.lock`, installed with
+  `bun install --frozen-lockfile --ignore-scripts`. Dafny is `4.11.0`. CI
+  actions are pinned by full commit SHA. `bunx` is not used for `lsc`, because
+  an exact top-level version does not freeze transitive resolution.
+- `C13` Proofs are deliverables. The two proof kernels and the lemmas `L1`,
+  `L2`, and `L3` are machine-checked on the shipped production functions. They
+  are not replaced by property tests, and their reviewed preconditions and
+  postconditions are not weakened during proof repair.
 
 ## Tolerances (exception triggers)
 
 ExecPlan files are excluded from every count below. Counts compare the branch
 with its merge base on `main`
 (`git diff --numstat $(git merge-base HEAD origin/main)`) and measure net lines
-(additions minus deletions) per category. Generated `.dfy.gen` files and the
-regenerated `typos.toml` are excluded from line counts; hand-maintained `.dfy`
-proof files count as code.
+(additions minus deletions) per category. Generated `*.dfy.gen` files,
+`tools/prove/bun.lock`, and the regenerated `typos.toml` are excluded from line
+counts but each counts as one file in its category.
 
 Categories are assigned by purpose:
 
-- Code: `src/**`, `tests/**`, `features/**`, `tools/**`, and proof sources.
-- Configuration: `package.json`, `Makefile`, `LemmaScript-files.txt`,
-  `tsconfig.json`, `biome.json`, `.oxlintrc*`, `typos.local.toml`, and
-  `.github/workflows/**`.
-- Documentation: `docs/**` except `docs/execplans/**`, `README.md`, and
-  `CHANGELOG.md`.
+- Code: `src/**`, `tests/**`, `features/**`, `scripts/**`, and
+  hand-maintained `proofs/**/*.dfy` (whole file).
+- Configuration: `Makefile`, `LemmaScript-files.txt`, `lemmascript.json`,
+  `proofs/expected-targets.json`, `tools/prove/package.json`,
+  `tools/prove/bun.lock`, lint and compiler configuration, `.gitignore`, and
+  `.github/**`.
+- Documentation: `docs/**` except `docs/execplans/**`, `AGENTS.md`,
+  `README.md`, and `CHANGELOG.md`.
 
 Historical evidence, measured with `git show --numstat` and the same
 classification: 1.1.2 (`c47de65`) changed 24 code files for +2,035/-110; 1.2.2
-(`79b51f3`) changed 17 code files for +835/-157; 1.3.1 (`b42475f`) changed 28
-code files for +3,012/-1,037; 1.4.1 (`4ce19bd`) changed 40 code files for
-+2,907/-371. Documentation ran +122 to +359 lines per task, and configuration
-never exceeded +3 lines. No earlier plan recorded a budget increase in its
-revision history; 1.2.2 used its file budget as a scope lever to defer a
-GraphQL hook. Those plans set budgets of 500 to 1,200 net source lines yet
-delivered larger totals once tests were counted, so this plan counts tests
-explicitly.
+(`79b51f3`) 17 files for +835/-157; 1.3.1 (`b42475f`) 28 files for
++3,012/-1,037; 1.4.1 (`4ce19bd`) 40 files for +2,907/-371. Documentation ran
++122 to +359 lines per task. No earlier plan recorded a budget increase.
+Earlier revisions of this plan set 2,400 and then 2,800 code lines; revision 2
+adds adapters, runtime input validation, a second proof kernel's lemmas, the
+proof acceptance scripts, and coordinate work, and re-estimates from the
+measured spike sizes (117 kernel lines and 298 proof lines).
 
 Budgets for this task:
 
-- Code: at most 2,800 net lines and 36 files. Estimate: about 950 lines of
-  production source across 14 new or changed files (`src/fixtures/*`,
-  `src/store/entities/ref.ts`, `src/store/entities/ref-name.ts`,
-  `src/graphql/converters/repository.ts`, `src/index.ts`); about 1,500 lines of
-  tests across 14 files; about 200 lines of hand-maintained Dafny proof. The
-  migration of `tests/rest-request-urls.test.ts` is roughly line-neutral.
-  Contingency is roughly 10%.
-- Configuration: at most 60 net lines and 4 files (`Makefile` `prove`
-  target, `LemmaScript-files.txt`, a `prove` job in `.github/workflows/ci.yml`,
-  and possibly `typos.local.toml`).
-- Documentation: at most 500 net lines and 10 files.
+- Code: at most 4,900 net lines and 60 files. Estimate: about 1,450 lines of
+  production source across 26 new or changed files; about 2,500 lines of tests,
+  steps, and features across 25 files; about 320 lines of hand-maintained Dafny
+  in 2 files; about 250 lines of proof acceptance scripts in 2 files.
+  Contingency is roughly 8%. This is larger than any earlier task, so delivery
+  is split into three stacked pull requests: `EP-M1`; `EP-M2` to `EP-M4`;
+  `EP-M5` and `EP-M6`.
+- Configuration: at most 160 net lines and 10 files.
+- Documentation: at most 650 net lines and 12 files.
 
 Other triggers:
 
 - Any category budget exceeded: stop and escalate. Spare capacity in one
   category does not offset another.
-- `EP-M0` spike shows that `lsc gen --backend=dafny` rejects either proof
-  module: stop and record the rejection before choosing a fallback.
-- `make prove` cannot verify an obligation after three focused attempts, or
-  closing it needs an `assume`, `{:axiom}`, or added axiom: stop and record the
-  options. Do not weaken a specification to make it pass.
-- Any change needed to `src/store/actors.ts` (954 lines, already over the
-  400-line limit) beyond importing its exports: escalate.
-- Any change to the signature or behaviour of an existing public export
-  other than the `EP-M1` ref fix: escalate.
-- Any new `package.json` dependency, or a CI action that cannot be pinned to a
-  full commit SHA: escalate.
-- The `make test` wall time grows by more than 30 seconds over the `EP-M0`
+- A proof obligation cannot be closed after three focused attempts, or
+  closing it would need an `assume`, `{:axiom}`, a bodyless lemma, a weakened
+  postcondition, a narrowed precondition, or removal of a target: stop and
+  report the unsupported construct, the failing obligation, any counterexample,
+  and the approaches tried. Consider a different production representation of
+  the kernel before proposing deferral.
+- Any change needed to `src/store/actors.ts` beyond importing its exports,
+  or any net growth of `src/store/index.ts` or `src/rest/index.ts`: escalate.
+- Any change to the signature of an existing public export, or any behaviour
+  change beyond the two exceptions in `C9`: escalate.
+- Any change to the root `package.json` or root `bun.lock`: escalate.
+- A newer non-prerelease LemmaScript release is adopted only by a deliberate
+  plan revision that repeats the `EP-M0` checks; do not float the pin.
+- `make test` wall time grows by more than 30 seconds over the `EP-M0`
   baseline: stop and tune property run counts before continuing.
 - A gate fails three times for the same root cause after fixes: escalate.
 
 ## Risks
 
-- `R1` The ref fix changes keys for some existing inputs. Inputs whose `ref`
-  is already fully qualified (`refs/heads/main`) move from key
-  `owner/repo:refs/heads/main` to `owner/repo:main`, which is what the REST and
-  GraphQL lookups already expect. Inputs `refs/heads/v1` and `refs/tags/v1` in
-  the same repository now collide on key `owner/repo:v1`, as the short names
-  `v1` already did. Mitigation: named examples pin both cases, `CHANGELOG.md`
-  gets a "Changed" entry with migration text, and the builder reports the
-  collision as `FixtureScenarioError` code `duplicate`.
-- `R2` LemmaScript is a tech preview (0.6.10 at planning time), and its
-  installed skill documents 0.5.22. Mitigation: `EP-M0` spikes `lsc gen` on
-  both planned proof modules before any budget is committed; the version is
-  pinned exactly; the fast-check properties for the same obligations land
-  regardless of the proof outcome.
-- `R3` The proof could go stale outside CI. Mitigation: a dedicated `prove`
-  CI job installs Dafny and runs `make prove`, off the critical `verify` path;
-  `make prove` also regenerates `.dfy.gen` and fails on drift.
-- `R4` Step-phrase collisions. Cucumber step definitions are global
-  (`test-plugins.ts`), so a new phrase that matches an existing one ambiguously
-  breaks every feature. Mitigation: reuse existing phrases verbatim where they
+- `R1` Ref policy compatibility. Inputs whose `ref` is fully qualified move
+  from key `owner/repo:refs/heads/main` to `owner/repo:main`; a small set of
+  malformed or ambiguous refs that parsed before are now rejected
+  (`Settled policies` §1). Mitigation: named regressions for each class, a
+  `CHANGELOG.md` "Changed" entry with migration text, and an ADR.
+- `R2` Coordinate trimming compatibility. Repository, branch, and blob
+  coordinates with surrounding whitespace are now trimmed, and whitespace-only
+  values are rejected. Two rows that differed only by padding now fail loudly
+  as duplicates. Mitigation: named regressions, changelog entry, and the
+  maintainer confirmation listed in `Decisions requiring maintainer input`.
+- `R3` LemmaScript maturity. The project describes itself as a "Tech
+  Preview", although `0.6.18` is an ordinary SemVer release. Planning-time
+  spikes found two tool behaviours that shape the kernels (a union variant
+  tagged `none` is lowered incorrectly; an indexed `while` loop needs a
+  non-null assertion under `noUncheckedIndexedAccess`). Mitigation: the kernels
+  use the forms that verified in the spike, the pin is exact, and proofs are
+  regenerated only through `lsc regen`.
+- `R4` Silent non-verification. Plain `lsc check` in batch mode downgrades
+  any manifest entry with a timeout above 60 seconds to generation and
+  additions checking, and exits 0. Mitigation: `make prove` uses `--slow`, runs
+  a false-postcondition canary with a 120-second allowance through the same
+  command, and reconciles the run log against the expected target list.
+- `R5` Tool supply chain. The isolated LemmaScript tree resolves 129
+  packages, including `claimcheck` and three cloud SDKs, and `bun audit`
+  reports two moderate `minimatch` advisories in it. Mitigation: the tree is
+  never installed by the root `bun install`, lifecycle scripts are disabled, the
+  `prove` job has read-only permissions and no secrets. Whether to gate the
+  tool tree with the audit ledger is a maintainer decision.
+- `R6` Step-phrase collisions. Cucumber step definitions are global
+  (`test-plugins.ts`). Mitigation: reuse existing phrases verbatim where they
   mean the same thing, otherwise prefix new phrases with "fixture", and run the
   whole suite at the `EP-M4` red step.
-- `R5` The docs-example harness is at its size limit:
-  `tests/support/documented-example-execution.ts` is 392 lines and one more
-  example adds about 7. Mitigation: the first commit of `EP-M4` splits its
-  handler table into its own module as an atomic refactor.
-- `R6` Property-test cost. Each model run builds, checks, parses, and
-  converts a whole state twice. Mitigation: commands are capped at 25 per run,
-  references are index-based so shrinking works, and the `EP-M0` wall-time
-  baseline backs the tolerance above.
-- `R7` Order-dependent identifiers. The logical clock and id sequences
-  advance per created entity, so inserting an entity early in a callback shifts
-  later timestamps and ids. Mitigation: SHAs are derived from canonical
-  coordinates rather than order; clock and id order dependence is documented,
-  and snapshot tests use stable scenarios.
+- `R7` The docs-example harness is at its size limit
+  (`tests/support/documented-example-execution.ts` is 392 lines). Mitigation:
+  the first commit of `EP-M4` moves its handler table into its own module as an
+  atomic refactor.
+- `R8` Property-test cost. Each model run builds, parses, converts, and
+  checks a state several times. Mitigation: at most 25 commands per run,
+  index-based references so shrinking works, and the wall-time tolerance.
+- `R9` Creation-order dependence. Timestamps and numeric identifiers depend
+  on the order of successful operations. Mitigation: SHAs depend only on
+  coordinates, the dependence is documented, and snapshot tests use fixed
+  scenarios.
+- `R10` Version skew between hosts. The development host has Bun 1.4.4 and
+  Node 22.23.4; CI pins Bun 1.3.11 and Node 24.11.1. `lsc` requires Node 18 or
+  later. Mitigation: the `prove` job's result in CI is the acceptance evidence;
+  local runs are advisory.
 
 ## Progress
 
-- [x] (2026-11-15) Renamed the branch to `1-3-2-actor-aware-fixture-builders`.
-- [x] (2026-11-15) Reconnaissance with a Wyvern team: documentation
-  constraints, current fixture patterns, public surface, and plan history.
-- [x] (2026-11-15) Prior-art research (fishery factories, LemmaScript subset
-  and toolchain, `bunx --package`).
-- [x] (2026-11-15) Confirmed the ref re-parse defect with a scratch probe.
-- [x] (2026-11-15) Drafted this ExecPlan.
-- [x] (2026-11-15) Community-of-experts design review (three panels:
-  structure and contracts; alternatives and developer experience; failure modes
-  and verification). Verdict: proceed with conditions.
-- [x] (2026-11-15) Revised the plan to address every finding (see
-  `Decision log` and `Revision note`).
+- [x] (2026-11-15) Renamed the branch; Wyvern reconnaissance; prior-art
+  research; first draft; community-of-experts review; revision 1.
+- [x] (2026-12-06) Rebased onto `main` at
+  `18f195bbbe2601cfe38d7b3e1b0a5f94b3449e62`. The spelling-policy refresh that
+  revision 1 was stacked on is already on `main`.
+- [x] (2026-12-06) Reviewed every intervening change (see
+      `Context and orientation`), probed Zod 4.6.7 behaviour on the rebased
+      tree, and
+      confirmed that the ref defect is still present.
+- [x] (2026-12-06) Selected LemmaScript 0.6.18 and Dafny 4.11.0, read the
+  release's specifications, and ran feasibility spikes for both kernels, all
+  lemmas, the acceptance path, the canary, and four mutation controls.
+- [x] (2026-12-06) Wrote revision 2.
 - [ ] User approval.
-- [ ] `EP-M0` Baseline gates and LemmaScript spike.
-- [ ] `EP-M1` Ref-name normalization and schema idempotence.
-- [ ] `EP-M2` Pure fixture policy core.
+- [ ] `EP-M0` Baseline gates and tool-version confirmation.
+- [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
+- [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
+  pure policy core.
 - [ ] `EP-M3` Scenario builder and actor headers.
 - [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
-- [ ] `EP-M5` Proofs and the `prove` gate.
+- [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
 
 ## Surprises & discoveries
 
-- Observation: `githubRefSchema` is not idempotent. Parsing
+Each entry states what was observed, when, and how. All 2026-12-06 probes ran
+on the rebased tree with `zod` 4.6.7.
+
+- The ref schema is not reparse-stable, on `main` today. Parsing
   `{qualifiedName: 'main', object: {sha}}` yields `qualifiedName: 'main'` and
   `ref: 'refs/heads/main'`; parsing that output again yields
-  `qualifiedName: 'refs/heads/main'`, so the store key moves from
-  `owner/repo:main` to `owner/repo:refs/heads/main`, and REST `git/get-ref`
-  (which looks up `main`) no longer finds it. Evidence, from a scratch probe
-  run on 2026-11-15:
-
-  ```plaintext
-  main -> refs/heads/main
-  branch sha differs across builds: true
-  repo id 3000 3000 topics ["octocat","boilerplate","tauri","api"]
-  ```
-
-  Impact: any test that seeds `initialState.refs` with `buildRefFixture` output
-  gets a silently broken ref. `EP-M1` fixes this.
-- Observation: `githubInitialStoreSchema` invents an installation for every
-  organization that lacks one (`src/store/entities.ts` lines 141-152), and the
-  installation schema then draws `created_at` and `updated_at` from Faker
-  (`src/store/entities/installation.ts` lines 12 and 48-75). So input-shaped
-  determinism is not enough: the design review caught that the first draft's
-  determinism check would have passed while the running store stayed random.
-  The builder now seeds installations explicitly.
-- Observation: `convertInitialStateToStoreState` rejects duplicate keys for
-  repositories, branches, refs, commits, issues, and pull requests, but uses
-  the foundation package's `convertObjToProp` for users, organizations, and
-  installations, which silently keeps the last row.
-- Observation: `src/graphql/converters/repository.ts` line 38
-  (`normalizeRefLookup`) and `src/rest/utils.ts` line 5 (`normalizeGitRefPath`)
-  each strip ref namespaces with their own regular expression. The REST helper
-  strips `heads/` and `tags/` (URL path form); the GraphQL helper strips
-  `refs/heads/` and `refs/tags/`, which is the rule the fixed schema needs.
-- Observation: GraphQL `repository.issue` and `repository.issues`
-  (`src/graphql/converters/repository.ts` lines 173-180) do not filter pull
-  requests, and REST issue projection (`src/urls/issue.ts` lines 14-16) never
-  fills the nested `pull_request` links. Seeding backing issue rows for pull
-  requests would therefore surface pull requests as GraphQL `Issue` nodes. The
-  first draft proposed those rows; the revision drops them (`C8`).
-- Observation: `lemmascript@0.6.10` depends on `ts-morph` and
-  `lemmascript-claimcheck`, which depends on `claimcheck`, which depends on
-  `@anthropic-ai/sdk`, `@anthropic-ai/vertex-sdk`, and
-  `@anthropic-ai/bedrock-sdk` (checked with `npm view` on 2026-11-15).
-- Observation: LemmaScript's Dafny backend models `number` as a mathematical
-  integer and supports string `startsWith` and `slice`, array `includes`, and
-  discriminated unions (`SUBSET.md`, fetched 2026-11-15). It does not list
-  `Number.isSafeInteger`, so integer and range guards stay outside the proven
-  functions or are expressed as explicit comparisons.
-- Observation: `src/store/actors.ts` is 954 lines and not exported from
-  `src/index.ts`. The builder needs only its header constant and actor types.
-- Observation: `podbot-design.md`, named in the task brief, does not exist in
-  this repository. It is recorded as absent in `Conformance basis`.
+  `qualifiedName: 'refs/heads/main'`, moving the store key from
+  `owner/repo:main` to `owner/repo:refs/heads/main`. First seen 2026-11-15
+  under Zod 3; confirmed 2026-12-06 under Zod 4. Every other entity schema, and
+  the aggregate schema, was reparse-stable under deep equality when given
+  explicit values for randomized fields.
+- Ref readers disagree. `src/rest/utils.ts` line 5 (`normalizeGitRefPath`)
+  strips a leading `heads/` or `tags/`; `src/graphql/converters/repository.ts`
+  line 38 (`normalizeRefLookup`) strips a leading `refs/heads/` or
+  `refs/tags/`; the schema strips nothing. The REST helper has two callers:
+  `src/rest/index.ts` line 293 and `src/extend-api.ts` line 97. Existing tests
+  rely on bare REST paths such as `git/ref/main` (`tests/repositories.test.ts`
+  lines 231 and 251, `tests/rest-request-urls.test.ts` lines 133 and 166).
+- Coordinate handling is inconsistent across schemas. The ref, commit,
+  issue, pull request, user, organization, and installation schemas trim their
+  coordinates; the repository, branch, and blob schemas do not. Probe: a
+  repository `{owner: ' acme ', name: ' w'}` keeps `full_name` `' acme / w'`,
+  while an issue with the same coordinates is stored under `acme`.
+- Case handling differs between readers. GraphQL `repository(owner, name)`
+  compares case-insensitively (`src/graphql/resolvers.ts` lines 160-161); REST
+  repository lookup and request-actor resolution (`src/store/actors.ts`,
+  `resolveUserActor`) compare exactly.
+- `githubInitialStoreSchema` invents an installation for every organization
+  that lacks one (`src/store/entities.ts`), and the installation schema then
+  draws `created_at` from Faker and, when `updated_at` is absent, calls
+  `new Date()` and `faker.date.between`. Probe: an installation with a fixed
+  `created_at` and no `updated_at` received `2024-09-19T00:51:44.438Z`.
+  Supplying a row is therefore not enough; both timestamps must be supplied.
+- `src/store/entities/blob.ts` passes `faker.lorem.paragraphs` as a function
+  default. The reference is captured when the module loads, so a later spy on
+  `faker.lorem.paragraphs` cannot observe calls to it.
+- Repository ids come from a module-global counter
+  (`src/store/entities/repository.ts`), which advances whenever a repository
+  without an `id` is parsed anywhere in the process.
+- `convertInitialStateToStoreState` rejects duplicate keys for repositories,
+  branches, refs, commits, issues, pull requests, and blobs, but silently keeps
+  the last duplicate user, organization, or installation. Probe: two users named
+  `alice` produced one table row.
+- The draft login pattern `^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$` does not
+  bound length at 39. Probe: `'a' + '-a'.repeat(38)` has 77 characters and
+  matches.
+- Zod 4 facts established by probe: `.default(v)` returns `v` without
+  validating or transforming it, while `.prefault(v)` feeds `v` through the
+  schema; a default inside an optional property still applies
+  (`z.string().default('d').optional()` yields `'d'` for a missing key);
+  `ctx.addIssue({code: 'custom', message, path})` followed by `return z.NEVER`
+  in a transform yields a `z.ZodError` whose issue carries the path;
+  `z.strictObject` rejects unknown keys only at the level where it is used, so
+  nesting needs it at each level; spreading `.shape` into a new object drops
+  object-level refinements; the entity schemas are `ZodPipe` values with no
+  `.shape`.
+- Seeding backing issue rows for pull requests would surface pull requests
+  as GraphQL `Issue` nodes, because `repository.issue` and `repository.issues`
+  do not filter them. Observed 2026-11-15; unchanged.
+- LemmaScript 0.6.18 spike results (scratch workspace, Dafny 4.11.0):
+  - Both kernels and every lemma verify: 13 targets for the ref kernel and 6
+    for the allocator, 0 errors, under `string-semantics: javascript-utf16`
+    with `dafny-library: local`.
+  - The allocator verified without proof additions in its indexed form; that
+    form fails `tsc` under `noUncheckedIndexedAccess`. A `for…of` form
+    type-checks, and verifies after two loop invariants are added in the
+    `.dfy` file.
+  - A union variant tagged `none` produced invalid Dafny
+    (`member 'None' does not exist in datatype`). Tagging it `missing`
+    works.
+  - A `//@ type i nat` annotation inside a loop body is not read; it belongs
+    at the start of the function body.
+  - The ref kernel's three string postconditions needed handwritten prefix
+    lemmas; none needed an assumption.
+  - A manifest entry `canary.ts 120` with a false postcondition: plain
+    `lsc check --backend=dafny` printed "gen-check only" and exited 0;
+    `lsc check --backend=dafny --slow` reached Dafny, reported "a
+    postcondition could not be proved", and exited 1.
+  - Four seeded mutations, applied through `lsc regen` in a scratch copy,
+    each failed the intended obligation (see `Verification plan`).
+  - `lsc check` on a mutated source without `regen` stops earlier, at the
+    additions-only check, so mutation controls must use `regen`.
+- `podbot-design.md`, named in the original brief, does not exist in this
+  repository.
 
 ## Decision log
 
-- Decision: define "actor-aware" as (a) every attributable fixture takes an
-  explicit actor handle instead of a login string, (b) the builder proves every
-  referenced actor is seeded, and (c) a handle converts into the request header
-  that selects that actor. Rationale: no repository document defines the term;
-  this satisfies the roadmap success criterion without the authorization
-  semantics that `C4` forbids. The design review judged the definition sound.
-  Date: 2026-11-15.
-- Decision: keep the draft-callback builder,
+Current decisions only. Each is dated and remains in force unless a later entry
+here replaces it. Replaced decisions are in `Superseded history`.
+
+- `D1` (2026-11-15) "Actor-aware" means: every attributable fixture takes an
+  explicit actor handle; the builder shows that every referenced actor is
+  seeded; and a user handle converts into the request header that selects that
+  actor. It does not mean authorization.
+- `D2` (2026-11-15) Keep the callback builder,
   `buildFixtureScenario((scenario) => handles, options?)`. Alternatives
-  considered:
-  1. A persistent immutable builder, where each call returns a new builder.
-     Rejected: capturing handles such as auto-assigned numbers is awkward.
-  2. Free functions composed afterwards. Rejected: shared per-repository
-     numbers cannot be allocated until composition, so a test cannot know the
-     number it asserts on.
-  3. A declarative data spec, `defineScenario({...})`, with references by
-     caller-chosen labels. This is the strongest alternative: it is
-     JSON-serializable, which would suit scenario routes (mocking guide §23)
-     and recipe data files (roadmap 9.2.1). Rejected for now: references
-     become untyped strings and allocation order becomes implicit. Kept open:
-     handles remain plain coordinate data, so a later `scenarioFromSpec` can
-     be a thin layer over the same planners.
-  4. Seeding through store actions after start. Rejected: blocked by `C8`,
-     and it would make every fixture asynchronous.
-  Date: 2026-11-15.
-- Decision: implement each entity's rules as a pure planner over input-shaped
-  tables (`planBranch(tables, input, policy)` returns rows and a handle, or
-  violations), with the composer as a thin accumulator. The pure rules (number
-  allocation, ref-name normalization, and branch/ref/commit coherence) are the
-  "one domain path" that roadmap step 1.3 asks about. The create reducers in
-  roadmap 3.1.1 and 8.1.1 should reuse these rules rather than re-derive them.
-  Rationale: this answers the step's question without adding actions (`C8`).
-  Date: 2026-11-15.
-- Decision: return input-shaped `initialState`, validated once through
-  `githubInitialStoreSchema` and `convertInitialStateToStoreState`, plus the
-  builder's own duplicate and integrity checks. Rationale: `C2`, `C3`, and the
-  silent-overwrite discovery. Date: 2026-11-15.
-- Decision: handles are frozen, type-branded coordinate records. Runtime
-  lookup is by canonical coordinates, never by object identity: a handle whose
-  coordinates are not seeded in this scenario is an `unknown-reference`, and
-  two handles with the same coordinates name the same entity. Handles carry no
-  mutable facts such as branch tip SHAs; tips are read after the build with
-  `scenarioBranchSha`. The composer is locked once the callback returns, and a
-  callback that returns a promise is rejected. Rationale: the review found
-  identity tracking contradicts spreading handles, and stored SHAs would go
-  stale once phase 3 adds commits. Date: 2026-11-15.
-- Decision: issues and pull requests share one per-repository number
-  sequence. An omitted number is one more than the largest number used so far
-  (or 1); an explicit number must be an unused integer in `[1, 2147483647]`,
-  the GraphQL `Int` range. Pull requests do not get backing issue rows (`C8`).
-  Rationale: GitHub's observable numbering, with the issue-link design left to
-  roadmap 3.3.1. Date: 2026-11-15.
-- Decision: every branch seeds a branch row (`protected: false`, GitHub's
-  default, set explicitly), a `refs/heads/<name>` ref row, and a commit row,
-  all sharing one SHA. A repository seeds its default branch with a root
-  commit. A new branch gets a fresh commit whose parent is the tip of its
-  `from` branch (default: the repository's default branch), so a pull request's
-  head and base differ. A fork (`repository({forkOf})`) sets `fork: true` and
-  copies the parent's default-branch ancestry into the fork, so fork pull
-  requests share history. `scenario.tag` seeds a lightweight `refs/tags/<name>`
-  ref at a branch tip. `scenario.blob` seeds a blob with explicit content.
-  Rationale: removes the most common source of empty relations and covers refs,
-  which the roadmap names. Date: 2026-11-15.
-- Decision: deterministic values come from a scenario-local policy, not
-  Faker. SHAs are the SHA-1 of a seed derived from the entity's canonical
-  coordinates (for example `commit:acme/widgets:feature/login:1`), so adding
-  unrelated entities does not change them. A logical clock starts at
-  `2024-01-01T00:00:00.000Z` (overridable through `options.epoch`) and advances
-  one second per created entity. Users and organizations share one account id
-  sequence, because GitHub accounts share an id space; repository, issue, pull
-  request, and installation ids come from scenario-local sequences. Clock and
-  id order dependence is documented. Rationale: `C6`, stable snapshots, no
-  module-global counters. Date: 2026-11-15.
-- Decision: logins must match GitHub's account-name form,
-  `^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$`, and duplicates are detected
-  case-insensitively across users and organizations together. Rationale: GitHub
-  logins are case-insensitive and share one namespace; the pattern also keeps
-  header values free of whitespace and control characters, so a handle's login
-  always equals the seeded login. Date: 2026-11-15.
-- Decision: every input has an optional `attributes` field typed as the
-  entity's schema input minus builder-owned keys (identity, coordinates, actor
-  references, ids, timestamps, URLs, `permissions`, and `private`, which is
-  derived from `visibility`). Builder-owned keys are also rejected at runtime,
-  and `attributes` are spread before builder fields. Rationale: uniform escape
-  hatches for closed issues, merged pull requests, commit messages, and
-  repository metadata without bypassing integrity. Date: 2026-11-15.
-- Decision: builder misuse throws `FixtureScenarioError`, an `Error` subclass
-  with a `code` (`unknown-reference`, `duplicate`, `invalid-number`,
-  `invalid-relation`, `invalid-input`, `schema`, or `composition`), an `entity`
-  kind, a readonly `violations` list, and a `cause` where one exists. The
-  integrity check is a pure query returning
-  `readonly FixtureIntegrityViolation[]`. Rationale: fixture misuse is a
-  programming error in test setup, so failing fast is right; generic codes stay
-  stable as entity kinds are added (labels in 1.5.1); the pure query keeps
-  command/query separation. Date: 2026-11-15.
-- Decision: names avoid collisions with existing exports. Handles are
-  `UserHandle`, `OrganizationHandle`, `OwnerHandle`, `RepositoryHandle`,
-  `BranchHandle`, `TagHandle`, `BlobHandle`, `IssueHandle`, and
-  `PullRequestHandle`; inputs are `Scenario*Input`; the callback argument is a
-  `FixtureScenarioComposer`. Rationale: `RepositoryFixtureInput` and friends
-  already exist, and "draft" collides with the pull request `draft` field.
-  Date: 2026-11-15.
-- Decision: `actorHeaders` accepts `FixtureActor`, currently
-  `UserHandle | AnonymousFixtureActor`, handled by an exhaustive `switch` with a
-  `never` guard, and returns `FixtureActorHeaders`, a named type with one
-  literal key and no index signature. App and installation actors are deferred
-  to roadmap 9.5.2 and can be added to the union without breaking callers.
-  Date: 2026-11-15.
-- Decision: keep the six existing `build*Fixture` exports unchanged apart
-  from the `EP-M1` fix. Rationale: they validate single entities for converter
-  and URL unit tests; the package is pre-1.0 with no release tag, so no
-  compatibility layer is needed either way. Date: 2026-11-15.
-- Decision: formally prove two pieces of contractual logic with LemmaScript's
-  Dafny backend: ref-name normalization (where the real defect was found) and
-  the number allocator (with an exact postcondition and a distinctness
-  preservation lemma). The review showed that the first draft's allocator
-  specification admitted wrong implementations (for example `max + 2`) and that
-  its availability lemma restated its body; both are replaced. A reviewer
-  recommended dropping the proof as low value; it is kept because the brief
-  requires an exhaustive proof for contractual business logic, and the
-  replacement targets are substantive. Date: 2026-11-15.
-- Decision: run `lsc` through `bunx --package lemmascript@0.6.10` and add a
-  separate `prove` CI job that installs a pinned Dafny release. Rationale:
-  `C12`, and a proof that is not enforced in CI goes stale. Date: 2026-11-15.
-- Decision: migrate `tests/rest-request-urls.test.ts`'s fixture to the
-  builder in `EP-M4`. Rationale: it exercises refs, commits, a blob, issues,
-  and pull requests, it currently seeds a dangling head SHA, and migrating it
-  tests the API's ergonomics on a real case at roughly zero net lines. Date:
-  2026-11-15.
+  considered and rejected: a persistent immutable builder (awkward handle
+  capture); free functions composed afterwards (numbers unknown until
+  composition); a declarative data specification (untyped references, implicit
+  order; kept possible as a later layer because handles are plain coordinate
+  data); seeding through store actions after start (`C8`).
+- `D3` (2026-12-06) Planners are pure functions of explicit state. A planner
+  takes the current `ScenarioState` (input-shaped tables plus policy state) and
+  one validated input, and returns either a new `ScenarioState` and a handle,
+  or a list of violations. It mutates nothing. The composer is the single
+  transaction owner: it replaces its state reference only on success. A
+  rejected call therefore leaves no rows, consumes no number or identifier, and
+  does not advance the clock.
+- `D4` (2026-12-06) The shared domain path between fixtures and future
+  mutations is the pair of proven kernels and the written policies, not the
+  planner functions. `normalizeRefName` and `allocateNumber` live under
+  `src/store/entities/` so that the create reducers of roadmap 3.1.1 and 8.1.1,
+  which will live under `src/store/actions/` and operate on the indexed store,
+  can import them without depending on `src/fixtures/`. Planners operate on
+  input-shaped arrays and stay fixture-specific.
+- `D5` (2026-12-06) Ref canonicalization follows `Settled policies` §1:
+  grammar-based parsing, one stored name per ref, rejection rather than
+  collapse of ambiguous nested namespaces, and one kernel used by the schema,
+  the REST path lookup, and the GraphQL lookup.
+- `D6` (2026-12-06) Coordinates follow `Settled policies` §2. The builder
+  accepts only canonical coordinates and rejects anything else; it never trims
+  or case-folds a coordinate. The repository, branch, and blob schemas gain the
+  same trimming the other schemas already apply.
+- `D7` (2026-12-06) Handles are frozen, type-branded coordinate records.
+  Runtime resolution is by kind and coordinates against the current scenario's
+  tables; object identity and the brand are never consulted at runtime. A
+  handle from another scenario, or a plain object of the right shape, is
+  accepted if and only if an entity of that kind with those coordinates is
+  seeded in this scenario. Handles carry no mutable facts such as tip SHAs.
+- `D8` (2026-12-06) Issues and pull requests share one per-repository number
+  sequence, bounded by the positive GraphQL `Int` range `[1, 2147483647]`. An
+  omitted number is 1 for an empty repository and otherwise one more than the
+  largest used number. An explicit number is used unchanged when it is an
+  unused integer in range. Requests outside the range, already used, or made
+  when 2147483647 is used and no explicit number is given, fail.
+- `D9` (2026-11-15, amended 2026-12-06) Git rows are seeded coherently. A
+  repository seeds its default branch with a root commit. A branch seeds a
+  branch row with `protected: false` unless the caller sets it, a
+  `refs/heads/<name>` ref row, and one commit row, all sharing a SHA; its
+  commit's parent is the tip of its `from` branch, which defaults to the
+  repository's default branch and must be in the same repository. A fork
+  (`repository({forkOf})`) sets `fork: true` and copies the parent's
+  default-branch commit rows so the histories share ancestors. A tag seeds a
+  lightweight tag: a ref row whose `ref` is `refs/tags/<name>` and whose
+  `object` is `{type: 'commit', sha}` for the target branch's tip. No annotated
+  tag object is implied.
+- `D10` (2026-12-06) Deterministic values come from explicit policy state. A
+  SHA is the SHA-1 of a string built from the entity's coordinates. The logical
+  clock yields `epoch + tick seconds`, where `epoch` defaults to
+  `2024-01-01T00:00:00.000Z` and the tick advances once per successful composer
+  operation; every row created by one operation shares its timestamp. Users and
+  organizations share one account id sequence; repositories, issues, pull
+  requests, and installations have their own.
+- `D11` (2026-12-06) The attributes contract follows `Settled policies` §4:
+  explicit, strict, per-entity allow-lists validated at runtime, with no
+  `attributes` on branches, tags, or blobs.
+- `D12` (2026-12-06) Builder misuse throws `FixtureScenarioError`, an
+  `Error` subclass with a `code` (`unknown-reference`, `duplicate`,
+  `invalid-number`, `invalid-relation`, `invalid-input`, `schema`, or
+  `composition`), an `entity` kind, a readonly `violations` list, and a `cause`
+  where one exists.
+- `D13` (2026-11-15) Public names avoid collisions with existing exports:
+  handles are `*Handle`, inputs are `Scenario*Input`, and the callback argument
+  is a `FixtureScenarioComposer`.
+- `D14` (2026-12-06) `actorHeaders` accepts
+  `UserHandle | AnonymousFixtureActor` and returns the header with the login
+  spelled exactly as seeded, because request-actor resolution compares exactly.
+- `D15` (2026-12-06) Verification tooling: LemmaScript 0.6.18 from an
+  isolated, lockfile-frozen workspace; Dafny 4.11.0; string model
+  `javascript-utf16` with `dafny-library: local`; proofs under `proofs/` through
+  `proof-dir`; acceptance through `make prove` as defined in
+  `Verification plan`. `lsc` is a Node program and runs through its own `node`
+  shebang; this exception to the Bun default is recorded in `AGENTS.md` in
+  `EP-M6`.
+- `D16` (2026-12-06) Formal proof covers `L1`, `L2`, and `L3` on the
+  production kernels. A reviewer's recommendation to drop the proofs was not
+  adopted: the brief requires them, and the spike shows they are tractable.
+- `D17` (2026-12-06) Migrate the fixture in
+  `tests/rest-request-urls.test.ts` to the builder in `EP-M4` as an ergonomics
+  check on a real test.
+- `D18` (2026-12-06) Record the ref and coordinate policies in a new ADR,
+  `docs/adrs/adr-0002-ref-canonicalization-and-coordinate-policy.md`, following
+  the naming rule in `docs/documentation-style-guide.md`.
 
-## Outcomes & retrospective
+## Decisions requiring maintainer input
 
-Not started. Fill in at each milestone boundary and at completion.
+These are the only items on which approval should take an explicit position.
+The plan is executable as written if each recommendation is accepted.
+
+1. Coordinate trimming in the repository, branch, and blob schemas (`R2`).
+   Recommendation: accept. It is a small public behaviour change that makes
+   every schema agree; without it, hand-seeded padded coordinates keep
+   producing rows that their relations cannot find.
+2. Rejection of ambiguous refs (`Settled policies` §1, failure cases 2
+   to 4). Recommendation: accept. The alternative, stripping one namespace,
+   stores a name that every reader then misreads as a different ref.
+3. Audit policy for the isolated tool tree (`R5`). Recommendation: do not
+   gate it with `security/audit-exceptions.json`; report `bun audit` output in
+   the `prove` job log.
+4. Whether the `prove` job becomes a required status check in branch
+   protection. Recommendation: yes, once `EP-M1` has merged. The plan treats a
+   green `prove` job as an acceptance requirement either way.
+
+## Settled policies
+
+These policies are fixed before any kernel or theorem is frozen. Schema
+parsing, builder inputs, handles, duplicate detection, store keys, REST lookup,
+and GraphQL lookup all follow them.
+
+### 1. Ref grammar, canonical form, and failures
+
+A ref input is the trimmed string `raw`, taken from the fixture's `ref` field
+when present and otherwise from `qualifiedName` (the existing precedence,
+unchanged), together with the target `object.type` (`commit` or `tag`).
+
+Grammar, tried in this order:
+
+1. `refs/heads/<Name>` is a branch ref.
+2. `refs/tags/<Name>` is a tag ref.
+3. `refs/<Rest>`, where `<Rest>` is anything else, is a ref in another
+   namespace, for example `refs/pull/1/head`.
+4. Any other string is a short name.
+
+Canonical representation, a pair `(qualifiedName, ref)`:
+
+- Branch or tag ref: `qualifiedName` is `<Name>`; `ref` is `raw`.
+- Other namespace: `qualifiedName` and `ref` are both `raw`.
+- Short name: `qualifiedName` is `raw`; `ref` is `refs/tags/` + `raw` when
+  `object.type` is `tag`, and `refs/heads/` + `raw` otherwise. This legacy
+  default is the only place where the target type influences the namespace.
+  Callers who need a lightweight tag pass the full `refs/tags/<name>` ref with
+  `object.type: 'commit'`, and the builder always does so.
+
+Store key: unchanged, `owner/repo:qualifiedName`.
+
+Failure cases, exactly these and no others:
+
+1. `empty`: `raw` is the empty string.
+2. `empty-name`: `raw` is `refs/heads/` or `refs/tags/`.
+3. `nested-namespace`: `<Name>` in a branch or tag ref itself starts with
+   `refs/`, for example `refs/heads/refs/heads/main`.
+4. `reserved`: `<Rest>` is empty, `heads`, or `tags` (the strings `refs/`,
+   `refs/heads`, and `refs/tags`).
+
+Why case 3 is rejected rather than stripped once or collapsed. Stripping one
+namespace would store `refs/heads/main` as the name of a branch literally called
+`refs/heads/main`. The store's key space holds short names and other-namespace
+full refs side by side, told apart only by a leading `refs/`, and both
+`qualifiedName` inputs and GraphQL lookups accept either a short name or a full
+ref. Every later reader would therefore read the stored name as the full ref of
+branch `main`. Collapsing recursively would silently merge two distinct refs.
+Rejection narrows the accepted domain by a class of names that the current
+store cannot represent unambiguously, and preserves identity for everything
+accepted.
+
+Retained limitation: a branch and a tag with the same `<Name>` share one store
+key, as they do today. The schema reports the second as a duplicate key at
+conversion; the builder reports it as `duplicate`. Removing this limitation
+needs a store-key change and is out of scope.
+
+Not policed by the schema: Git's fuller `check-ref-format` rules. The builder
+applies a stricter grammar to names it creates (§2).
+
+Readers:
+
+- Schema: `githubRefSchema` trims its fields as today, then calls
+  `normalizeRefName(ref ?? qualifiedName, object.type)` in its transform and
+  reports a failure with `ctx.addIssue({code: 'custom', …})` and `z.NEVER`.
+- GraphQL `Repository.ref(qualifiedName:)`: `refLookupName(qualifiedName)`,
+  which is `normalizeRefName(qualifiedName, 'commit')` reduced to the stored
+  name, or "missing".
+- REST `git/ref/{ref}`, both readers: `refLookupNameFromRestPath(path)`. A
+  path starting with `heads/` or `tags/` is looked up as `refs/` + path. Any
+  other path is looked up as given, which retains today's tolerance of bare
+  names such as `git/ref/main`. A failed normalization is a 404.
+- Pull request `base.ref` and `head.ref` hold branch short names, as today.
+  The pull request schema is not changed; the builder emits short names.
+
+Retained REST limitation: because a bare path is read as a short name, a ref in
+another namespace is not reachable through REST `git/ref`, and a branch whose
+own name starts with `heads/` or `tags/` is reachable only through its full
+path. GraphQL lookups by full ref reach both.
+
+Laws, each separately stated and separately evidenced (`L1` in the
+`Verification plan`): canonical validity, exact failure characterization,
+idempotence, identity preservation, and lookup agreement.
+
+Compatibility: inputs with a fully qualified `ref` change store key to the form
+that readers already use; inputs in failure cases 2 to 4 are newly rejected;
+nothing else changes.
+
+### 2. Coordinates
+
+One policy governs every coordinate before a handle is issued or a duplicate is
+checked. The builder validates and rejects; it never trims, case-folds, or
+normalizes a coordinate, so the stored spelling is the supplied spelling.
+
+- Login (user or organization): ASCII letters and digits with single
+  interior hyphens, matching `^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$`, and,
+  independently, a total length from 1 to 39. The length check is separate from
+  the pattern. Logins are unique across users and organizations together,
+  compared after ASCII lower-casing; the first spelling is preserved and a
+  second spelling is a `duplicate`.
+- Repository name: 1 to 100 characters from `[A-Za-z0-9._-]`, not `.` or
+  `..`. Unique within an owner, compared after ASCII lower-casing, so the
+  case-insensitive GraphQL reader and the exact REST reader agree on which
+  repository exists.
+- Branch and tag names: 1 to 255 ASCII characters; one or more components
+  from `[A-Za-z0-9._-]+` joined by single `/`; no component starts with `.` or
+  ends with `.lock`; no `..`; the name does not start with `-` or `refs/` and
+  is not `HEAD`. Compared exactly, because Git ref names are case-sensitive.
+  Branch and tag names share one name space per repository (§1).
+- Blob path: non-empty; no leading `/`; no leading or trailing character
+  that `String.prototype.trim` would remove; no characters in U+0000 to U+001F
+  or U+007F. Other Unicode is allowed and is compared by UTF-16 code unit
+  without normalization. Unique within a repository.
+- Issue and pull request numbers: `D8`.
+- Reserved separators: the store-key separators `/`, `:`, `#`, and `!`
+  cannot occur in a login or repository name under these grammars, so every
+  store key decomposes uniquely.
+- Titles are not coordinates. The builder rejects a title that is empty
+  after trimming and stores the trimmed title, which is what the schema would
+  store.
+
+Schema agreement. `EP-M2` introduces one `coordinateString` fragment
+(`z.string().trim().min(1)`) in `src/store/entities/shared.ts` and applies it
+to the repository schema's `owner` and `name`, the branch schema's `owner`,
+`repo`, and `name`, and the blob schema's `owner` and `repo`, matching the
+schemas that already trim. Blob `path` is not trimmed.
+
+Actor lookup. The header value is `user:<login>` with the seeded spelling. A
+header with a different case does not resolve and the request is anonymous;
+this is the existing behaviour of `resolveUserActor` and is not changed.
+
+### 3. Representations
+
+Four representations are kept distinct in names and types:
+
+- Input-shaped state: `InitialState`, which is
+  `z.input<typeof githubInitialStoreSchema>`. The builder's tables and result
+  use only this shape. Row types are the existing `*FixtureInput` aliases plus
+  new type-only aliases for user, organization, installation, and blob inputs.
+- Parsed state: `GitHubStore`, which is
+  `z.output<typeof githubInitialStoreSchema>`. Produced only by the schema
+  parse.
+- Domain entities: `GitHubRepository`, `GitHubRef`, and the other
+  `z.output` entity types, which are the rows of the parsed state.
+- Indexed store: the keyed tables returned by
+  `convertInitialStateToStoreState`.
+
+The builder constructs the first, and derives the second and fourth only to
+validate (`C2`) before discarding them.
+
+### 4. Attributes and ownership of input
+
+Each composer input is validated at runtime by a `z.strictObject` schema in
+`src/fixtures/inputs.ts`, strict at every nesting level, written out explicitly
+rather than derived from the entity schemas (which are pipes without `.shape`,
+and whose object-level rules would not survive a spread). The TypeScript
+`Scenario*Input` types are inferred from these schemas with `z.input`, so the
+static and runtime contracts are one definition. Unknown keys at any depth,
+whether written inline, spread from a variable, or supplied by a JavaScript
+caller, fail with `invalid-input`.
+
+Per entity kind (fields outside these lists are builder-owned and cannot be
+set):
+
+- User. Fields: `login`, `name`, `email`. `attributes`: `bio`.
+- Organization. Fields: `login`, `name`, `members` (user handles).
+  `attributes`: `description`.
+- Repository. Fields: `owner`, `name`, `defaultBranch`, `visibility`,
+  `forkOf`. `attributes`: `description`, `homepage`, `language`, `topics`
+  (non-empty when given, because the schema replaces an empty list with default
+  topics), `license`, `is_template`, `has_issues`, `has_projects`, `has_wiki`,
+  `has_pages`, `has_downloads`, `has_discussions`, `archived`, `disabled`,
+  `forks_count`, `stargazers_count`, `watchers_count`, `size`,
+  `open_issues_count`, and `security_and_analysis` (each of its four features a
+  strict `{status}` object). The twin counters `forks`, `stargazers`,
+  `watchers`, and `open_issues` are set by the builder from the `*_count`
+  values.
+- Branch. Fields: `repository`, `name`, `from`, `author`, `message`,
+  `protected`. No `attributes`.
+- Tag. Fields: `repository`, `name`, `target` (a branch handle). No
+  `attributes`.
+- Blob. Fields: `repository`, `path`, `content` (required), `encoding`. No
+  `attributes`.
+- Issue. Fields: `repository`, `author`, `title`, `number`, `state`,
+  `body`. `attributes`: `closed_at`, allowed only when `state` is `closed`.
+- Pull request. Fields: `repository`, `author`, `title`, `head`, `base`,
+  `number`, `state`, `draft`, `body`. `attributes`: `mergeable`; `closed_at`,
+  allowed only when `state` is `closed` or `merged`; and `merged_at`, allowed
+  only when `state` is `merged`.
+
+Builder-owned everywhere: identity and coordinates, ids and node ids, actor
+references, `created_at`, `updated_at`, `pushed_at`, commit dates, every URL
+field, `permissions`, `private` (derived from `visibility`), `fork`,
+`default_branch`, `full_name`, `issue_number`, branch `protection`, and an
+issue's `pull_request` link. Lifecycle timestamps (`closed_at`, `merged_at`)
+are the only timestamps a caller may supply, and must be ISO 8601 date-times.
+
+Ownership. The builder retains nothing the caller passed. Every accepted value
+is the output of a Zod parse, which builds new objects and arrays, so later
+mutation of an input object, its `attributes`, or a nested array cannot change
+a scenario. The returned result object, the returned `initialState` at every
+depth, and every handle at every depth are frozen. The caller's own container
+of handles (the value returned from the callback) is returned as given and is
+not frozen, because the builder does not own it.
+
+### 5. Composition, failure, and reproducibility
+
+- The callback is synchronous. A callback whose return value is a thenable
+  fails with `composition`.
+- The composer is locked when the callback returns or throws. Any later call
+  on a retained composer, including one scheduled from inside the callback,
+  fails with `composition` and changes nothing.
+- A composer call that fails throws `FixtureScenarioError` and leaves the
+  scenario exactly as it was (`D3`). A callback may catch the error and
+  continue; the result is the same as if the failed call had never been made.
+- An exception that escapes the callback aborts the build; no result is
+  returned.
+- Reproducibility holds when the callback is deterministic and makes the
+  same sequence of calls with equal inputs, with the same `options.epoch`.
+  Under those conditions two builds are deeply equal before parsing, after
+  parsing, and after conversion, regardless of the wall clock, of Faker's
+  state, of other parses in the same process, and of other scenarios built in
+  between. Timestamps and numeric identifiers depend on the order of successful
+  calls by design; SHAs do not.
+
+### 6. Zod 4 usage
+
+Established against `zod` 4.6.7 by the probes in `Surprises & discoveries`:
+
+- Builder input schemas use `z.strictObject` at every level, `z.int()` with
+  `.min(1).max(2147483647)` for numbers, `z.iso.datetime()` for lifecycle
+  timestamps, and `z.record(z.string(), z.string())` only for `license`, which
+  the repository schema itself models as an open map.
+- The builder supplies values instead of relying on schema defaults. Where a
+  schema default remains in play it is static (`.default()` returning a
+  constant, or `.prefault({})` expanding to constants). The builder passes all
+  ten top-level arrays, so the aggregate's `.optional().default([])` fields and
+  its installation-synthesizing transform add nothing.
+- The ref schema reports invalid refs from its transform with
+  `ctx.addIssue({code: 'custom', message, path})` and `z.NEVER`, the pattern
+  already used in `src/store/entities/blob.ts`.
+- Builder code wraps a `z.ZodError` as the `cause` of a
+  `FixtureScenarioError`, renders its message with `z.prettifyError`, and maps
+  `error.issues` paths into `violations`.
+- No schema is composed by spreading `.shape`.
+- Idempotence is required only where reparsing output is part of the
+  contract. That is the ref schema, whose output type is assignable to its
+  input type and whose output is documented for reuse (`INV-1`). The aggregate
+  schema deliberately maps an input domain to a different output domain; its
+  law is preservation, not idempotence (`INV-8`).
 
 ## Conformance basis
 
-Upstream artefacts, read at commit `c2e5ddc` (the base of `main`):
+The plan is reconciled with `main` at
+`18f195bbbe2601cfe38d7b3e1b0a5f94b3449e62` ("Bump the github-actions group
+across 1 directory with 2 updates (#149)"), fetched on 2026-12-06.
 
-- `docs/roadmap.md` §1 idea, §1.3 step ("whether mutations and test
-  fixtures can share one domain path"), and §1.3.2 task (`RM-1.3.2`). Its
-  success criterion is `RM-1.3.2-S`: "new tests can compose actor-aware
-  repository fixtures through published builders." Later dependants: 1.5.1
-  (label builders), 3.1.1 and 8.1.1 (create reducers), 3.3.1
-  (issue-to-pull-request link), 9.2.1 (scenario recipes), 9.3 (reset), and
-  9.5.2 (app and installation actors).
+Upstream artefacts at that revision:
+
+- `docs/roadmap.md` §1 idea, §1.3 step ("whether mutations and test fixtures
+  can share one domain path"), and §1.3.2 task (`RM-1.3.2`). Success criterion
+  `RM-1.3.2-S`: "new tests can compose actor-aware repository fixtures through
+  published builders." Later dependants, all still open: 1.5.1 (label
+  builders), 3.1.1 and 8.1.1 (create flows), 3.3.1 (issue links), 4.3.1 and
+  4.3.2 (permissions), 9.2.1 (scenario recipes), 9.3.1 (reset), and 9.5.2
+  (permission and token scenarios).
 - `docs/architecture.md` §State model and §Extension seams (`ARCH-STATE`,
-  `ARCH-SEAMS`), including lines 58-60 that describe `src/store/builders.ts`.
-- `docs/developers-guide.md` §Testing expectations (`DEV-TEST`) and §Linting
-  rules (`DEV-LINT`).
-- `docs/github-rest-api-audit.md` §Extension Surface and §Store and Modelling
-  Constraints (`REST-EXT`).
-- `docs/api-reference.md` §Exported fixture schemas (`API-FIX`).
+  `ARCH-SEAMS`); lines 58-60 describe `src/store/builders.ts`.
+- `docs/developers-guide.md` §Linting rules (line 250) and §Testing
+  expectations (line 399) (`DEV-LINT`, `DEV-TEST`).
+- `docs/github-rest-api-audit.md` §Extension Surface (`REST-EXT`).
+- `docs/api-reference.md` §Exported fixture schemas (line 61) (`API-FIX`).
 - `docs/mocking-services-with-simulacrum-actors-and-stable-keyset-connections.md`
-  §5 stable keys, §6 seed fixtures, §9 shared actions, and §25 clocks
-  (`MOCK-KEYS`, `MOCK-SEED`, `MOCK-ACTIONS`, `MOCK-CLOCK`).
-- `docs/complexity-antipatterns-and-refactoring-strategies.md` (bumpy-road
-  avoidance and command/query separation).
-- `docs/github-graphql-api-audit.md` (the `viewer` surface used in
-  acceptance).
-- `podbot-design.md`: named in the brief, absent from this repository. No
-  requirement is drawn from it.
-- No Terms of Reference, ADR, or technical design revision governs this task
-  beyond the documents above. `docs/adr-001-linting-strategy.md` governs lint
-  tooling only.
+  §5, §6, §9, and §25 (`MOCK-KEYS`, `MOCK-SEED`, `MOCK-ACTIONS`, `MOCK-CLOCK`).
+- `docs/adrs/adr-0001-linting-strategy.md` (relocated from
+  `docs/adr-001-linting-strategy.md` by #132) governs lint tooling.
+- `docs/documentation-style-guide.md` governs ADR naming
+  (`adrs/adr-nnnn-title-slug.md`).
+- `AGENTS.md` (file-size rule, Bun default, spelling gate).
+- `podbot-design.md`: named in the original brief, absent. No requirement is
+  drawn from it.
+
+Already satisfied upstream, and therefore not part of this task: the Zod 4
+migration (#141); the spelling-policy refresh that revision 1 carried as a
+separate base branch; nested-default isolation for repository fixtures
+(`tests/entities.test.ts`, added by #141).
 
 Trace links:
 
@@ -488,283 +801,460 @@ Trace links:
 RM-1.3.2-S -> MOCK-SEED -> EP-M3 -> tests/fixture-scenario.test.ts
 RM-1.3.2-S -> ARCH-SEAMS -> EP-M4 -> features/actor-aware-fixtures.feature
 RM-1.3.2-S -> API-FIX -> EP-M4 -> users-guide tested-example actor-aware-fixture-scenario
-RM-1.3 step -> MOCK-ACTIONS -> EP-M2 planners -> Decision log (reuse in 3.1.1, 8.1.1)
-MOCK-KEYS -> EP-M1/EP-M5 -> tests/entity-schema-idempotence.test.ts, src/store/entities/ref-name.dfy
-MOCK-KEYS -> EP-M2/EP-M5 -> tests/fixture-numbering.test.ts, src/fixtures/numbering.dfy
-MOCK-CLOCK -> EP-M2/EP-M3 -> tests/fixture-determinism.test.ts
-DEV-TEST -> EP-M2..EP-M4 -> property, unit, behavioural, and end-to-end suites
+RM-1.3 step -> MOCK-ACTIONS -> D4 -> src/store/entities/ref-name.ts, src/store/entities/numbering.ts
+MOCK-KEYS -> EP-M1 -> L1 -> proofs/src/store/entities/ref-name.dfy
+MOCK-KEYS -> EP-M2 -> L2, L3 -> proofs/src/store/entities/numbering.dfy
+MOCK-CLOCK -> EP-M2/EP-M3 -> INV-5 -> tests/fixture-determinism.test.ts
+DEV-TEST -> EP-M1..EP-M5 -> proofs, properties, named regressions, HTTP scenarios
 ```
 
 ## Verification plan
 
-Invariants, lemmas, and axioms are listed with their method, artefact, command,
-expected evidence, discharge condition, and non-vacuity check. All fast-check
-properties use `propertyTestSeed` from `tests/support/property-test-seed.ts`
-and print `fc.statistics` classifications.
+Evidence is labelled by kind throughout: machine-checked theorem (Dafny,
+through LemmaScript), generated testing (fast-check), named regression (example
+tests), runtime integration evidence (real HTTP and GraphQL, packed package),
+and trusted assumption (axiom). All fast-check properties use
+`propertyTestSeed` from `tests/support/property-test-seed.ts` and record
+classification statistics.
+
+### Selected toolchain
+
+- LemmaScript `0.6.18`. Evidence gathered 2026-12-06 with `npm view`: the
+  `latest` dist-tag is `0.6.18`; it is the highest published version and
+  carries no prerelease identifier; published `2026-12-01T02:36:18.498Z`; not
+  deprecated; integrity
+  `sha512-OlL8C4C2QopO5QJssQBW2aDdhuHfHtGCu2rpvc81R3FlnbkkGn6verLBlooSrZ8kEpN3D9aRLdMrwhhyyR4dGA==`;
+  `gitHead` `125e9a975acd329da97d20de208ff3748cba331b`, which is the upstream
+  commit titled "0.6.18" dated 2026-11-30. The repository's "Tech Preview"
+  label describes project maturity and is not a SemVer prerelease marker; the
+  absence of GitHub Releases is likewise irrelevant to npm publication.
+- Dafny `4.11.0`, the version upstream's reusable workflow pins at that
+  commit and the version installed on the development host. .NET `8.0.x`.
+- Node 24.11.1 in CI (the existing `NODE_VERSION`); `lsc` requires 18 or
+  later.
+- CI actions for the `prove` job, pinned by commit:
+  `dafny-lang/setup-dafny-action@be023fc606339d46ed6b077dcb8614d0279ded31`
+  (v1.9.1) and `actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73`
+  (v6.1.0); checkout, Bun, and Node setup reuse the pins already in
+  `.github/workflows/ci.yml`.
+- Project options in `lemmascript.json`: `string-semantics: javascript-utf16`,
+  `dafny-library: local`, `proof-dir: proofs`. UTF-16 is chosen because the ref
+  kernel slices and compares arbitrary JavaScript strings, including ones with
+  unpaired surrogates, which the default Unicode-scalar model excludes.
+
+### Proof kernels and trust inventory
+
+Two production files, each self-contained (no imports, no externs, no type
+shadows), annotated in place with `//@` contracts:
+
+- `src/store/entities/ref-name.ts`: `normalizeRefName`, `refLookupName`,
+  `refLookupNameFromRestPath`. Uses only string equality, `startsWith`, `slice`
+  with constant offsets, and concatenation.
+- `src/store/entities/numbering.ts`: `allocateNumber`. Uses integer
+  comparison, `Array.prototype.includes`, a `for…of` loop, and `+ 1`.
+
+Trusted, not proven: LemmaScript's translation of these constructs (`A4`);
+Dafny and Z3; Zod's `trim` and type checks that run before the ref kernel; the
+runtime guard that establishes the allocator's numeric precondition, which is
+ordinary TypeScript covered by tests (`INV-3`). No callee contract is relied
+on: the only cross-function calls are within `ref-name.ts`, and all three
+functions there are verified from their bodies.
+
+Maintained proof files live at `proofs/src/store/entities/*.dfy` beside their
+generated `*.dfy.gen` companions. They change only through `lsc regen`, which
+three-way merges, and additions must not contain `assume`, `{:axiom}`,
+`{:verify false}`, or a bodyless lemma or function.
+
+### Lemmas (machine-checked theorems)
+
+`L1` Ref normalization, for every string `raw` and every object type. All five
+parts verified in the spike.
+
+- `L1a` Canonical validity (postconditions of `normalizeRefName`): on
+  success, `qualifiedName` is non-empty and starts with neither `refs/heads/`
+  nor `refs/tags/`; `ref` starts with `refs/`; for a branch or tag ref, the
+  namespace prefix followed by `qualifiedName` equals `raw` and `ref` equals
+  `raw`; for another namespace, both equal `raw`; for a short name,
+  `qualifiedName` equals `raw` and `ref` is the type's prefix followed by `raw`.
+- `L1b` Failure characterization: the function is total, and it returns
+  `empty`, `empty-name`, `nested-namespace`, or `reserved` in exactly the cases
+  listed in `Settled policies` §1 and succeeds otherwise. `EP-M1` states this
+  as one postcondition per reason in each direction.
+- `L1c` Idempotence (lemma `NormalizeIdempotent`): if
+  `normalizeRefName(raw, t1)` succeeds, then normalizing its `ref` with any type
+  `t2` returns the same result.
+- `L1d` Identity preservation (lemma `NormalizeIdentity`): if two accepted
+  inputs yield the same `qualifiedName`, then either their canonical `ref`
+  values are equal, or they are the `refs/heads/` and `refs/tags/` twins of
+  that one name. Idempotence alone would not establish this.
+- `L1e` Lookup agreement (lemma `LookupAgreement`): for an accepted input,
+  `refLookupName` of its `ref` and of its `qualifiedName` both return its
+  `qualifiedName`; `refLookupNameFromRestPath` of its `ref` without the leading
+  `refs/` returns its `qualifiedName` whenever it is a branch or tag ref; and
+  `refLookupNameFromRestPath` of its bare `qualifiedName` returns it unless
+  that name starts with `heads/` or `tags/` (the retained REST limitation).
+
+`L2` Exact allocation (postconditions of `allocateNumber(used, request)`).
+Precondition: every element of `used` is an integer in `[1, 2147483647]`. For
+every request: an explicit value in range and not in `used` returns that value
+unchanged; an explicit value out of range returns `out-of-range`; an explicit
+value in `used` returns `in-use`; an automatic request returns 1 when `used` is
+empty, and otherwise a value whose predecessor is in `used` and which exceeds
+every element; an automatic request returns `exhausted` exactly when 2147483647
+is in `used`; every successful value is in range and not in `used`. No
+intermediate value exceeds 2147483647 before the exhaustion check.
+
+`L3` Preservation of distinctness (lemma `AppendPreservesDistinctness` and
+verified method `AllocateThenAppend`): if `used` has no duplicates and
+satisfies the precondition, then after a successful allocation `used` followed
+by the result has no duplicates and still satisfies the precondition; after a
+failed allocation `used` is unchanged. The method calls `allocateNumber`
+itself, so the lemma is tied to the allocator's actual contract.
+
+Witnesses (lemma `Witnesses`, machine-checked): one concrete member of each
+grammar class and each failure reason evaluates as documented, which shows that
+the antecedents above are satisfiable. For `L2`, `used = []` and
+`used = [1, 3]` satisfy the precondition and are exercised by named regressions.
+
+### Proof acceptance
+
+`make prove` is the single acceptance command. It runs `scripts/prove.mjs`,
+which performs, in order, and fails on the first failure:
+
+1. Install the tool workspace:
+   `bun install --frozen-lockfile --ignore-scripts` in `tools/prove`.
+2. Check versions: `lsc version` prints `0.6.18` and `dafny --version`
+   starts with `4.11.0`. A missing or different tool is a failure, never a skip.
+3. Run the canary. In a fresh temporary directory, write a function with the
+   deliberately false postcondition `\result === n + 2` for a body returning
+   `n + 1`, and a manifest line giving it a 120-second allowance. Run the same
+   verification command as step 4. Require a non-zero exit and Dafny's text "a
+   postcondition could not be proved". A parser error, a missing executable, or
+   a zero exit fails the canary. Remove the directory.
+4. Verify: `lsc check --backend=dafny --slow` from the repository root,
+   batching over `LemmaScript-files.txt`. `--slow` is required because, without
+   it, any entry whose manifest timeout exceeds 60 seconds is only generated
+   and additions-checked.
+5. Check drift and integrity: `git diff --exit-code -- proofs` shows no
+   change to any committed `*.dfy.gen` or `*.dfy`; no `*.dfy.base` or
+   `*.dfy.merged` file exists; no proof addition contains a forbidden construct.
+6. Reconcile results: read the records this invocation appended to
+   `.lemmascript/runs.jsonl` and compare them with
+   `proofs/expected-targets.json`. Every listed file must have a record with
+   `cmd` `check`, `stage` `ok`, `exit` 0, `partial` false, an empty `failed`
+   list, `lsc` `0.6.18`, and a `passed` list that includes every expected
+   target. Expected targets: for `ref-name.ts`, `normalizeRefName`,
+   `normalizeRefName_ensures`, `refLookupNameFromRestPath`, `PrefixFacts`,
+   `NormalizeIdempotent`, `NormalizeIdentity`, `LookupAgreement`, and
+   `Witnesses`; for `numbering.ts`, `allocateNumber`, `Distinct`,
+   `AppendPreservesDistinctness`, and `AllocateThenAppend`. A generated,
+   skipped, timed-out, or missing target is a failure.
+
+The `prove` CI job runs `make prove` on every pull request and push to `main`.
+It is separate from the `verify` job. A green `prove` job on the final commit
+is an acceptance requirement for this task.
+
+Mutation controls, run once in `EP-M5` on a scratch copy through `lsc regen`
+and recorded in `Artefacts and notes`, each of which must fail the named
+obligation and is then discarded: returning `max + 2` (fails the range and
+empty-sequence postconditions of `L2`); starting the running maximum at 1
+(fails a loop invariant on entry); removing the empty-name check (fails `L1a`
+non-emptiness); removing the nested-namespace check (fails the `L1a` prefix
+postcondition). All four behaved this way in the planning spike.
 
 ### Invariants
 
-`INV-1` Ref-schema idempotence. For every valid ref input `x`,
-`githubRefSchema.parse(githubRefSchema.parse(x))` deep-equals
-`githubRefSchema.parse(x)`; the stored `qualifiedName` never starts with
-`refs/heads/` or `refs/tags/` and is never empty; and
-`githubInitialStoreSchema` is idempotent on states built by the scenario
-builder.
+`INV-1` Ref schema law. Kinds: theorem (`L1`), generated testing, named
+regression. For every valid ref input, parsing the schema's output again
+returns a deeply equal value; stored names follow `Settled policies` §1.
 
-- Methods: the `L1` proof; a fast-check property over ref inputs; named
-  regression examples for `main`, `refs/heads/main`, `v1.0.0` with
-  `type: 'tag'`, `refs/pull/1/head`, `refs/heads/refs/heads/main`, the rejected
-  `refs/heads/`, and the `refs/heads/v1` versus `refs/tags/v1` collision.
-- Artefacts: `src/store/entities/ref-name.ts`,
-  `tests/entity-schema-idempotence.test.ts`, `tests/entities.test.ts`.
-- Command:
-  `bun test tests/entity-schema-idempotence.test.ts tests/entities.test.ts`.
-- Evidence and discharge: red on the current ref schema, green after
-  `EP-M1`, 200 runs.
-- Non-vacuity: the arbitrary generates short names, `refs/heads/...`,
-  `refs/tags/...`, other `refs/...` namespaces, and doubled prefixes; the
-  recorded classification must show each class above 10%. The pre-fix failure
-  is the negative control.
+- Artefacts: `tests/ref-name.test.ts`, `tests/entities.test.ts`,
+  `tests/ref-lookup-agreement.test.ts`.
+- Generated classes, each required above 10% of runs: short names, branch
+  refs, tag refs, other namespaces, nested namespaces, reserved forms, and
+  names containing astral characters or unpaired surrogates.
+- Named regressions: `main`; `refs/heads/main`; `v1.0.0` with type `tag`;
+  `refs/tags/v1` with type `commit`; `refs/pull/1/head`;
+  `refs/heads/refs/heads/main` (rejected, `nested-namespace`); `refs/heads/`
+  (rejected, `empty-name`); `refs/tags` (rejected, `reserved`); `refs/heads/v1`
+  beside `refs/tags/v1` (duplicate key); `qualifiedName: 'ignored'` with
+  `ref: 'v1.0.0'` (existing precedence).
+- Runtime integration: for a seeded branch `feature/x` and tag `v1`, REST
+  `git/ref/heads/feature/x`, `git/ref/feature/x`, and `git/ref/tags/v1`,
+  through both REST readers, and GraphQL `ref(qualifiedName:)` with the short
+  and full names, all return the same ref.
+- Non-vacuity: every regression above fails on `main` today or exercises a
+  distinct branch of the kernel; the lookup test fails today for a ref seeded
+  by its full name.
 
-`INV-2` Referential integrity. In every built state: each repository owner is a
-seeded user or organization; each organization member is a seeded user whose
-`organizations` lists that organization; each branch, ref, commit, blob, issue,
-and pull request names a seeded repository; each issue and pull request author
-is a seeded user; each pull request's base and head name seeded refs whose SHAs
-equal its `base.sha` and `head.sha`; each pull request's base ref belongs to
-the pull request's repository; and each organization has exactly one
-installation row.
+`INV-2` Referential integrity on the effective state. Kinds: generated testing,
+named regression, runtime integration. In the converted tables of every built
+state: each repository's owner is a seeded user or organization; each
+organization named in a user's `organizations` is seeded; each organization has
+exactly one installation, whose `account`, `target_id`, and `target_type` match
+it; each repository's `default_branch` has a branch row; each branch has
+exactly one ref with its name and `refs/heads/` ref and its SHA, and exactly
+one commit with that SHA; each tag ref points at a seeded commit; each commit
+parent is a seeded commit in the same repository; each blob, issue, and pull
+request names a seeded repository; each issue and pull request author is a
+seeded user; each pull request's base ref belongs to its repository, its head
+ref to the head repository, and both SHAs equal the refs' SHAs.
 
-- Method: a model-based fast-check property. A command arbitrary generates
-  up to 25 calls to `user`, `organization`, `repository` (including forks),
-  `branch`, `tag`, `blob`, `issue`, and `pullRequest`, choosing references by
-  index into handles created earlier. Two oracles must agree:
-  `findFixtureIntegrityViolations` must return `[]`, and a production-path
-  oracle must resolve every pull request's base and head through
-  `convertInitialStateToStoreState` tables using the production key helpers
-  `refStoreKey` and `commitStoreKey`. The output must also pass
-  `githubInitialStoreSchema`.
-- Artefact: `tests/fixture-scenario-properties.test.ts`.
-- Command: `bun test tests/fixture-scenario-properties.test.ts`.
-- Evidence and discharge: 200 runs passing.
-- Non-vacuity: classify runs by counts of pull requests, fork pull requests,
-  cross-owner repositories, tags, and organization members; at least 30% of
-  runs must contain an issue and a pull request, and at least 10% a fork pull
-  request. A generative negative control takes a valid built state, applies one
-  corruption drawn from a catalogue (unknown owner, unknown author, member
-  missing its organization, missing head ref, mismatched head SHA, base ref
-  from another repository, missing installation), and asserts the expected
-  violation code, so each oracle rule is shown to fire.
+- Two independent oracles must agree on every generated state: the
+  builder's `findStoreIntegrityViolations(tables)` and a test-only oracle in
+  `tests/support/fixture-integrity-oracle.ts`, written separately against the
+  production key helpers. Neither treats a successful parse and conversion as
+  evidence of integrity.
+- Model: up to 25 generated composer calls per run, references chosen by
+  index into earlier handles, including forks, tags, blobs, caught failures,
+  and cross-owner pull requests. 200 runs.
+- Negative controls, generative: apply one corruption from a catalogue to a
+  valid input-shaped state, parse and convert it, and require both oracles to
+  report the expected code. The catalogue includes rows that are each valid
+  alone: an unknown owner; an unknown author; a user naming an unseeded
+  organization; a missing or mismatched installation; a missing head ref; a
+  mismatched head SHA; a base ref in another repository; a dangling commit
+  parent; a repository whose owner differs from its issue's owner only by
+  padding that parsing removes, which creates a collision or breaks the
+  relation; and two logins differing only by case.
+- Runtime integration: the `EP-M4` feature reads the same relations over
+  HTTP.
 
-`INV-3` Shared, unique, exact numbering. Within one repository, issue and pull
-request numbers are pairwise distinct integers in `[1, 2147483647]`; an omitted
-number is exactly one more than the largest used (or 1 when none); an explicit
-unused in-range number is honoured exactly; anything else is rejected with
-`invalid-number`.
+`INV-3` Shared, exact numbering. Kinds: theorem (`L2`, `L3`), generated
+testing, named regression. The runtime guard `allocateRepositoryNumber`
+collects every issue and pull request number of the repository from the tables,
+checks each one and any requested number with
+`typeof n === 'number' && Number.isInteger(n) && 1 <= n && n <= 2147483647`,
+reports a violation as `invalid-number`, and only then calls the kernel.
 
-- Methods: the `L2` and `L3` proofs, plus a fast-check property over mixed
-  explicit and omitted requests against a `Set<number>` model, with a boundary
-  arbitrary covering `0`, negative values, non-integers, `2147483647`,
-  `2147483648`, and `Number.MAX_SAFE_INTEGER`.
-- Artefacts: `src/fixtures/numbering.ts`, `src/fixtures/numbering.dfy`,
-  `tests/fixture-numbering.test.ts`.
-- Commands: `make prove` and `bun test tests/fixture-numbering.test.ts`.
-- Evidence and discharge: Dafny reports all obligations verified with zero
-  errors; the property passes 500 runs.
-- Non-vacuity: the preconditions are satisfiable, witnessed by `[]` and
-  `[1, 3]`. Mutation controls, each run once on a scratch copy and recorded in
-  `Artefacts and notes`: `max + 1` changed to `max + 2`, and the initial
-  maximum changed from 0 to 1, must each make `make prove` fail an `ensures`;
-  dropping the upper-bound check must make the property fail.
+- Generated testing: mixed explicit and automatic requests against a
+  `Set<number>` model, 500 runs, with boundary values `0`, `-1`, `1.5`, `NaN`,
+  `Infinity`, `2147483647`, `2147483648`, and `Number.MAX_SAFE_INTEGER`, as
+  requests and, through a corrupted table, as used values.
+- Non-vacuity: removing the guard's integrality check makes the property
+  fail on `1.5`; the mutation controls above cover the kernel.
 
-`INV-4` Branch, ref, and commit coherence. For every seeded branch `b`, there
-is exactly one ref with `qualifiedName` equal to `b.name`, `ref` equal to
-`refs/heads/<b.name>`, and `object.sha` equal to `b.commit.sha`, and exactly
-one commit with that SHA in the same repository. Every tag ref points at a
-seeded commit in its repository. Every non-root commit's parents are seeded
-commits in the same repository.
+`INV-4` Branch, ref, commit, and tag coherence: the Git clauses of `INV-2`,
+with named regressions for the default branch, a non-default `from`, a fork,
+and a lightweight tag whose `object.type` is `commit`.
 
-- Method: part of both `INV-2` oracles and the model property; named
-  examples for the default branch, a non-default `from`, a fork, and a tag.
-- Artefacts: `tests/fixture-scenario.test.ts`,
-  `tests/fixture-scenario-properties.test.ts`.
+`INV-5` Determinism. Kinds: generated testing, named regression. Under the
+conditions in `Settled policies` §5, two builds are deeply equal as
+input-shaped state, as parsed state, and as converted tables.
 
-`INV-5` Determinism. Two builds with the same callback and options yield
-deep-equal `initialState` and handles, and deep-equal output from
-`githubInitialStoreSchema.parse(initialState)`; no Faker-backed default is
-reached during either the build or that parse.
+- Method: build each generated call sequence twice in one process. Between
+  the two builds, change the system time with Bun's `setSystemTime`, build an
+  unrelated scenario, and parse a handwritten state that draws on Faker and
+  advances the repository id counter. Compare all three representations.
+- Tripwires: spies on `faker.date.recent`, `faker.date.between`,
+  `faker.number.int`, `faker.internet.email`, and `faker.git.commitSha` record
+  zero calls during build, parse, and conversion of a built state; a
+  handwritten repository without an `id`, parsed before and after, receives
+  consecutive ids, showing that the builder did not touch the counter.
+- Captured default: `faker.lorem.paragraphs` cannot be spied. The
+  enforceable boundary is structural: blob `content` is required by the input
+  schema and type, and a test asserts that every blob row of every generated
+  state has its own string `content`.
+- Negative controls: appending a handwritten organization with no email and
+  no installation makes the spies fire and the two parses differ; a handwritten
+  blob without `content` parses to different content twice.
 
-- Method: a fast-check property building each generated command sequence
-  twice, plus a tripwire that uses Bun's `spyOn` on `faker.date.recent`,
-  `faker.date.between`, `faker.number.int`, `faker.internet.email`, and
-  `faker.git.commitSha` and asserts zero calls; plus a stored snapshot of one
-  representative scenario.
-- Artefact: `tests/fixture-determinism.test.ts`.
-- Non-vacuity: the tripwire's negative control appends one handwritten
-  organization without an email or installation to a built state and asserts
-  that the spies record calls, proving the tripwire can fire. Residual gap:
-  `src/store/entities/blob.ts` captures `faker.lorem.paragraphs` by reference,
-  so a spy cannot see it; the builder's `blob` input therefore requires
-  `content`, and a type test pins that requirement.
+`INV-6` Actor header round trip. Kinds: generated testing, named regression,
+runtime integration. For every login the builder accepts, parsing
+`actorHeaders(handle)` with the existing request-actor parser yields
+`{kind: 'user', login}`, and resolving it against the scenario's users yields
+that user; `anonymousFixtureActor` parses as anonymous.
 
-`INV-6` Actor header round trip. For every login accepted by the builder,
-parsing `actorHeaders(handle)` with the existing request-actor parser yields
-`{kind: 'user', login}`, and resolving it against a store seeded from the same
-scenario yields that seeded user. `anonymousFixtureActor` parses as
-`{kind: 'anonymous'}`.
+- Login boundary regressions: lengths 1, 38, 39 (accepted), 40 and 77
+  (rejected); empty; leading hyphen; trailing hyphen; doubled interior hyphen;
+  whitespace; a control character; a non-ASCII letter; and two spellings
+  differing only by case (second is `duplicate`).
+- Negative controls: a test-local copy of the validator without the length
+  check accepts the 77-character alternating name, which the real validator
+  rejects; a header with different case resolves to anonymous.
 
-- Method: a fast-check property over the builder's login pattern (not a
-  wider alphabet), plus named examples, including case variants.
-- Artefact: `tests/fixture-actor-headers.test.ts`.
-- Non-vacuity: a login absent from the scenario must resolve to anonymous,
-  showing that resolution consults seeded state; a login the builder rejects
-  (with a space or a leading hyphen) must throw `invalid-input`.
+`INV-7` Boundary direction: every module under `src/fixtures/` imports only
+from the `C1` allow-list. Kind: named regression (a fitness test over import
+specifiers that first asserts it found at least twelve modules and rejects a
+sample forbidden import).
 
-`INV-7` Boundary direction. Every module under `src/fixtures/` imports only
-from the `C1` allow-list.
+`INV-8` Preservation through parsing. Kinds: generated testing. For every built
+state, each parsed row deeply contains its input row, the parsed arrays have
+the same lengths as the input arrays (so nothing was synthesized), and every
+handle's coordinates equal the coordinates of its row in the converted tables
+under the production key helpers.
 
-- Method: a fitness test reading each file's import specifiers.
-- Artefact: `tests/fixture-boundaries.test.ts`.
-- Non-vacuity: the test asserts that it found at least ten fixture modules
-  and at least one import per module, so an empty glob cannot pass, and it
-  includes a fixture string containing a forbidden import to show that the
-  checker rejects it.
+`INV-9` Attributes, ownership, and failure atomicity. Kinds: named regression,
+generated testing, type tests.
 
-### Lemmas
+- Each builder-owned key, at the top level and nested (for example
+  `security_and_analysis.advanced_security.extra`), supplied inline, through a
+  spread variable, and through an untyped object, fails with `invalid-input`.
+- Lifecycle timestamps are accepted only in the allowed states.
+- Mutating an input object, its `attributes`, or a nested array after the
+  call, and after the build, leaves the scenario unchanged.
+- The result, `initialState`, and handles are frozen at every depth; the
+  caller's handle container is not.
+- A caught failing call followed by further calls yields a state deeply
+  equal to the same sequence without the failing call (generated over the
+  `INV-2` model, with failures of every code).
+- A retained composer, a call deferred with `queueMicrotask` from inside
+  the callback, and a thenable return each fail with `composition`.
+- Type tests (`tests/fixture-scenario.test-d.ts`): an organization handle is
+  not an author; a plain object literal is not a handle; `attributes` rejects
+  builder-owned keys in a literal; branch, tag, and blob inputs have no
+  `attributes`; a blob input without `content` does not compile; the result's
+  `initialState` is assignable to `simulation`'s `initialState`.
 
-`L1` Ref-name normalization, proven for `normalizeRefName(raw, type)` in
-`src/store/entities/ref-name.ts`. The function returns
-`{tag: 'ok', qualifiedName, ref}` or `{tag: 'error'}`. For every string `raw`
-and type `commit` or `tag`:
-
-1. On success, `qualifiedName` is non-empty and does not start with
-   `refs/heads/` or `refs/tags/`.
-2. On success, if `raw` starts with `refs/`, then `ref === raw`; otherwise
-   `ref` is the type's namespace prefix followed by `raw`, and
-   `qualifiedName === raw`.
-3. Idempotence: on success, `normalizeRefName(ref, type)` succeeds with the
-   same `qualifiedName` and `ref`.
-4. It errors exactly when stripping the namespace leaves an empty name.
-
-Clause 3 is the step that discharges `INV-1` for the ref schema, because the
-schema's transform delegates to this function and the re-parse reads the stored
-`ref`.
-
-`L2` Number allocation, proven for `allocateNumber(used, request)` in
-`src/fixtures/numbering.ts`. `request` is `{tag: 'auto'}` or
-`{tag: 'explicit', value}`. Preconditions: every element of `used` lies in
-`[1, MAX]` with `MAX = 2147483647`. Postconditions on `{tag: 'ok', value}`:
-`value` lies in `[1, MAX]` and is not in `used`; for an explicit request,
-`value` equals the requested value; for an automatic request, `value` is 1 when
-`used` is empty, and otherwise `value - 1` is an element of `used` and every
-element is less than `value`. It returns `{tag: 'error'}` exactly when an
-explicit value is out of range or already used, or an automatic request finds
-the maximum already at `MAX`.
-
-`L3` Distinctness preservation: if `used` has no duplicates and
-`allocateNumber` succeeds with `value`, then `used` followed by `value` has no
-duplicates. This is the induction step for `INV-3`; the property test's model
-carries the induction over whole sequences, because the composer's sequencing
-is ordinary imperative code.
-
-### Axioms
+### Axioms (trusted assumptions)
 
 - `A1` `node:crypto` SHA-1 is deterministic for equal input strings.
-- `A2` Zod 3 `parse` is deterministic for inputs that supply every
-  defaulted-by-function field, and returns new objects without mutating its
-  input.
+- `A2` Zod 4.6.7 `parse` is deterministic for inputs that reach no
+  function-valued default, does not mutate its input, and returns new objects
+  and arrays. `.default()` and `.prefault()` behave as recorded in
+  `Surprises & discoveries`.
 - `A3` `@aboviq/bun-test-cucumber` runs every scenario in
   `features/**/*.feature` with step definitions from `tests/**/*.steps.ts`.
-- `A4` LemmaScript's Dafny translation of the annotated subset is faithful to
-  the TypeScript semantics for strings and integers, as documented in its
-  `SUBSET.md` and `SPEC_DAFNY.md`. Runtime guards outside the proven functions
-  reject non-integers before they reach the proven code, and the fast-check
-  properties exercise the same TypeScript functions at runtime to guard against
-  translation drift.
-- `A5` The foundation simulator does not mutate the `initialState` it
-  receives after `githubInitialStoreSchema` parsing.
-- `A6` Dafny 4.11 (the version installed on the development host) and the
-  version pinned in CI produce the same verdicts for these proofs.
+- `A4` LemmaScript 0.6.18's Dafny translation of the kernels' constructs is
+  faithful under `javascript-utf16`. The property tests and named regressions
+  exercise the same TypeScript functions at runtime, including on unpaired
+  surrogates, to detect translation drift.
+- `A5` `simulation()` does not mutate the `initialState` it is given; it
+  parses it. The `EP-M4` scenarios pass a deeply frozen state, which would
+  throw on mutation.
+- `A6` Dafny 4.11.0 on the development host and in CI give the same
+  verdicts.
 
 ## Context and orientation
 
 Simulacat Core is a TypeScript package that serves simulated GitHub REST and
-GraphQL APIs from seeded state. These are the files a newcomer needs:
+GraphQL APIs from seeded state. Files a newcomer needs:
 
-- `src/index.ts` is the public entry point. `simulation(args)` parses
+- `src/index.ts`: the public entry point. `simulation(args)` parses
   `args.initialState` with `githubInitialStoreSchema` and starts the foundation
-  simulator. It also re-exports the public fixture surface.
-- `src/store/entities.ts` defines `githubUserSchema`,
-  `githubInitialStoreSchema`, `GitHubStore`, `GitHubInitialStore` (exported as
-  `InitialState`), and `convertInitialStateToStoreState`, which turns parsed
-  arrays into keyed tables.
-- `src/store/entities/*.ts` hold one Zod schema per entity: `repository.ts`,
-  `branch.ts`, `ref.ts`, `commit.ts`, `issue.ts`, `pull-request.ts`,
-  `organization.ts`, `installation.ts`, `blob.ts`, `shared.ts`, and
-  `defaults.ts`. Store keys are `owner/name` (repository), `owner/repo:name`
-  (branch), `owner/repo:qualifiedName` (ref), `owner/repo:sha` (commit),
-  `owner/repo:path` (blob), `owner/repo#n` (issue), and `owner/repo!n` (pull
-  request).
-- `src/store/builders.ts` holds the six existing single-entity builders.
-- `src/store/actors.ts` parses `x-simulacat-actor` values such as
-  `user:alice` and `anonymous`, and resolves them against seeded users.
-- `src/store/early-entity-selectors.ts` resolves pull request base and head
-  refs (`resolvePullRequestRelations`, lines 114-126).
-- `src/rest/index.ts` serves `GET /user`, `GET /repos/{owner}/{repo}/issues`,
-  `.../issues/{n}`, `.../pulls`, `.../pulls/{n}`, `.../git/ref/{ref}`, and
-  `.../git/commits/{sha}`. `src/graphql/resolvers.ts` serves `viewer`, `user`,
-  `organization`, and `repository`.
-- `tests/` holds Bun tests. `tests/cucumber.js` and
-  `tests/cross-owner-identity.features.test.ts` load every Gherkin file under
-  `features/`; `test-plugins.ts` registers step files matching
-  `tests/**/*.steps.ts`. `tests/support/property-test-seed.ts` exports the
-  shared fast-check seed.
-- `tests/support/documented-examples.ts`,
-  `tests/support/documented-example-execution.ts`,
-  `tests/support/documented-example-observations.ts`, and
-  `tests/support/documented-example-contracts.ts` execute every
-  `tested-example` block in `docs/users-guide.md` against the packed package in
-  a temporary consumer project. This is the repository's end-to-end harness for
-  the published API.
-- `tests/documented-surface.test-d.ts` pins public types; `tsc --noEmit`
-  compiles it through `make typecheck`.
+  simulator.
+- `src/store/entities.ts`: `githubUserSchema`, `githubInitialStoreSchema`,
+  `GitHubStore`, `GitHubInitialStore` (exported as `InitialState`), and
+  `convertInitialStateToStoreState`.
+- `src/store/entities/*.ts`: one Zod schema per entity, plus `shared.ts`
+  and `defaults.ts`. Store keys are `owner/name` (repository),
+  `owner/repo:name` (branch), `owner/repo:qualifiedName` (ref),
+  `owner/repo:sha` (commit), `owner/repo:path` (blob), `owner/repo#n` (issue),
+  and `owner/repo!n` (pull request).
+- `src/store/builders.ts`: the six existing single-entity builders.
+- `src/store/actors.ts`: parses `x-simulacat-actor` values and resolves
+  them against seeded users.
+- `src/store/actions/`: the write spine from roadmap 1.3.1
+  (`updateRepository`).
+- `src/rest/utils.ts`, `src/rest/index.ts`, `src/extend-api.ts`: REST ref
+  lookup. `src/graphql/converters/repository.ts`: GraphQL ref lookup.
+- `tests/`: Bun tests; `features/` holds Gherkin files loaded by
+  `tests/cross-owner-identity.features.test.ts`; step files match
+  `tests/**/*.steps.ts`.
+- `tests/support/documented-example*.ts`: executes every `tested-example`
+  block of `docs/users-guide.md` against the packed package in a temporary
+  consumer project. This is the end-to-end harness for the published API.
+- `tests/documented-surface.test-d.ts`: pins public types through
+  `make typecheck`.
+- `.github/workflows/ci.yml`: one `verify` job that runs `make spelling`,
+  `make nixie`, `make all`, the audit gate, and `make build`.
 
-The survey used to size the budgets found about 16 test files that handwrite
-`initialState` literals; issues, pull requests, refs, and commits are seeded by
-hand only in `tests/rest-request-urls.test.ts`. The existing builders are
-called about 35 times across 7 test files, all for single-entity unit tests.
-This task migrates one test; migrating the rest is optional follow-up work.
+Changes on `main` between the first draft's base (`c2e5ddc`) and the reconciled
+revision that bear on this task:
+
+- #141 migrated `zod` from 3 to 4 (`^4.6.7`): `.passthrough()` became
+  `.loose()`, string-format helpers moved to `z.email()`, `z.url()`, and
+  `z.iso.datetime()`, issue codes became string literals, and nested object
+  defaults became `.prefault(...)`. Schema fields, keys, and defaults are
+  otherwise unchanged.
+- #132 moved the linting ADR to `docs/adrs/adr-0001-linting-strategy.md`
+  and adopted ADR and RFC naming rules.
+- #147 vendored `scripts/uv_gate.py`, removed the uv cache overrides from
+  the `Makefile`, and added a byte-for-byte vendoring exemption to the
+  `AGENTS.md` file-size rule.
+- #142 and #146 added CI concurrency cancellation; several pull requests
+  bumped pinned actions.
+- The regenerated `typos.toml` is on `main`.
+- No change touched store keys, REST or GraphQL ref lookup, the builders,
+  or the tests this plan migrates.
+
+Determinism inventory: every source of nondeterminism on the seed path, and
+what the builder supplies so that it is never reached.
+
+- User: `id`, `email`, and `created_at` (Faker). Supplied: sequence id,
+  `<login>@users.simulacat.test`, clock.
+- Organization: `id`, `email`, and `created_at` (Faker). Supplied likewise,
+  with `<login>@orgs.simulacat.test`.
+- Installation: synthesized per organization by the aggregate transform;
+  `created_at` (Faker) and `updated_at` (wall clock and Faker). Supplied: one
+  row per organization with `id`, `account`, `target_id`, `target_type`,
+  `created_at`, and `updated_at`.
+- Repository: `id` (module-global counter), `pushed_at`, `updated_at`, and
+  `created_at` (Faker). Supplied: sequence id and clock.
+- Branch: `commit.sha` (Faker). Supplied: coordinate-derived SHA.
+- Commit: static defaults. Supplied anyway: SHA, message, author and
+  committer identity and date, parents.
+- Blob: `content` (captured Faker function). Supplied: required content.
+- Issue and pull request: `created_at` and `updated_at` (Faker), `user`
+  (the `octocat` fallback), and ids derived from numbers. Supplied: clock,
+  author, sequence ids.
+- Ref: no nondeterminism.
 
 Terms used in this plan:
 
 - Actor: the principal a request acts as, selected by the
-  `x-simulacat-actor` header (`user:<login>`, `app:<id>`, `installation:<id>`,
-  or `anonymous`).
-- Handle: a small frozen object returned by the builder that names one
-  seeded entity by its canonical coordinates.
-- Composer: the object passed to the scenario callback. It accumulates rows
-  and allocates identifiers while the callback runs, and is locked afterwards.
-- Planner: a pure function that, given the current input-shaped tables and
-  one builder input, returns the rows to add and the new handle, or a list of
-  violations.
-- Input-shaped state: an `InitialState` value before Zod parsing applies
-  defaults and transforms.
-- Property test: a test that checks an invariant over many generated inputs
-  (here with fast-check).
+  `x-simulacat-actor` header.
+- Handle: a small frozen object that names one seeded entity by its kind
+  and canonical coordinates.
+- Composer: the object passed to the scenario callback.
+- Planner: a pure function from scenario state and one input to a new state
+  and handle, or violations.
+- Kernel: a small pure production function whose contract is proven.
+- Property test: a test of an invariant over many generated inputs.
 - LemmaScript: a toolchain that translates TypeScript annotated with `//@`
-  contracts into Dafny, a verification language whose verifier proves the
-  contracts for all inputs.
+  contracts into Dafny, whose verifier proves the contracts for all inputs.
+- Canary: a deliberately false proof target used to show that the
+  acceptance command really runs the prover.
 
 ## Interfaces and dependencies
 
-New and changed production modules, each under 400 lines:
+Proof kernels (new, under `src/store/entities/`):
 
-- `src/store/entities/ref-name.ts` (new): `normalizeRefName(raw, type)`,
-  written in the LemmaScript subset with `//@ ensures` contracts. Used by
-  `src/store/entities/ref.ts` and by `normalizeRefLookup` in
-  `src/graphql/converters/repository.ts`, replacing its regular expression.
-- `src/fixtures/handles.ts`: branded handle types, `FixtureActor`,
-  `AnonymousFixtureActor`, and the `Scenario*Input` types.
+```typescript
+// ref-name.ts
+export type RefObjectType = 'commit' | 'tag';
+export type RefNameResult =
+  | {tag: 'ok'; qualifiedName: string; ref: string}
+  | {tag: 'error'; reason: 'empty' | 'empty-name' | 'nested-namespace' | 'reserved'};
+export type RefLookup = {tag: 'found'; qualifiedName: string} | {tag: 'missing'};
+export function normalizeRefName(raw: string, objectType: RefObjectType): RefNameResult;
+export function refLookupName(qualifiedName: string): RefLookup;
+export function refLookupNameFromRestPath(path: string): RefLookup;
+
+// numbering.ts
+export type NumberRequest = {tag: 'auto'} | {tag: 'explicit'; value: number};
+export type NumberResult =
+  | {tag: 'ok'; value: number}
+  | {tag: 'error'; reason: 'out-of-range' | 'in-use' | 'exhausted'};
+export function allocateNumber(used: number[], request: NumberRequest): NumberResult;
+```
+
+Changed store and adapter modules:
+
+- `src/store/entities/ref.ts`: transform delegates to `normalizeRefName`.
+- `src/store/entities/shared.ts`: adds `coordinateString`.
+- `src/store/entities/repository.ts`, `branch.ts`, `blob.ts`: use
+  `coordinateString` for coordinates.
+- `src/rest/utils.ts`: `normalizeGitRefPath` is replaced by a lookup built
+  on `refLookupNameFromRestPath`; `src/rest/index.ts` and `src/extend-api.ts`
+  call it, with no net line growth in `src/rest/index.ts`.
+- `src/graphql/converters/repository.ts`: `normalizeRefLookup` is replaced
+  by `refLookupName`.
+- `src/index.ts`: exports the new public surface by name.
+
+Fixture modules (new, under `src/fixtures/`, each under 400 lines):
+
+- `handles.ts`: branded handle types and `FixtureActor`.
 
   ```typescript
   declare const handleBrand: unique symbol;
@@ -772,44 +1262,37 @@ New and changed production modules, each under 400 lines:
   export type UserHandle = Handle<'user', {login: string}>;
   export type OrganizationHandle = Handle<'organization', {login: string}>;
   export type OwnerHandle = UserHandle | OrganizationHandle;
-  export type RepositoryHandle = Handle<'repository', {owner: string; name: string; defaultBranch: BranchHandle}>;
   export type BranchHandle = Handle<'branch', {owner: string; repo: string; name: string}>;
+  export type RepositoryHandle = Handle<'repository', {owner: string; name: string; defaultBranch: BranchHandle}>;
   export type TagHandle = Handle<'tag', {owner: string; repo: string; name: string}>;
   export type BlobHandle = Handle<'blob', {owner: string; repo: string; path: string}>;
   export type IssueHandle = Handle<'issue', {owner: string; repo: string; number: number}>;
   export type PullRequestHandle = Handle<'pullRequest', {owner: string; repo: string; number: number}>;
   ```
 
-  Inputs (all optional fields typed `?: T | undefined`): `ScenarioUserInput`
-  (`login`, `name`, `email`, `attributes`); `ScenarioOrganizationInput`
-  (`login`, `name`, `members`, `attributes`); `ScenarioRepositoryInput`
-  (`owner`, `name`, `defaultBranch`, `visibility`, `forkOf`, `attributes`);
-  `ScenarioBranchInput` (`repository`, `name`, `from`, `author`, `message`);
-  `ScenarioTagInput` (`repository`, `name`, `target`); `ScenarioBlobInput`
-  (`repository`, `path`, `content`); `ScenarioIssueInput` (`repository`,
-  `author`, `title`, `number`, `state`, `body`, `attributes`);
-  `ScenarioPullRequestInput` (`repository`, `author`, `title`, `head`, `base`
-  defaulting to the repository's default branch, `number`, `state`, `draft`,
-  `body`, `attributes`).
-- `src/fixtures/policy.ts`: `fixtureSha(seed)`, `createFixtureClock(epoch)`,
-  `createIdSequence(start)`, and `isValidLogin(login)`.
-- `src/fixtures/numbering.ts`: `allocateNumber(used, request)`, annotated for
-  LemmaScript, plus a thin runtime guard that rejects non-integers before
-  calling it.
-- `src/fixtures/tables.ts`: the input-shaped `ScenarioTables` type and
-  coordinate lookups shared by planners.
-- `src/fixtures/plan-accounts.ts`: `planUser` and `planOrganization` (which
-  also plans the organization's installation row).
-- `src/fixtures/plan-repositories.ts`: `planRepository`, including forks and
-  the default branch.
-- `src/fixtures/plan-git.ts`: `planBranch`, `planTag`, `planBlob`, and the
-  shared commit constructor.
-- `src/fixtures/plan-collaboration.ts`: `planIssue` and `planPullRequest`.
-- `src/fixtures/integrity.ts`: `findFixtureIntegrityViolations(state)`
-  returning `readonly FixtureIntegrityViolation[]`, a discriminated union on
-  `code`. The violation type is exported; the function is internal.
-- `src/fixtures/errors.ts`: `FixtureScenarioError`.
-- `src/fixtures/scenario.ts`: the composer, `buildFixtureScenario`, and
+- `inputs.ts`: the strict Zod input schemas and the inferred
+  `Scenario*Input` types (`Settled policies` §4).
+- `coordinates.ts`: the validators of `Settled policies` §2.
+- `state.ts`: `ScenarioTables` (the ten input-shaped arrays),
+  `PolicyState` (`epochMs`, `tick`, and the five next-id counters), the
+  immutable `ScenarioState`, and pure helpers `fixtureSha`, `timestampOf`, and
+  `advance`.
+- `numbering.ts`: the runtime guard `allocateRepositoryNumber` around the
+  kernel (`INV-3`).
+- `plan-accounts.ts`, `plan-repositories.ts`, `plan-git.ts`,
+  `plan-collaboration.ts`: the planners.
+
+  ```typescript
+  export type PlanResult<HandleType> =
+    | {ok: true; state: ScenarioState; handle: HandleType}
+    | {ok: false; violations: readonly FixtureViolation[]};
+  export const planIssue: (state: ScenarioState, input: ParsedIssueInput) => PlanResult<IssueHandle>;
+  ```
+
+- `integrity.ts`: `findStoreIntegrityViolations(tables)` over converted
+  tables.
+- `errors.ts`: `FixtureScenarioError` and `FixtureViolation`.
+- `scenario.ts`: the composer, `buildFixtureScenario`, and
   `scenarioBranchSha`.
 
   ```typescript
@@ -835,201 +1318,214 @@ New and changed production modules, each under 400 lines:
   }) => string;
   ```
 
-- `src/fixtures/actor-headers.ts`: `anonymousFixtureActor`,
-  `actorHeaders(actor)`, and the `FixtureActorHeaders` type:
+- `actor-headers.ts`: `anonymousFixtureActor`, `actorHeaders(actor)`, and:
 
   ```typescript
   export type FixtureActorHeaders = Readonly<{'x-simulacat-actor': `user:${string}` | 'anonymous'}>;
   ```
 
-- `src/fixtures/index.ts`: the feature's barrel, re-exported by name (no
-  wildcard) from `src/index.ts`.
+- `index.ts`: the feature's barrel.
+
+`buildFixtureScenario` runs the callback against a fresh composer, locks it,
+rejects a thenable result, assembles the input-shaped state, runs the builder's
+duplicate checks, parses a copy with `githubInitialStoreSchema`, converts it
+with `convertInitialStateToStoreState`, runs `findStoreIntegrityViolations` on
+the converted tables, deep-freezes the input-shaped state and returns it with
+the handles.
 
 Public additions to `src/index.ts`: `buildFixtureScenario`, `scenarioBranchSha`,
-`actorHeaders`, `anonymousFixtureActor`, `FixtureScenarioError`, and the
-handle, input, option, result, actor, header, and violation types. These are
-pre-1.0 additions with no compatibility obligations.
+`actorHeaders`, `anonymousFixtureActor`, `FixtureScenarioError`, the two
+kernels' functions and result types, and the handle, input, option, result,
+actor, header, and violation types. The package is at 0.6.4 with no release
+tag, so these are pre-1.0 additions with no compatibility obligations and no
+compatibility layers.
 
-Dependencies: none added to `package.json`. `make prove` runs
-`bunx --package lemmascript@0.6.10 lsc ...`; the `prove` CI job installs a
-Dafny release through an action pinned to a full commit SHA. `fast-check`
-`^4.9.0` is already a development dependency.
+Dependency inventory:
+
+- Runtime: unchanged. `zod` `^4.6.7` (resolved 4.6.7) is the only library
+  the new code uses, apart from `node:crypto`.
+- Development, root: unchanged. `fast-check` `^4.9.0` is already present.
+- Verification tools, isolated in `tools/prove/`: `lemmascript` `0.6.18`
+  exactly, with a committed lockfile. Not managed by Dependabot; the pin moves
+  only by a plan revision.
+- Host tools for `make prove`: Dafny 4.11.0, .NET 8, Node 18 or later, Git
+  2.44 or later (needed by `lsc regen` merges; the host has 2.52.0).
+
+Verification and configuration files (new): `lemmascript.json`,
+`LemmaScript-files.txt`, `proofs/expected-targets.json`,
+`proofs/src/store/entities/ref-name.dfy` and `.dfy.gen`,
+`proofs/src/store/entities/numbering.dfy` and `.dfy.gen`,
+`tools/prove/package.json`, `tools/prove/bun.lock`, `scripts/prove.mjs`, and
+`scripts/check-proof-results.mjs`. Changed: `Makefile` (`prove` target),
+`.github/workflows/ci.yml` (`prove` job), and, only if a linter or the compiler
+would otherwise read `tools/prove/node_modules` or `proofs/`, the relevant
+ignore list.
 
 ## Plan of work
 
-Each milestone is a coherent plateau: it ends with every gate green, a commit,
-and an updated `Progress` entry. Do not start the next milestone while the
-current one is red.
+Each milestone is a coherent plateau: it ends with every applicable gate green,
+a commit, and an updated `Progress` entry. Do not start the next milestone
+while the current one is red. Code follows Red-Green-Refactor. For proofs, a
+correct theorem may verify at once; sensitivity is shown by the canary and the
+mutation controls, not by requiring an initial failure. Compatibility decision
+for every milestone: none; no aliases, shims, or dual implementations are
+introduced.
 
-### `EP-M0` Baseline and LemmaScript spike
+### `EP-M0` Baseline and tool confirmation
 
-Run the four gates on the untouched branch and record their result and the
-`make test` wall time in `Artefacts and notes`. A pre-existing failure is
-recorded with evidence and reported before any code change.
+Run the four standard gates on the untouched branch; record results and
+`make test` wall time in `Artefacts and notes`. Confirm `dafny --version` is
+4.11.0 and that `npm view lemmascript dist-tags.latest` is still `0.6.18`; if a
+newer non-prerelease release exists, stop and revise the plan rather than
+adopting it silently.
 
-Spike, in `/tmp/scratch-1-3-2/` only: write throwaway versions of
-`normalizeRefName` and `allocateNumber` with their contracts, run
-`bunx --package lemmascript@0.6.10 lsc gen --backend=dafny <file>`, and confirm
-that generation succeeds and that `dafny verify` runs on the output. Record the
-outcome.
+- Acceptance: results recorded. Recovery: nothing is committed.
 
-- Acceptance: gates recorded; spike outcome recorded.
-- Recovery: none needed; nothing is committed except plan updates.
+### `EP-M1` Proof toolchain, ref canonicalization, and its proof
 
-### `EP-M1` Ref-name normalization and schema idempotence
+Outcome: one proven kernel decides ref names for the schema and both lookup
+surfaces; `make prove` and the `prove` CI job exist and are green.
 
-Outcome: the ref schema is idempotent, existing `buildRefFixture` output can be
-fed back into `initialState`, and GraphQL ref lookup shares the same
-normalization. This is a standalone correctness fix in its own commit.
+Red: add `tests/ref-name.test.ts` (named regressions and the `INV-1` property
+against the kernel and the schema) and `tests/ref-lookup-agreement.test.ts`
+(REST through both readers, and GraphQL, against a running simulator); extend
+`tests/entities.test.ts`. Expect failures showing `qualifiedName`
+`refs/heads/main` where `main` is expected, accepted malformed refs, and a 404
+for a ref seeded by full name.
 
-Red: add `tests/entity-schema-idempotence.test.ts` (the `INV-1` property and
-named examples) and new named examples in `tests/entities.test.ts`, including
-an input whose `ref` is `refs/heads/main`, which must produce key
-`owner/repo:main`. Run them; expect failures reporting `qualifiedName`
-`refs/heads/main` where `main` was expected, and no rejection of `refs/heads/`.
+Green: add `src/store/entities/ref-name.ts` with its `//@` contracts; make
+`githubRefSchema` delegate to it; replace both lookup helpers. Add the tool
+workspace, `lemmascript.json`, the manifest, `scripts/prove.mjs`,
+`scripts/check-proof-results.mjs`, the `prove` Makefile target (validated with
+`mbake validate Makefile`), and the `prove` CI job. Generate the proof with
+`lsc gen`, add the handwritten lemmas `PrefixFacts`, `NormalizeIdempotent`,
+`NormalizeIdentity`, `LookupAgreement`, and `Witnesses`, and write
+`proofs/expected-targets.json`. Write ADR 0002.
 
-Green: add `src/store/entities/ref-name.ts` with `normalizeRefName`, using
-`startsWith` and `slice` only. Make `githubRefSchema`'s transform delegate to
-it, reporting the error variant through `ctx.addIssue` in a `superRefine` step
-so that an empty name fails validation. Replace the regular expression in
-`normalizeRefLookup` with the shared helper. Update JSDoc on both.
+Refactor: keep the kernel free of imports; keep the schema transform to one
+call and one conditional.
 
-Refactor: keep the transform to one conditional.
+- Requirements: `MOCK-KEYS`, `D5`, `D15`, `D18`.
+- Acceptance: the two test files pass; every existing test passes; `make prove`
+  passes, including the canary; the four standard gates pass.
+- Conformance check: the only behaviour changes are those in `Settled policies`
+  §1; `src/rest/index.ts` has not grown; root manifests unchanged.
+- Recovery: revert the milestone commits; nothing later depends on them yet.
+- Delivery: this milestone is the first stacked pull request.
 
-- Requirements: `MOCK-KEYS`; supports `C2` and `C3`.
-- Acceptance: `INV-1` green; every existing test green.
-- Conformance check: no public signature changed; behaviour changed only for
-  fully qualified `ref` inputs and the empty-name case, recorded for the
-  `CHANGELOG.md` entry in `EP-M6`.
-- Recovery: revert the milestone commit.
+### `EP-M2` Coordinate agreement, number allocation, and the policy core
 
-### `EP-M2` Pure fixture policy core
+Outcome: schemas agree on coordinate trimming; the allocator is proven; tested
+pure building blocks exist with no public builder yet.
 
-Outcome: tested, pure building blocks with no public exports yet.
+Red: add `tests/coordinate-agreement.test.ts` (padded coordinates in
+repository, branch, and blob rows now agree with the other schemas; padding
+collisions fail loudly), `tests/numbering.test.ts` (named regressions and the
+`INV-3` property, kernel and guard), `tests/fixture-coordinates.test.ts` (the
+grammars of `Settled policies` §2, including the login boundaries of `INV-6`),
+`tests/fixture-state.test.ts` (SHA format and stability, clock and id
+arithmetic, purity of `advance`), and `tests/fixture-integrity.test.ts` (one
+handwritten negative per violation code, and a valid state yielding no
+violations). Expect schema assertion failures and module-not-found errors.
 
-Red: add `tests/fixture-numbering.test.ts` (named examples and the `INV-3`
-property), `tests/fixture-policy.test.ts` (SHAs are 40 lowercase hexadecimal
-characters and equal for equal seeds; the clock strictly increases; id
-sequences strictly increase; the login pattern accepts and rejects the
-documented cases), and `tests/fixture-integrity.test.ts` (one handwritten
-negative example per violation code, and a valid handwritten state that yields
-`[]`). Run them; expect module-not-found failures.
+Green: add `coordinateString` and apply it; add
+`src/store/entities/numbering.ts` with contracts, its proof file with
+`Distinct`, `AppendPreservesDistinctness`, and `AllocateThenAppend`, and its
+manifest and expected-target entries; implement `src/fixtures/coordinates.ts`,
+`state.ts`, `numbering.ts`, `integrity.ts`, and `errors.ts`.
 
-Green: implement `src/fixtures/policy.ts`, `src/fixtures/numbering.ts`,
-`src/fixtures/tables.ts`, `src/fixtures/integrity.ts`, and
-`src/fixtures/errors.ts`.
+Refactor: keep each function within the lint limits (70 lines, four parameters,
+complexity 8, nesting depth 3). The integrity checker is a table of small rule
+functions combined with `flatMap`.
 
-Refactor: keep each function within the Biome and Oxlint limits (70 lines, four
-parameters, cognitive complexity 8, nesting depth 3). The integrity checker is
-a table of small rule functions, one per violation code, combined with
-`flatMap`.
-
-- Requirements: `MOCK-CLOCK`, `MOCK-KEYS`, `DEV-TEST`.
-- Acceptance: the three suites pass; the `INV-3` property passes 500 runs.
-- Conformance check: `src/fixtures/` imports only from the `C1` allow-list.
-- Recovery: the modules are new and unexported, so reverting is safe.
+- Requirements: `MOCK-CLOCK`, `MOCK-KEYS`, `D3`, `D6`, `D8`, `D10`.
+- Acceptance: the five suites pass; `make prove` passes with both kernels;
+  the four standard gates pass.
+- Conformance check: the only schema behaviour change is coordinate
+  trimming; `src/fixtures/` imports only from the `C1` allow-list.
+- Recovery: revert the milestone commits; `EP-M1` remains a valid plateau.
 
 ### `EP-M3` Scenario builder and actor headers
 
 Outcome: `buildFixtureScenario`, `scenarioBranchSha`, the handles, and
-`actorHeaders` are published from `src/index.ts`, with unit, property,
-type-level, and boundary tests.
+`actorHeaders` are published, with unit, property, type-level, and boundary
+tests.
 
-Red: add `tests/fixture-scenario.test.ts` with named examples:
+Red: add `tests/fixture-scenario.test.ts` with named regressions:
 
-1. A user, an organization with that user as a member, an organization-owned
-   repository, and a user-owned repository build into a state that
-   `githubInitialStoreSchema` and `convertInitialStateToStoreState` accept; the
+1. A user, an organization with that user as a member, an
+   organization-owned repository, and a user-owned repository build; the
    member's `organizations` lists the organization; the organization has one
-   installation row.
-2. A repository seeds its default branch (`protected: false`), its
-   `refs/heads/main` ref, and a root commit with one SHA; the
-   `defaultBranch: 'trunk'` option is honoured.
-3. A branch started from `main` gets a fresh commit whose parent is the main
-   tip, authored by the given user.
+   installation with both timestamps.
+2. A repository seeds its default branch, ref, and root commit with one
+   SHA; `defaultBranch: 'trunk'` is honoured.
+3. A branch from `main` gets a commit whose parent is the main tip, with the
+   given author.
 4. An issue then a pull request get numbers 1 and 2; an explicit issue
-   number 10 followed by an omitted pull request number yields 11.
-5. A fork owned by another user shares the parent's default-branch ancestry,
-   and a pull request in the parent whose head is a branch of the fork resolves
-   both refs.
-6. A tag points at a branch tip; a blob is keyed by path.
+   number 10 followed by an omitted number yields 11.
+5. A fork shares the parent's ancestry; a pull request in the parent whose
+   head is the fork's branch resolves both refs.
+6. A lightweight tag has `ref` `refs/tags/v1` and `object.type` `commit`; a
+   blob is keyed by path.
 7. `attributes` sets a closed issue's `closed_at` and a repository's
    `topics`.
-8. Unhappy paths, each asserting `FixtureScenarioError` and its `code` and
-   `entity`: a duplicate login, including a different-case duplicate across a
-   user and an organization (`duplicate`); a duplicate repository; a tag that
-   shares a branch's name (`duplicate`); a handle whose coordinates are not
-   seeded (`unknown-reference`); a used, zero, non-integer, or out-of-range
-   number (`invalid-number`); a pull request whose head is its base, or whose
-   base is in another repository (`invalid-relation`); an invalid login or a
-   builder-owned key smuggled into `attributes` through a spread variable
-   (`invalid-input`); an empty title (`schema`, with the Zod error as `cause`);
-   calling the composer after the callback returns, or returning a promise from
-   the callback (`composition`).
+8. Failures, each asserting `code` and `entity`: duplicate login, including
+   a different-case duplicate across a user and an organization; duplicate
+   repository, including by case; a tag named like a branch; a handle whose
+   coordinates are not seeded; a handle from another scenario whose coordinates
+   are seeded (accepted, by `D7`); a used, zero, fractional, non-finite, or
+   out-of-range number; a pull request whose head is its base, or whose base is
+   in another repository; a `from` branch in another repository; an invalid
+   coordinate of each kind; a title empty after trimming; calls after lock; a
+   thenable result.
 
-Add `tests/fixture-scenario-properties.test.ts` (`INV-2`, `INV-4`),
+Add `tests/fixture-scenario-properties.test.ts` (`INV-2`, `INV-4`, `INV-8`),
 `tests/fixture-determinism.test.ts` (`INV-5`),
-`tests/fixture-actor-headers.test.ts` (`INV-6`),
-`tests/fixture-boundaries.test.ts` (`INV-7`), and
-`tests/fixture-scenario.test-d.ts`. The type test pins the exported types and
-uses `@ts-expect-error` to prove that an organization handle cannot be an issue
-author, that a hand-built object literal is not a handle, that `attributes`
-rejects builder-owned keys in a literal, and that a blob input without
-`content` does not compile. Run them; expect missing-export failures.
+`tests/fixture-attributes.test.ts` and `tests/fixture-atomicity.test.ts`
+(`INV-9`), `tests/fixture-actor-headers.test.ts` (`INV-6`),
+`tests/fixture-boundaries.test.ts` (`INV-7`),
+`tests/support/fixture-integrity-oracle.ts`,
+`tests/support/fixture-scenario-arbitraries.ts`, and
+`tests/fixture-scenario.test-d.ts`. Expect missing-export failures.
 
-Green: implement `src/fixtures/handles.ts`, the four planner modules,
-`src/fixtures/scenario.ts`, `src/fixtures/actor-headers.ts`, and
-`src/fixtures/index.ts`, and export them from `src/index.ts`.
-`buildFixtureScenario` runs the callback against a fresh composer, locks it,
-rejects a returned promise, runs `findFixtureIntegrityViolations`, parses a
-copy with `githubInitialStoreSchema` and converts it with
-`convertInitialStateToStoreState` (wrapping any thrown error as
-`FixtureScenarioError` with the original as `cause`), then returns the unparsed
-state and frozen handles.
+Green: implement `handles.ts`, `inputs.ts`, the four planner modules,
+`scenario.ts`, `actor-headers.ts`, and `index.ts`; export from `src/index.ts`.
 
-Refactor: split any module that nears 400 lines; check that every composer
-method resolves handles through the shared lookup in `tables.ts` rather than
-repeating checks.
+Refactor: split any module nearing 400 lines; every composer method follows one
+path (validate input, resolve handles by coordinates, call one planner, commit
+or throw).
 
-- Requirements: `RM-1.3.2`, `MOCK-SEED`, `API-FIX`, `C1` to `C8`.
+- Requirements: `RM-1.3.2`, `MOCK-SEED`, `API-FIX`, `C1` to `C8`, `D1` to
+  `D14`.
 - Acceptance: all new suites pass; `make typecheck` compiles the type test;
-  `make docs-check` reports zero TypeDoc warnings for the new exports.
-- Conformance check: one validation path (`C2`); no store actions or issue
-  twins (`C8`); no authorization semantics (`C4`).
+  `make docs-check` reports zero warnings.
+- Conformance check: integrity is checked on converted tables (`C2`); no
+  store actions or issue twins (`C8`); no authorization semantics (`C4`).
 - Recovery: revert the milestone commits; `EP-M2` remains a valid plateau.
 
 ### `EP-M4` Behavioural, end-to-end, and migration acceptance
 
-Outcome: the builder is proven through real HTTP against a running simulator,
-through the packed package in a consumer project, and on a migrated real test.
+Outcome: the builder is shown working through real HTTP, through the packed
+package in a consumer project, and on a migrated real test.
 
-First commit (refactor, `R5`): move the example handler table out of
+First commit (refactor, `R7`): move the example handler table from
 `tests/support/documented-example-execution.ts` into
-`tests/support/documented-example-handlers.ts`; behaviour unchanged; gates
-green.
+`tests/support/documented-example-handlers.ts`; behaviour unchanged.
 
 Red: add `features/actor-aware-fixtures.feature` (below) and
-`tests/actor-aware-fixtures.steps.ts`, with a tagged
-`After({tags: '@actor-aware-fixtures'})` hook that closes the server. Run
-`bun test tests`; expect undefined-step failures for the new feature only,
-which shows that it is loaded and that no phrase collides (`R4`). Then add the
-`actor-aware-fixture-scenario` example to `docs/users-guide.md` with its
-`tested-example` marker; expect the documentation inventory test to fail
-because no handler exists.
+`tests/actor-aware-fixtures.steps.ts`, with a tagged `After` hook that closes
+the server. Run `bun test tests`; expect undefined-step failures for the new
+feature only. Add the `actor-aware-fixture-scenario` example to
+`docs/users-guide.md` with its `tested-example` marker; expect the
+documentation inventory test to fail.
 
-Green: implement the steps by building a scenario, starting
-`simulation({initialState}).listen(0)`, and issuing requests with
-`actorHeaders`. Register the example's handler and its JSON contract in the
-documentation harness. The example builds a scenario, starts the simulator,
-fetches `/user` as alice and `/repos/acme/widgets/pulls/2`, prints both as
-JSON, and closes the server.
+Green: implement the steps (build a scenario, start
+`simulation({initialState}).listen(0)`, request with `actorHeaders`); register
+the example's handler and JSON contract. Migrate the fixture in
+`tests/rest-request-urls.test.ts` to a scenario, deriving expected commit URLs
+from `scenarioBranchSha`; its URL-shape assertions are otherwise unchanged.
 
-Migration: replace the handwritten fixture in `tests/rest-request-urls.test.ts`
-with a scenario, deriving expected commit URLs from `scenarioBranchSha` instead
-of the literal `commit-a`. The test's assertions about URL shapes must remain
-otherwise unchanged and pass.
-
-Proposed feature text, at `features/actor-aware-fixtures.feature`:
+Feature text, at `features/actor-aware-fixtures.feature`:
 
 ```gherkin
 @actor-aware-fixtures
@@ -1057,85 +1553,69 @@ Feature: Actor-aware fixture scenarios seed coherent, attributable state
 
   Scenario: Pull request refs resolve to the seeded branches
     Then REST pull request 2 in "acme/widgets" has head ref "feature/login"
-    And the head SHA of fixture pull request 2 equals the SHA of ref "heads/feature/login"
-    And the base SHA of fixture pull request 2 equals the SHA of ref "heads/main"
+    And the head SHA of fixture pull request 2 equals the SHA of REST ref "heads/feature/login"
+    And the base SHA of fixture pull request 2 equals the SHA of GraphQL ref "refs/heads/main"
 
   Scenario: Fixture-built repositories accept writes through the shared action
     When the client PATCHes repository "acme/widgets" with description "Seeded by scenario"
     Then GraphQL repository "acme/widgets" has description "Seeded by scenario"
 ```
 
-The last scenario deliberately reuses the existing step phrases from
-`tests/shared-domain-writes.steps.ts`; if those steps read state that this
-feature's steps cannot share, add "fixture" variants instead.
+The last scenario reuses the step phrases of
+`tests/shared-domain-writes.steps.ts`; if those steps cannot share this
+feature's state, add "fixture" variants instead.
 
-- Requirements: `RM-1.3.2-S`, `ARCH-SEAMS`, `API-FIX`.
+- Requirements: `RM-1.3.2-S`, `ARCH-SEAMS`, `API-FIX`, `D17`.
 - Acceptance: `make test` passes, including the feature, the documentation
-  example run against the packed package, and the migrated test.
-- Conformance check: the example uses only names exported from the package
-  root.
+  example against the packed package, and the migrated test.
 - Recovery: revert the milestone commits; `EP-M3` remains a valid plateau.
+- Delivery: `EP-M2` to `EP-M4` form the second stacked pull request.
 
-### `EP-M5` Proofs and the `prove` gate
+### `EP-M5` Verification closure
 
-Outcome: `L1`, `L2`, and `L3` are machine-checked for all inputs, locally and
-in CI.
+Outcome: every obligation in the `Verification plan` has recorded evidence that
+it can fail.
 
-Steps: add `LemmaScript-files.txt` listing `src/store/entities/ref-name.ts` and
-`src/fixtures/numbering.ts`; generate with
-`bunx --package lemmascript@0.6.10 lsc gen --backend=dafny <file>` for each;
-add the minimal loop invariants and lemma calls to the generated `.dfy` files
-(additions only, per LemmaScript's contract); add a `prove` Makefile target
-that regenerates the `.dfy.gen` files, fails if they differ from the committed
-copies, and runs `lsc check --backend=dafny`; validate the Makefile with
-`mbake validate Makefile`. Add a `prove` job to `.github/workflows/ci.yml` that
-installs Dafny through an action pinned to a full commit SHA, then runs
-`make prove`. It does not block the existing `verify` job.
+Run the four mutation controls through `lsc regen` on scratch copies and record
+each failing obligation; record the canary transcript with and without
+`--slow`; record property classification statistics and each negative control's
+observed failure; confirm that `proofs/` additions contain no forbidden
+construct and that `proofs/expected-targets.json` matches the final run log;
+confirm a green `prove` job in CI.
 
-Red: before adding loop invariants, `make prove` must fail with Dafny reporting
-that a postcondition could not be proved.
-
-Green: `make prove` reports all obligations verified and zero errors.
-
-Non-vacuity, recorded in `Artefacts and notes`: run each `INV-3` mutation
-control, plus one for `L1` (dropping the empty-name check), on a scratch copy;
-observe each failure; discard the copies. Inspect the `.dfy` files for any
-`assume`, `{:axiom}`, or added `axiom`; there must be none. Confirm that each
-`requires` clause is satisfiable with the recorded witnesses.
-
-- Requirements: `INV-1`, `INV-3`.
-- Acceptance: `make prove` passes, plus the four standard gates.
-- Conformance check: no `package.json` change (`C12`).
-- Recovery: if an obligation cannot be closed within tolerance, stop, record
-  the attempts, and ask whether to ship with the fast-check property as the
-  recorded substitute for that obligation.
+- Acceptance: `make prove` and the four standard gates pass;
+  `Artefacts and notes` holds the evidence for every invariant and lemma.
+- Recovery: if any obligation is blocked, follow the proof tolerance: stop
+  and report; do not ship a substitute silently.
 
 ### `EP-M6` Documentation and delivery closure
 
-Update each document with minimal, evidence-based changes:
+Update, with minimal, evidence-based changes:
 
-- `docs/users-guide.md`: a "Composing actor-aware fixture scenarios" section
-  around the tested example, covering the actor-header helper, the shared
-  numbering rule, forks, tags, blobs, `attributes`, the determinism and
-  order-dependence notes, and the error codes.
-- `docs/developers-guide.md`: the `src/fixtures/` boundary and fitness test,
-  the planner pattern, the integrity oracle, `make prove` and its trust
-  boundary, and an "Adding an entity to the scenario builder" checklist.
-- `docs/api-reference.md`: the new exports and the ref-normalization rule.
-- `docs/architecture.md`: the fixtures module's place between the entity
-  schemas and the `simulation()` composition root, and the planners as the
-  shared rule path for future create actions.
-- `docs/repository-layout.md`: `src/fixtures/` and `LemmaScript-files.txt`.
-- `docs/contents.md`: link this plan.
-- `CHANGELOG.md`: an "Added" entry for the builder and a "Changed" entry for
-  ref normalization, with migration text, under the unreleased `0.6.5` heading.
-- `docs/roadmap.md`: mark 1.3.2 done with a one-line "Delivered:" note, as
-  1.3.1 does.
+- `docs/users-guide.md`: "Composing actor-aware fixture scenarios" around
+  the tested example: coordinates, numbering, forks, tags, blobs, attributes,
+  failure atomicity, reproducibility conditions, error codes.
+- `docs/developers-guide.md`: the `src/fixtures/` boundary, planners and
+  the composer transaction, the two oracles, `make prove` with its trust
+  boundary and the `--slow` rule, how to change a kernel with `lsc regen`, and
+  a checklist for adding an entity kind.
+- `docs/api-reference.md`: the new exports, the ref policy and its
+  limitations, coordinate trimming.
+- `docs/architecture.md`: the fixtures module, the kernels as the shared
+  path for future create actions (`D4`).
+- `docs/repository-layout.md`: `src/fixtures/`, `proofs/`, `tools/prove/`,
+  and the LemmaScript configuration files.
+- `docs/contents.md`: link this plan and ADR 0002.
+- `AGENTS.md`: note under "Tooling Defaults" that `lsc` runs under Node.
+- `CHANGELOG.md`: "Added" and "Changed" entries under the unreleased 0.6.5
+  heading, with migration text for refs and coordinates.
+- `docs/roadmap.md`: mark 1.3.2 done with a "Delivered:" note.
 
-Search for stale claims with the command below and reconcile each hit.
+Search for stale claims and reconcile each hit:
 
 ```bash
-rg -n "buildRepositoryFixture|fixture builders|qualifiedName" docs README.md --glob '!docs/execplans/**'
+rg -n "buildRepositoryFixture|fixture builders|qualifiedName|normalizeGitRefPath" \
+  docs README.md --glob '!docs/execplans/**'
 ```
 
 Then run every gate, including `make docs-check`, `make markdownlint`,
@@ -1144,19 +1624,12 @@ Then run every gate, including `make docs-check`, `make markdownlint`,
 - Acceptance: all gates pass; roadmap entry checked.
 - Conformance check: reconcile every discovery against `Conformance basis`;
   set `Status: COMPLETE` only when no deviation is unrecorded.
-
-## Milestones and plateaus
-
-Each milestone above states its outcome, requirements, acceptance evidence,
-conformance check, and recovery. Compatibility decision for every milestone:
-none. The package is pre-1.0 with no release tag, so no milestone introduces
-aliases, shims, or dual implementations. The only behavioural change to an
-existing surface (`EP-M1`) is a defect fix recorded in `CHANGELOG.md`.
+- Delivery: `EP-M5` and `EP-M6` form the third stacked pull request.
 
 ## Concrete steps
 
 Working directory: the repository root of this worktree. Use `pipefail` so a
-failed gate cannot appear to pass through `tee`.
+failed gate cannot appear to pass through `tee`. Gates run sequentially.
 
 ```bash
 set -o pipefail
@@ -1165,9 +1638,11 @@ make check-fmt 2>&1 | tee /tmp/check-fmt-simulacat-core-$BRANCH.out
 make typecheck 2>&1 | tee /tmp/typecheck-simulacat-core-$BRANCH.out
 make lint 2>&1 | tee /tmp/lint-simulacat-core-$BRANCH.out
 make test 2>&1 | tee /tmp/test-simulacat-core-$BRANCH.out
+make prove 2>&1 | tee /tmp/prove-simulacat-core-$BRANCH.out
 ```
 
-Documentation milestones add, in order:
+`make prove` applies from `EP-M1` onwards. Documentation milestones add, in
+order:
 
 ```bash
 make docs-check 2>&1 | tee /tmp/docs-check-simulacat-core-$BRANCH.out
@@ -1176,67 +1651,83 @@ make nixie 2>&1 | tee /tmp/nixie-simulacat-core-$BRANCH.out
 make spelling 2>&1 | tee /tmp/spelling-simulacat-core-$BRANCH.out
 ```
 
-`EP-M5` and `EP-M6` add:
+Proof maintenance commands, run from the repository root with the tool
+workspace's binary:
 
 ```bash
-make prove 2>&1 | tee /tmp/prove-simulacat-core-$BRANCH.out
+tools/prove/node_modules/.bin/lsc gen --backend=dafny src/store/entities/ref-name.ts     # first generation only
+tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/ref-name.ts   # after any kernel edit
+tools/prove/node_modules/.bin/lsc check --backend=dafny --slow                           # what make prove runs
 ```
 
-Focused red and green runs, by milestone:
+Focused runs, by milestone:
 
 ```plaintext
-EP-M1 red:   bun test tests/entity-schema-idempotence.test.ts -> ref property fails (refs/heads/main != main)
-EP-M1 green: same command -> all pass
-EP-M2 red:   bun test tests/fixture-numbering.test.ts tests/fixture-policy.test.ts \
-               tests/fixture-integrity.test.ts -> cannot find module
-EP-M2 green: same command -> all pass
+EP-M1 red:   bun test tests/ref-name.test.ts tests/ref-lookup-agreement.test.ts -> refs/heads/main != main; 404
+EP-M1 green: same command -> all pass; make prove -> canary rejected, 13 verified, 0 errors
+EP-M2 red:   bun test tests/coordinate-agreement.test.ts tests/numbering.test.ts -> padded owner kept; missing module
+EP-M2 green: same command -> all pass; make prove -> two files, 0 errors
 EP-M3 red:   bun test tests/fixture-scenario.test.ts -> buildFixtureScenario is not exported
 EP-M3 green: bun test tests/fixture-*.test.ts -> all pass; make typecheck -> 0 errors
 EP-M4 red:   bun test tests -> undefined steps for @actor-aware-fixtures only; documentation inventory mismatch
 EP-M4 green: make test -> all pass
-EP-M5 red:   make prove -> a postcondition could not be proved
-EP-M5 green: make prove -> all obligations verified, 0 errors
 ```
 
-Gates run sequentially, never in parallel with each other for this worktree.
-Commit after each green plateau with an imperative message that names the
-milestone, for example "Make ref normalization idempotent (1.3.2)".
+The verified-target counts are those observed in the planning spike and are
+indicative; the binding check is the expected-target reconciliation.
 
 ## Validation and acceptance
 
-The work is accepted when all of the following hold:
+The work is accepted when all of the following hold. Each item belongs to this
+task's scope.
 
 1. `make check-fmt`, `make typecheck`, `make lint`, and `make test` pass at
-   every milestone boundary; `make docs-check`, `make markdownlint`,
-   `make nixie`, and `make spelling` pass at `EP-M6`; `make prove` passes at
-   `EP-M5` and `EP-M6`, locally and in the `prove` CI job.
-2. `features/actor-aware-fixtures.feature` passes, and its scenarios were
-   observed failing with undefined steps before the steps existed.
-3. The `actor-aware-fixture-scenario` users-guide example runs against the
+   every milestone boundary; `make prove` passes from `EP-M1` onwards, locally
+   and in the `prove` CI job on the final commit; `make docs-check`,
+   `make markdownlint`, `make nixie`, and `make spelling` pass at `EP-M6`.
+2. `make prove` reaches Dafny for every expected target, rejects the canary
+   for its false postcondition, and reports no drift.
+3. `features/actor-aware-fixtures.feature` passes, having first been seen to
+   fail with undefined steps.
+4. The `actor-aware-fixture-scenario` users-guide example runs against the
    packed package and prints JSON whose `/user` login is `alice` and whose pull
    request number is `2` with head ref `feature/login`.
-4. `tests/rest-request-urls.test.ts` passes on a builder-made fixture.
-5. `tests/entity-schema-idempotence.test.ts` failed on the ref schema before
-   `EP-M1` and passes after it.
-6. Each invariant and lemma in the `Verification plan` has its recorded
-   non-vacuity evidence in `Artefacts and notes`.
-7. `docs/roadmap.md` marks 1.3.2 done.
+5. `tests/rest-request-urls.test.ts` passes on a builder-made fixture.
+6. Each invariant and lemma has its non-vacuity evidence recorded.
+7. `docs/roadmap.md` marks 1.3.2 done, and ADR 0002 and the changelog
+   describe the two behaviour changes.
 
 ## Idempotence and recovery
 
-Every step can be re-run. Gates are read-only apart from `/tmp` logs, and
-`make typecheck` regenerates GraphQL types deterministically. `lsc gen`
-regenerates `.dfy.gen` files; never overwrite a hand-edited `.dfy` with
-generated output except through `lsc regen`, which merges. Each milestone is
-one or more commits on this branch, so a failed milestone is rolled back with
-`git revert` of its commits without touching earlier plateaus. Scratch probes
-live under `/tmp/scratch-1-3-2/` and are never committed.
+Every step can be re-run. Gates write only `/tmp` logs, `.lemmascript/`
+(ignored by Git), and deterministic generated files. `lsc gen` and `lsc check`
+regenerate `*.dfy.gen`; a hand-maintained `.dfy` is changed only by hand
+additions or `lsc regen`. If `regen` reports a conflict it leaves the proof
+unchanged and writes `*.dfy.merged`; inspect it, repair, and re-run; never
+delete a proof to regenerate it. Each milestone is one or more commits, rolled
+back with `git revert` without touching earlier plateaus. Scratch work lives
+under `/tmp/scratch-1-3-2/` and is never committed.
 
 ## Artefacts and notes
 
-Baseline gate results and wall time, the LemmaScript spike outcome, red and
-green transcripts, property classification statistics, mutation-control
-results, and proof outputs are recorded here as each milestone completes.
+Planning-time evidence, 2026-12-06 (scratch workspace; not committed):
+
+```plaintext
+lsc version                              -> 0.6.18
+dafny --version                          -> 4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2
+lsc check --backend=dafny --slow
+  ref-name.ts                            -> Dafny program verifier finished with 13 verified, 0 errors
+  numbering.ts                           -> Dafny program verifier finished with 6 verified, 0 errors
+canary (120 s), lsc check                -> "gen-check only", exit 0
+canary (120 s), lsc check --slow         -> "a postcondition could not be proved", 0 verified, 1 error, exit 1
+mutation max + 2                         -> postconditions on range and empty sequence not proved
+mutation initial maximum 1               -> loop invariant not proved on entry
+mutation without empty-name check        -> postcondition |qualifiedName| > 0 not proved
+mutation without nested-namespace check  -> postcondition on refs/heads/ and refs/tags/ prefixes not proved
+bun audit (tool workspace)               -> 2 moderate (minimatch)
+```
+
+Milestone evidence is appended here as work proceeds.
 
 ## Signposted documentation and skills
 
@@ -1246,77 +1737,116 @@ Read before starting:
 - `docs/developers-guide.md` §Linting rules and §Testing expectations.
 - `docs/architecture.md` §State model and §Extension seams.
 - `docs/api-reference.md` §Exported fixture schemas.
+- `docs/documentation-style-guide.md` for ADR naming and structure, and
+  `docs/adrs/adr-0001-linting-strategy.md` as the local example.
 - `docs/mocking-services-with-simulacrum-actors-and-stable-keyset-connections.md`
   §5, §6, §9, §23, and §25.
-- `docs/complexity-antipatterns-and-refactoring-strategies.md` for the
-  bumpy-road and command/query guidance.
-- `docs/execplans/1-3-1-shared-domain-actions-for-write-behaviour.md` for the
-  write spine the final scenario exercises.
-- LemmaScript's `SUBSET.md`, `SPEC_DAFNY.md`, and `GETTING_STARTED.md` at
-  <https://github.com/midspiral/LemmaScript>.
+- `docs/complexity-antipatterns-and-refactoring-strategies.md`.
+- `docs/execplans/1-3-1-shared-domain-actions-for-write-behaviour.md`.
+- LemmaScript at commit `125e9a975acd329da97d20de208ff3748cba331b`
+  (<https://github.com/midspiral/LemmaScript>): `SPEC.md` §2 and §7,
+  `SPEC_DAFNY.md`, `DESIGN_STRINGS.md`, `DESIGN_CONFIG.md`, and `AGENTS.md`
+  ("Regen, don't rm").
 
 Skills to load during implementation:
 
 - `execplans` to keep this document current.
-- `hexagonal-architecture` for the `src/fixtures/` boundary: protect it with
-  the fitness test and pure planners rather than transplanting a full
-  ports-and-adapters layout.
-- `typescript-router`, then `typescript-types-and-apis` (branded handles,
-  input types, `@ts-expect-error` tests), `typescript-data-and-state`
-  (immutable handles and deterministic transitions),
-  `typescript-errors-and-outcomes` (`FixtureScenarioError` and the violation
-  union), and `typescript-testing`.
-- `fast-check` for the model-based, corruption, and round-trip properties.
-- `typescript-verification` and `lemmascript` for `EP-M5`.
+- `hexagonal-architecture` for the `src/fixtures/` boundary: protect it
+  with the fitness test and pure planners, not a pattern transplant.
+- `typescript-router`, then `typescript-types-and-apis`,
+  `typescript-data-and-state`, `typescript-boundaries-and-validation`,
+  `typescript-errors-and-outcomes`, and `typescript-testing`.
+- `zod4-typescript` for the input schemas and error handling.
+- `fast-check` for the model, corruption, and round-trip properties.
+- `typescript-verification` and `lemmascript` for the proofs; the installed
+  skill describes an older release, so the pinned commit's documents take
+  precedence where they differ.
 - `biome-typescript` and `typescript-quality-tools` when a lint rule fires.
-- `codegraph-mcp` for callers and impact analysis before touching
-  `src/store/entities/ref.ts`, `src/graphql/converters/repository.ts`, and
+- `codegraph-mcp` before touching `src/store/entities/ref.ts`,
+  `src/rest/utils.ts`, `src/graphql/converters/repository.ts`, and
   `src/index.ts`.
-- `en-gb-oxendict-style` for documentation, and `commit-message` for
-  commits.
+- `en-gb-oxendict-style`, `commit-message`, and `pr-creation`.
+
+## Outcomes & retrospective
+
+Not started. Fill in at each milestone boundary and at completion.
+
+## Superseded history
+
+Nothing in this section is a requirement. Each entry records what an earlier
+revision said and where its replacement is.
+
+- `S1` (first draft, 2026-11-15) Seed a backing issue row, with an empty
+  `pull_request` marker, for every pull request. Dropped in revision 1.
+  Replaced by `C8`.
+- `S2` (revision 1) "The package uses `zod` `^3.25.76`. Do not use Zod 4
+  only APIs", with an axiom about Zod 3 `parse`. `main` migrated to Zod 4 in
+  #141. Replaced by `C11`, `A2`, and `Settled policies` §6.
+- `S3` (revision 1) Run LemmaScript `0.6.10` through
+  `bunx --package lemmascript@0.6.10`, with no manifest or lockfile, and spike
+  it in `EP-M0`. Replaced by `C12`, `D15`, and `Selected toolchain`. The spike
+  has been run with 0.6.18 and its evidence is in `Artefacts and notes`.
+- `S4` (revision 1) Ref rule "strip a leading `refs/heads/` or
+  `refs/tags/` once", with `refs/heads/refs/heads/main` listed as an accepted
+  regression, an error "exactly when stripping leaves an empty name", and a
+  helper shared with GraphQL only. Stripping once stores a name that readers
+  misread, and the REST readers were omitted. Replaced by `Settled policies` §1,
+  `L1`, and `INV-1`.
+- `S5` (revision 1) Login validation by the single pattern
+  `^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$`. It admits a 77-character name.
+  Replaced by `Settled policies` §2 and `INV-6`.
+- `S6` (revision 1) "Every input has an optional `attributes` field typed
+  as the entity's schema input minus builder-owned keys", while the interface
+  sketch omitted it for branches, tags, and blobs, and treated all timestamps
+  as builder-owned. Replaced by `Settled policies` §4.
+- `S7` (revision 1) Planners described as pure while receiving a clock and
+  id sequences created by `createFixtureClock` and `createIdSequence`. Replaced
+  by `D3`, `D10`, and `state.ts`.
+- `S8` (revision 1) Integrity checked on the builder's input-shaped state
+  (`findFixtureIntegrityViolations(state)`), with the parse treated as a
+  separate success check. Replaced by `C2` and `INV-2`
+  (`findStoreIntegrityViolations(tables)` on converted tables).
+- `S9` (revision 1) Allocator placed in `src/fixtures/numbering.ts`, with a
+  safe-integer mention in the boundary values and a proof milestone whose "red"
+  step required `make prove` to fail before invariants were added. Replaced by
+  `D4`, `D8`, `L2`, `L3`, `INV-3`, and the rule in `Plan of work` that a
+  correct theorem may verify at once.
+- `S10` (revision 1) "`initialState` is returned as a fresh, unfrozen
+  object" and handles looked up "never by object identity" without stating
+  whether another scenario's handle is acceptable. Replaced by
+  `Settled policies` §4 and `D7`.
+- `S11` (revision 1) Proof scheduled last (`EP-M5` "Proofs and the `prove`
+  gate"), `make prove` defined as `lsc check --backend=dafny`, and the `prove`
+  job described as not blocking. Replaced by `EP-M1`, `EP-M2`,
+  `Proof acceptance`, and acceptance item 1.
+- `S12` (revision 1) Budgets of 2,800 code lines, 60 configuration lines,
+  and 500 documentation lines; a separate base pull request for `typos.toml`.
+  Replaced by `Tolerances`; the spelling refresh is on `main`.
+- `S13` (revision 1) Reference to `docs/adr-001-linting-strategy.md`.
+  Replaced by `docs/adrs/adr-0001-linting-strategy.md`.
 
 ## Revision note
 
-2026-11-15, initial draft: written after Wyvern reconnaissance, prior-art
-research, and a scratch probe that found the ref re-parse defect.
+2026-11-15, initial draft, then revision 1 after the community-of-experts
+review. See `Superseded history` for what those revisions held that has since
+changed.
 
-2026-11-15, revision 1, after the community-of-experts review (verdict: proceed
-with conditions):
+2026-12-06, revision 2:
 
-- Dropped backing issue rows for pull requests (`C8`). They would have
-  surfaced pull requests as GraphQL `Issue` nodes and encroached on roadmap
-  3.3.1.
-- Closed the determinism hole at simulator start. The builder now seeds
-  installations, determinism is checked on parsed output, and a Faker tripwire
-  was added (`C6`, `INV-5`).
-- Renamed public types to avoid collisions (`*Handle`, `Scenario*Input`,
-  `FixtureScenarioComposer`).
-- Changed handles:
-  - They are branded coordinate records, looked up by coordinates.
-  - They no longer carry SHAs (`scenarioBranchSha` instead).
-  - The composer locks after the callback returns and rejects async
-    callbacks.
-- Broadened the error codes and added `entity` and `violations`.
-- Added uniform `attributes` with runtime rejection of builder-owned keys,
-  plus `tag`, `blob`, `forkOf`, and commit authors.
-- Added builder-side, case-insensitive duplicate checks and login
-  validation.
-- Extended the ref fix: empty-name rejection, the branch and tag collision,
-  and one shared helper used by GraphQL lookup.
-- Restated `C1` as a direct-import allow-list.
-- Strengthened the proofs:
-  - Ref normalization is now a proof target.
-  - The allocator specification is exact, with a distinctness-preservation
-    lemma replacing the restated availability lemma.
-  - Integer ranges are bounded.
-- `lemmascript` now runs through `bunx` rather than as a dependency, and a
-  `prove` CI job was added.
-- Added a production-path oracle and generative corruption controls for
-  `INV-2`.
-- Added a migration of `tests/rest-request-urls.test.ts` and an `EP-M0`
-  LemmaScript spike.
-- Raised the code budget to 2,800 lines and 36 files to cover these
-  additions, and lowered the configuration budget, since no lockfile change is
-  needed.
-
-Remaining work is unchanged in shape: approval, then `EP-M0` to `EP-M6`.
+- What changed: rebased onto `main` at `18f195b` and reconciled every
+  section with that tree; adopted Zod 4.6.7 throughout; settled the ref
+  grammar, coordinate policy, attributes contract, and composition and failure
+  semantics as explicit policies before any theorem; corrected login
+  validation; made planners pure over explicit state; moved the kernels under
+  `src/store/entities/`; adopted LemmaScript 0.6.18 and Dafny 4.11.0 from an
+  isolated frozen workspace; defined a complete, observable proof acceptance
+  command; moved proofs into the first two implementation milestones;
+  re-estimated budgets; moved replaced material into `Superseded history`.
+- Why: `main` had moved (Zod 4, relocated ADR, spelling refresh), and review
+  found contradictions and gaps in revision 1's ref rule, login rule,
+  attributes contract, planner purity, determinism evidence, and proof
+  acceptance.
+- Effect on remaining work: the milestones are now `EP-M0` to `EP-M6` as
+  listed in `Progress`, delivered as three stacked pull requests. Four
+  maintainer decisions are listed; none blocks drafting, and each has a
+  recommendation.
