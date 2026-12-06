@@ -155,8 +155,8 @@ ledger entry instead:
 - `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), whose only fix is
   minimatch 11. `typedoc` and `graphql-config` require `^10` and fail at
   runtime on 11, and no 10.x release is patched. The entries expire on
-  2026-12-24 and 2027-01-05. Remove them once both packages support minimatch
-  11.
+  2026-12-24 and 2027-01-05. Remove them only after upgrading both packages,
+  refreshing `bun.lock`, and confirming it resolves minimatch 11.0.8 or later.
 
 An expired or undated entry fails the gate, so an exception cannot outlive its
 review.
