@@ -548,6 +548,7 @@ describe('df12 JSDoc negative cases', () => {
 });
 
 describe('df12 JSDoc baseline', () => {
+  // Two `bunx oxlint` spawns exceed Bun's 5 s default on slower hosts.
   it('uses the current baseline file for each lint process', () => {
     const workspace = createWorkspace();
     try {
@@ -578,7 +579,7 @@ describe('df12 JSDoc baseline', () => {
     } finally {
       workspace.cleanup();
     }
-  });
+  }, 20_000);
 
   it('caches an empty baseline when the baseline JSON is invalid', () => {
     testInternals.resetBaselineCache();

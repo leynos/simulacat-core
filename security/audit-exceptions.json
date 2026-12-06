@@ -16,5 +16,14 @@
     "reason": "The fix is minimatch 11.0.1, but typedoc (all releases, latest 0.28.20) and graphql-config require minimatch ^10 and fail at runtime on 11 (TypeError: mini.matchOne is not a function, seen in docs:check). minimatch 10.x has no patched release. Both packages are devDependencies that expand globs from this repository's own typedoc.json and codegen configuration, so no untrusted pattern reaches minimatch. Remove this entry once typedoc and graphql-config support minimatch 11.",
     "addedAt": "2026-11-24",
     "expiresAt": "2026-12-24"
+  },
+  {
+    "id": "MINIMATCH_ESCAPE_2026_12",
+    "package": "simulacat-core",
+    "advisory": "GHSA-c859-jr93-m5j4",
+    "introducedBy": "typedoc and graphql-config",
+    "reason": "The fix is minimatch 11.0.8, but typedoc (latest 0.28.20) requires ^10.2.5 and graphql-config (latest 6.0.0) requires ^10.0.0; minimatch 11 fails at runtime (TypeError: mini.matchOne is not a function, seen in docs:check), and no 10.x release is patched. Both packages are devDependencies that expand globs from this repository's own typedoc.json and codegen configuration, so no untrusted pattern reaches minimatch. Remove this entry once typedoc and graphql-config support minimatch 11.",
+    "addedAt": "2026-12-06",
+    "expiresAt": "2027-01-05"
   }
 ]

@@ -147,10 +147,19 @@ lowest version that clears the advisory and satisfies every declared range. If
 no single version does, prefer upgrading the dependent that pins the vulnerable
 version over forcing a version past its declared range.
 
-One advisory has no patched release: `braces` (GHSA-vfj7-8cjw-p6xm). It is
-covered by a dated ledger entry that expires on 2026-12-09, with its rationale
-in `docs/dependency-policy-exception-braces-nested-patterns.md`. An expired or
-undated entry fails the gate, so the exception cannot outlive its review.
+Some advisories have no reachable patched release and are covered by a dated
+ledger entry instead:
+
+- `braces` (GHSA-vfj7-8cjw-p6xm), whose entry expires on 2026-12-09, with its
+  rationale in `docs/dependency-policy-exception-braces-nested-patterns.md`.
+- `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), whose only fix is
+  minimatch 11. `typedoc` and `graphql-config` require `^10` and fail at
+  runtime on 11, and no 10.x release is patched. The entries expire on
+  2026-12-24 and 2027-01-05. Remove them only after upgrading both packages,
+  refreshing `bun.lock`, and confirming it resolves minimatch 11.0.8 or later.
+
+An expired or undated entry fails the gate, so an exception cannot outlive its
+review.
 
 Run `bun run audit` before pushing. When it reports something new, raise the
 matching `overrides` entry rather than the direct dependency (unless the fix
