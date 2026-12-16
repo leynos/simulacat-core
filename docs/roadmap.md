@@ -845,3 +845,75 @@ Definition of done for the roadmap:
   context, and domain events.
 - The capability matrix and fixture recipes make the supported contract clear
   enough for external test harnesses to depend on it directly.
+
+## 12. Reusable simulation controls
+
+A release client and an issue tracker should be able to share one server
+without sharing assumptions about repository names, paths or test runners. The
+explicit prerequisites below allow independent delivery alongside earlier
+phases. The capability index starts in
+[issue 157](https://github.com/leynos/simulacat-core/issues/157).
+
+### 12.1. Discover controls from a packaged server
+
+See [RFC 0001](rfcs/rfc-0001-simulation-controls.md) for the control protocol.
+
+- [ ] 12.1.1. Launch a packaged server with a stable public interface.
+
+  - Deliver [issue 156](https://github.com/leynos/simulacat-core/issues/156).
+  - Success: a packed install serves a seeded read outside the source tree.
+- [ ] 12.1.2. Advertise versioned controls and isolate the test session.
+
+  - Requires 12.1.1 and 9.3.1.
+  - Success: disabled controls leave ordinary routes unchanged and reset
+    invalidates old handles without crossing server boundaries.
+- [ ] 12.1.3. Expose bounded request records for REST and GraphQL assertions.
+
+  - Requires 12.1.2 and 9.3.2.
+  - Success: operation names and selected variables can be matched, overflow
+    is explicit and synthetic secrets are absent from output.
+- [ ] 12.1.4. Schedule one-shot delays and rate limits.
+
+  - Requires 12.1.2 and 9.3.3.
+  - Success: two concurrent matching calls consume one fault exactly once.
+    Reset cancels waiting responses and clears unused rules.
+- [ ] 12.1.5. Explain unsupported operations in local diagnostics.
+
+  - Deliver [issue 158](https://github.com/leynos/simulacat-core/issues/158).
+  - Success: diagnostics distinguish absent data from an unsupported route
+    or field without changing the application response.
+
+### 12.2. Publish repository changes through the shared store
+
+See [RFC 0002](rfcs/rfc-0002-repository-history.md) for revision semantics.
+
+- [ ] 12.2.1. Resolve immutable files and named refs in the shared store.
+
+  - Requires 2.1.2 and 1.3.1.
+  - Success: two repositories with the same name retain distinct histories
+    and an old commit still resolves after a file is deleted.
+- [ ] 12.2.2. Publish a staged push and its conditional event feed.
+
+  - Requires 12.2.1 and 12.1.2.
+  - Success: one accepted push changes the branch and feed together. A stale
+    writer changes neither. An unchanged validator returns HTTP 304.
+- [ ] 12.2.3. Publish releases against immutable commits.
+
+  - Requires 12.2.1 and 5.3.2.
+  - Success: after a branch advances, the release still resolves its original
+    file through the same server that serves issues and pull requests.
+
+### 12.3. Exercise installation changes without external services
+
+See [RFC 0001](rfcs/rfc-0001-simulation-controls.md) for opt-in app scenarios.
+
+- [ ] 12.3.1. Seed installation discovery and scoped synthetic grants.
+
+  - Requires 9.5.2 and 12.1.2.
+  - Success: a two-owner fixture grants access only to selected repositories
+    while installations remain absent from the default profile.
+- [ ] 12.3.2. Advance simulated time and change installation access.
+
+  - Requires 12.3.1.
+  - Success: expiry and revocation take effect without sleeps. A second
+    installation continues to work and reset restores the original seed.
