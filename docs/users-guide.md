@@ -538,3 +538,22 @@ For REST authenticated-user routes, both `GET /user` and
 `GET /user/memberships/orgs` require `x-simulacat-actor: user:<login>` or a
 legacy user alias. Without an actor that resolves to a seeded user, these
 routes return HTTP 401 with `{"message":"Authentication required"}`.
+
+## Replaying repository pushes
+
+Run `bun bin/git-history.ts seed.json` for an isolated, loopback-only Git
+history fixture. It reports its ephemeral port through Simulacat's listening
+event. Supply a `repository` slug and a non-empty chronological `history`
+array. Each snapshot has a unique 40-character hexadecimal commit `oid`, a
+`files` map from paths to objects with `oid` and `text`, and an optional
+`release` tag. The first snapshot starts visible.
+
+POST to `/_simulation/push` to publish the next snapshot. Exhaustion returns
+409. Read the newest 30 pushes at `/repos/{owner}/{repo}/events`, optionally
+sending the last ETag in `If-None-Match`. The GraphQL endpoint at `/graphql`
+accepts HEAD, branch names, release tags and commit IDs, optionally followed by
+a colon and a file path. Set `branch` to the default branch name (for example,
+`trunk`). It defaults to `main`. Each push reports the full ref and the
+previous and current commit IDs. Tags must be unique. This fixture models one
+linear branch and fixed quota metadata. It does not emulate installation
+authentication.
