@@ -299,3 +299,11 @@ surfaces rather than as GitHub API endpoints.
 - `.github/workflows/ci.yml`
   Runs `make all` in continuous integration and pins `astral-sh/setup-uv` to a
   reviewed v8.1.0 commit for reproducible `uv` setup.
+
+## Proposed simulation extensions
+
+[RFC 0001](rfcs/rfc-0001-simulation-controls.md) proposes optional controls for
+resets, request inspection, faults and installations.
+[RFC 0002](rfcs/rfc-0002-repository-history.md) applies shared repository
+actions to immutable reads, pushes and release publication. Both proposals
+await review.
