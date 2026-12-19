@@ -150,8 +150,6 @@ version over forcing a version past its declared range.
 Some advisories have no reachable patched release and are covered by a dated
 ledger entry instead:
 
-- `braces` (GHSA-vfj7-8cjw-p6xm), whose entry expires on 2026-12-09, with its
-  rationale in `docs/dependency-policy-exception-braces-nested-patterns.md`.
 - `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), whose only fix is
   minimatch 11. `typedoc` and `graphql-config` require `^10` and fail at
   runtime on 11, and no 10.x release is patched. The entries expire on

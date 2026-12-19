@@ -2,7 +2,7 @@
 
 The repository's audit gate (`bun run audit`, which wraps `bun audit` through
 `scripts/run-audit.mjs`) fails the build for any advisory that
-`security/audit-exceptions.json` does not cover. This document records a
+`security/audit-exceptions.json` does not cover. This document records a former
 **time-bound exception** for one advisory that has no patched release.
 
 Recorded on 2026-10-10.
@@ -57,18 +57,9 @@ under review, which the reviewer would see, rather than a production risk. If a
 future simulator release configures a `pathFilter`, this exception no longer
 holds and must be reviewed.
 
-## Review trigger
+## Review on 19 December 2026
 
-The ledger entry `BRACES_NESTED_PATTERN_DOS_2026_10` in
-`security/audit-exceptions.json` expires on 2026-12-09, and
-`scripts/run-audit.mjs` fails the gate from 10 December 2026 (an entry covers
-the whole of its stated day), whether or not the advisory is still reported.
-Remove the entry and this document when either becomes true:
-
-- a patched `braces` release exists and the lockfile resolves it, or
-- `micromatch` no longer depends on `braces` 3.
-
-Review the exception at expiry even if neither has happened.
-
-The same advisory is recorded for corbusier (corbusier #225), wildside
-(wildside #529) and digitalpuddle.
+The audit report no longer lists GHSA-vfj7-8cjw-p6xm for the locked `braces`
+3.0.3. The expired exception was removed without renewal. The gate will fail if
+the advisory returns. Reassess the paths above before considering any future
+exception.
