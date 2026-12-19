@@ -5,10 +5,10 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (revision 2, reconciled with `main` at `18f195b`)
+Status: APPROVED (revision 2, reconciled with `main` at `18f195b`)
 
-Approval: not yet approved. Implementation must not begin until the user
-explicitly approves this plan or requests revisions.
+Approval: the user authorized implementation on 2026-12-19. The four
+recommendations below are the working decisions for revision 2.
 
 Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md` §1.3.2
 (line 114 at the reconciled revision). Requires roadmap item 1.3.1, which is
@@ -293,7 +293,9 @@ Other triggers:
   release's specifications, and ran feasibility spikes for both kernels, all
   lemmas, the acceptance path, the canary, and four mutation controls.
 - [x] (2026-12-06) Wrote revision 2.
-- [ ] User approval.
+- [x] (2026-12-19) User approved revision 2 for implementation.
+- [x] (2026-12-19) Replayed all four plan commits onto the issue 156
+  launcher branch at `601b41c`. All patches matched without conflicts.
 - [ ] `EP-M0` Baseline gates and tool-version confirmation.
 - [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
@@ -1769,7 +1771,11 @@ Skills to load during implementation:
 
 ## Outcomes & retrospective
 
-Not started. Fill in at each milestone boundary and at completion.
+The baseline version check found Dafny 4.11.0 and LemmaScript 0.6.23
+(`npm view lemmascript dist-tags.latest`). The newer stable release triggers the
+`EP-M0` revision requirement. The feasibility results cover 0.6.18 only. Keep
+the existing pin pending review of the new release and its Node requirement
+(`20 || >=22`).
 
 ## Superseded history
 
