@@ -300,8 +300,8 @@ Other triggers:
 - [x] (2026-12-20) Replayed five unchanged plan commits onto the revised
   issue 156 parent at `c2a24a2`. Confirmed the version pins and repeated
   `EP-M0` on the clean result.
-- [ ] Repeat revision 3 proof feasibility checks. The allocator reached the
-  three-attempt escalation threshold.
+- [ ] Repeat revision 3 proof feasibility checks. The allocator and ref
+  witnesses reached the escalation threshold. Further attempts need approval.
 - [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core.
@@ -1724,6 +1724,16 @@ Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
 - The 120-second canary returned zero with "gen-check only" without
   `--slow`. With it, Dafny rejected `canary_ensures` with one postcondition
   error and exit 1.
+- Ref verification passed `PrefixFacts`, `normalizeRefName_ensures`,
+  `NormalizeIdempotent`, `NormalizeIdentity`, and `LookupAgreement`. The
+  journal records five failed `Witnesses` runs, two beyond the three-attempt
+  limit. The delegated run was stopped. Direct result equality, calls to the
+  normalization contract, field comparisons, concrete prefix assertions, and a
+  tag discriminator assertion did not close the proof. In particular, Dafny did
+  not establish that the short tag `v1.0.0` yields `refs/tags/v1.0.0`. No
+  counterexample was reported. Neither ref mutation has run. Consider
+  separating the concrete cases into individual lemmas while retaining
+  `Witnesses` and every postcondition.
 - The allocator journal records four runs for three proof variants. The
   initial generated baseline ran twice, differing only by the UTF-16 header.
   The second variant added prefix maximum and membership invariants. The third
