@@ -5,10 +5,11 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (revision 2, reconciled with `main` at `18f195b`)
+Status: APPROVED (revision 3, based on the issue 156 launcher)
 
 Approval: the user authorized implementation on 2026-12-19. The four
-recommendations below are the working decisions for revision 2.
+recommendations below stand. On 2026-12-20 the user authorized revision 3 to
+use LemmaScript 0.6.23 and repeat the proof feasibility checks.
 
 Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md` §1.3.2
 (line 114 at the reconciled revision). Requires roadmap item 1.3.1, which is
@@ -154,7 +155,7 @@ Hard invariants. Violating any of them requires escalation, not a workaround.
   `z.string().datetime()`, `.optional().default({})` on objects whose defaults
   must be validated).
 - `C12` Verification tooling is pinned and isolated. The root `package.json`
-  and root `bun.lock` do not change. LemmaScript `0.6.18` is declared exactly
+  and root `bun.lock` do not change. LemmaScript `0.6.23` is declared exactly
   in an isolated tool workspace, `tools/prove/package.json`, with its own
   committed `tools/prove/bun.lock`, installed with
   `bun install --frozen-lockfile --ignore-scripts`. Dafny is `4.11.0`. CI
@@ -241,7 +242,7 @@ Other triggers:
   as duplicates. Mitigation: named regressions, changelog entry, and the
   maintainer confirmation listed in `Decisions requiring maintainer input`.
 - `R3` LemmaScript maturity. The project describes itself as a "Tech
-  Preview", although `0.6.18` is an ordinary SemVer release. Planning-time
+  Preview", although `0.6.23` is an ordinary SemVer release. Planning-time
   spikes found two tool behaviours that shape the kernels (a union variant
   tagged `none` is lowered incorrectly; an indexed `while` loop needs a
   non-null assertion under `noUncheckedIndexedAccess`). Mitigation: the kernels
@@ -274,9 +275,9 @@ Other triggers:
   coordinates, the dependence is documented, and snapshot tests use fixed
   scenarios.
 - `R10` Version skew between hosts. The development host has Bun 1.4.4 and
-  Node 22.23.4; CI pins Bun 1.3.11 and Node 24.11.1. `lsc` requires Node 18 or
-  later. Mitigation: the `prove` job's result in CI is the acceptance evidence;
-  local runs are advisory.
+  Node 22.23.4; CI pins Bun 1.3.11 and Node 24.11.1. `lsc` requires Node
+  `20 || >=22`. Mitigation: the `prove` job's result in CI is the acceptance
+  evidence; local runs are advisory.
 
 ## Progress
 
@@ -296,7 +297,11 @@ Other triggers:
 - [x] (2026-12-19) User approved revision 2 for implementation.
 - [x] (2026-12-19) Replayed all four plan commits onto the issue 156
   launcher branch at `601b41c`. All patches matched without conflicts.
-- [ ] `EP-M0` Baseline gates and tool-version confirmation.
+- [x] (2026-12-20) Replayed five unchanged plan commits onto the revised
+  issue 156 parent at `c2a24a2`. Confirmed the version pins and repeated
+  `EP-M0` on the clean result.
+- [ ] Repeat revision 3 proof feasibility checks. The allocator reached the
+  three-attempt escalation threshold.
 - [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core.
@@ -474,7 +479,7 @@ here replaces it. Replaced decisions are in `Superseded history`.
 - `D14` (2026-12-06) `actorHeaders` accepts
   `UserHandle | AnonymousFixtureActor` and returns the header with the login
   spelled exactly as seeded, because request-actor resolution compares exactly.
-- `D15` (2026-12-06) Verification tooling: LemmaScript 0.6.18 from an
+- `D15` (2026-12-20) Verification tooling: LemmaScript 0.6.23 from an
   isolated, lockfile-frozen workspace; Dafny 4.11.0; string model
   `javascript-utf16` with `dafny-library: local`; proofs under `proofs/` through
   `proof-dir`; acceptance through `make prove` as defined in
@@ -821,19 +826,15 @@ classification statistics.
 
 ### Selected toolchain
 
-- LemmaScript `0.6.18`. Evidence gathered 2026-12-06 with `npm view`: the
-  `latest` dist-tag is `0.6.18`; it is the highest published version and
-  carries no prerelease identifier; published `2026-12-01T02:36:18.498Z`; not
-  deprecated; integrity
-  `sha512-OlL8C4C2QopO5QJssQBW2aDdhuHfHtGCu2rpvc81R3FlnbkkGn6verLBlooSrZ8kEpN3D9aRLdMrwhhyyR4dGA==`;
-  `gitHead` `125e9a975acd329da97d20de208ff3748cba331b`, which is the upstream
-  commit titled "0.6.18" dated 2026-11-30. The repository's "Tech Preview"
-  label describes project maturity and is not a SemVer prerelease marker; the
-  absence of GitHub Releases is likewise irrelevant to npm publication.
+- LemmaScript `0.6.23`. On 2026-12-20 npm reported this stable version as
+  `latest`. The isolated frozen installation reported the same CLI version. The
+  npm package identifies upstream commit
+  `9ca0e126d1c8ddbfdf7bae574c487de4df13c05f` and integrity
+  `sha512-tXSUB+xWO1kZMmPQ5hkryoOF2j2rZ+u/tOgNo0+VYR7E/6ZIp0vr4MdL7CMLMg2deWXNDJDrZcMDq6q5MnRWQg==`.
 - Dafny `4.11.0`, the version upstream's reusable workflow pins at that
   commit and the version installed on the development host. .NET `8.0.x`.
-- Node 24.11.1 in CI (the existing `NODE_VERSION`); `lsc` requires 18 or
-  later.
+- Node 24.11.1 in CI (the existing `NODE_VERSION`); `lsc` requires Node
+  `20 || >=22`.
 - CI actions for the `prove` job, pinned by commit:
   `dafny-lang/setup-dafny-action@be023fc606339d46ed6b077dcb8614d0279ded31`
   (v1.9.1) and `actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73`
@@ -925,7 +926,7 @@ which performs, in order, and fails on the first failure:
 
 1. Install the tool workspace:
    `bun install --frozen-lockfile --ignore-scripts` in `tools/prove`.
-2. Check versions: `lsc version` prints `0.6.18` and `dafny --version`
+2. Check versions: `lsc version` prints `0.6.23` and `dafny --version`
    starts with `4.11.0`. A missing or different tool is a failure, never a skip.
 3. Run the canary. In a fresh temporary directory, write a function with the
    deliberately false postcondition `\result === n + 2` for a body returning
@@ -944,7 +945,7 @@ which performs, in order, and fails on the first failure:
    `.lemmascript/runs.jsonl` and compare them with
    `proofs/expected-targets.json`. Every listed file must have a record with
    `cmd` `check`, `stage` `ok`, `exit` 0, `partial` false, an empty `failed`
-   list, `lsc` `0.6.18`, and a `passed` list that includes every expected
+   list, `lsc` `0.6.23`, and a `passed` list that includes every expected
    target. Expected targets: for `ref-name.ts`, `normalizeRefName`,
    `normalizeRefName_ensures`, `refLookupNameFromRestPath`, `PrefixFacts`,
    `NormalizeIdempotent`, `NormalizeIdentity`, `LookupAgreement`, and
@@ -1117,7 +1118,7 @@ generated testing, type tests.
   `Surprises & discoveries`.
 - `A3` `@aboviq/bun-test-cucumber` runs every scenario in
   `features/**/*.feature` with step definitions from `tests/**/*.steps.ts`.
-- `A4` LemmaScript 0.6.18's Dafny translation of the kernels' constructs is
+- `A4` LemmaScript 0.6.23's Dafny translation of the kernels' constructs is
   faithful under `javascript-utf16`. The property tests and named regressions
   exercise the same TypeScript functions at runtime, including on unpaired
   surrogates, to detect translation drift.
@@ -1347,10 +1348,10 @@ Dependency inventory:
 - Runtime: unchanged. `zod` `^4.6.7` (resolved 4.6.7) is the only library
   the new code uses, apart from `node:crypto`.
 - Development, root: unchanged. `fast-check` `^4.9.0` is already present.
-- Verification tools, isolated in `tools/prove/`: `lemmascript` `0.6.18`
+- Verification tools, isolated in `tools/prove/`: `lemmascript` `0.6.23`
   exactly, with a committed lockfile. Not managed by Dependabot; the pin moves
   only by a plan revision.
-- Host tools for `make prove`: Dafny 4.11.0, .NET 8, Node 18 or later, Git
+- Host tools for `make prove`: Dafny 4.11.0, .NET 8, Node `20 || >=22`, Git
   2.44 or later (needed by `lsc regen` merges; the host has 2.52.0).
 
 Verification and configuration files (new): `lemmascript.json`,
@@ -1377,7 +1378,7 @@ introduced.
 
 Run the four standard gates on the untouched branch; record results and
 `make test` wall time in `Artefacts and notes`. Confirm `dafny --version` is
-4.11.0 and that `npm view lemmascript dist-tags.latest` is still `0.6.18`; if a
+4.11.0 and that `npm view lemmascript dist-tags.latest` is still `0.6.23`; if a
 newer non-prerelease release exists, stop and revise the plan rather than
 adopting it silently.
 
@@ -1712,6 +1713,27 @@ under `/tmp/scratch-1-3-2/` and is never committed.
 
 ## Artefacts and notes
 
+Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
+
+- `make check-fmt`, `make typecheck`, `make lint`, and `make test` passed
+  sequentially. The suite passed 499 tests in 144.85 seconds. Repeat with CPUs
+  0 to 3, `RAYON_NUM_THREADS=2`, `GOMAXPROCS=2`, and `UV_THREADPOOL_SIZE=2` for
+  the timing comparison.
+- A frozen installation reported LemmaScript 0.6.23. Dafny reported 4.11.0.
+  The isolated audit reported two moderate minimatch advisories.
+- The 120-second canary returned zero with "gen-check only" without
+  `--slow`. With it, Dafny rejected `canary_ensures` with one postcondition
+  error and exit 1.
+- The allocator journal records four runs for three proof variants. The
+  initial generated baseline ran twice, differing only by the UTF-16 header.
+  The second variant added prefix maximum and membership invariants. The third
+  added bounds and whole-sequence membership. Dafny could not preserve
+  `max <= MAX_ISSUE_NUMBER` or establish that the predecessor of the result
+  occurs in `used`. No counterexample was reported. Consider making the indexed
+  bound and membership witnesses explicit before changing the production
+  representation. The distinctness proof and both allocator mutations remain
+  pending.
+
 Planning-time evidence, 2026-12-06 (scratch workspace; not committed):
 
 ```plaintext
@@ -1745,7 +1767,7 @@ Read before starting:
   §5, §6, §9, §23, and §25.
 - `docs/complexity-antipatterns-and-refactoring-strategies.md`.
 - `docs/execplans/1-3-1-shared-domain-actions-for-write-behaviour.md`.
-- LemmaScript at commit `125e9a975acd329da97d20de208ff3748cba331b`
+- LemmaScript at commit `9ca0e126d1c8ddbfdf7bae574c487de4df13c05f`
   (<https://github.com/midspiral/LemmaScript>): `SPEC.md` §2 and §7,
   `SPEC_DAFNY.md`, `DESIGN_STRINGS.md`, `DESIGN_CONFIG.md`, and `AGENTS.md`
   ("Regen, don't rm").
@@ -1771,11 +1793,9 @@ Skills to load during implementation:
 
 ## Outcomes & retrospective
 
-The baseline version check found Dafny 4.11.0 and LemmaScript 0.6.23
-(`npm view lemmascript dist-tags.latest`). The newer stable release triggers the
-`EP-M0` revision requirement. The feasibility results cover 0.6.18 only. Keep
-the existing pin pending review of the new release and its Node requirement
-(`20 || >=22`).
+Revision 3 replaces the 0.6.18 pin after the baseline version check. The
+120-second canary still needs `--slow`. Generation alone returned zero despite
+the deliberately false postcondition.
 
 ## Superseded history
 
@@ -1836,6 +1856,12 @@ revision said and where its replacement is.
 2026-11-15, initial draft, then revision 1 after the community-of-experts
 review. See `Superseded history` for what those revisions held that has since
 changed.
+
+2026-12-20, revision 3:
+
+- Pin LemmaScript 0.6.23, update the Node requirement and upstream reference,
+  and repeat the baseline and feasibility checks. Retain the original spike
+  results as historical evidence.
 
 2026-12-06, revision 2:
 
