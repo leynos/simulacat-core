@@ -88,7 +88,7 @@ const createConsumerProject = async (cacheParent: string): Promise<ConsumerProje
     await mkdir(consumerPath);
     await writeFile(
       path.join(consumerPath, 'package.json'),
-      `${JSON.stringify({name: 'documented-example-consumer', private: true, type: 'module'}, null, 2)}\n`
+      `${JSON.stringify({name: 'documented-example-consumer', private: true, type: 'module', scripts: {'seeded-demo': 'bun installed-seeded-server.ts'}}, null, 2)}\n`
     );
   } catch (error) {
     const failure: Error = z.instanceof(Error).parse(error);
@@ -168,7 +168,7 @@ export const runTypeScriptExample = async (
 ): Promise<CommandResult> => {
   return await runDocumentedCommand({
     command: process.execPath,
-    args: [program.path],
+    args: program.exampleId === 'installed-seeded-server' ? ['run', 'seeded-demo'] : [program.path],
     cwd: fixture.consumerPath,
     env: fixture.environment,
     label: program.exampleId,

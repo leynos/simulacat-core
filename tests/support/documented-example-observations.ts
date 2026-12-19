@@ -53,6 +53,7 @@ type TypeScriptOutputContract =
   | {kind: 'text'; expected: string};
 
 const typeScriptOutputContracts: Partial<Record<DocumentedExampleId, TypeScriptOutputContract>> = {
+  'installed-seeded-server': {kind: 'json', validate: assertQuickStartRepository},
   'repository-node-id': {kind: 'stdout', validate: assertRepositoryNodeId},
   'fixture-builders': {kind: 'json', validate: assertFixtureBuilders},
   'seed-collaboration-entities': {kind: 'json', validate: assertCollaborationEntities},

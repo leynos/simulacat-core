@@ -9,7 +9,12 @@ import {
   prepareDocumentedExamples,
   runPreparedDocumentedExamples
 } from './support/documented-example-execution.ts';
-import {typeCheckExamples, writeExampleProgram, type ExampleFixture} from './support/documented-example-fixture.ts';
+import {
+  runTypeScriptExample,
+  typeCheckExamples,
+  writeExampleProgram,
+  type ExampleFixture
+} from './support/documented-example-fixture.ts';
 import {runDocumentedCommand} from './support/documented-examples-process.ts';
 import {
   assertDocumentedExampleObservations,
@@ -139,6 +144,11 @@ describe('tested users-guide examples execution', () => {
       await assertPackedArchiveContents(prepared.fixture);
       await checkInstalledLaunchers(prepared.fixture);
       const result = await runPreparedDocumentedExamples(prepared);
+      const exampleId = 'installed-seeded-server';
+      const program = prepared.programPaths.get(exampleId);
+      if (!program) throw new Error('Missing seeded harness');
+      const environment = {...prepared.fixture.environment, STOP_SIGNAL: 'SIGINT', PORT: '65536'};
+      await runTypeScriptExample({...prepared.fixture, environment}, {path: program, exampleId});
       expect(result.completedIds).toEqual([...DOCUMENTED_EXAMPLE_IDS]);
       await assertDocumentedExampleObservations({
         sourceExamples: await loadUsersGuideExamples(),
