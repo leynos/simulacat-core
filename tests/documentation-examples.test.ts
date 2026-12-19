@@ -1,4 +1,5 @@
 /** @file Enforces executable examples from the published users guide. */
+import {checkInstalledLaunchers} from './support/installed-launchers.ts';
 import {describe, expect, it} from 'bun:test';
 import path from 'node:path';
 import {
@@ -136,6 +137,7 @@ describe('tested users-guide examples execution', () => {
 
     try {
       await assertPackedArchiveContents(prepared.fixture);
+      await checkInstalledLaunchers(prepared.fixture);
       const result = await runPreparedDocumentedExamples(prepared);
       expect(result.completedIds).toEqual([...DOCUMENTED_EXAMPLE_IDS]);
       await assertDocumentedExampleObservations({
@@ -182,6 +184,7 @@ const assertPackedArchiveContents = async (fixture: ExampleFixture): Promise<voi
     'package/dist/index.cjs',
     'package/dist/index.d.cts',
     'package/bin/start.cjs',
+    'package/bin/seeded.cjs',
     'package/schema/api.github.com.json'
   ]) {
     expect(entries).toContain(expectedPath);

@@ -20,7 +20,10 @@
     "directory": "packages/github-api"
   },
   "packageManager": "bun@1.3.11",
-  "bin": "bin/start.cjs",
+  "bin": {
+    "simulacat-core": "bin/start.cjs",
+    "simulacat-core-seeded": "bin/seeded.cjs"
+  },
   "files": [
     "README.md",
     "dist",
