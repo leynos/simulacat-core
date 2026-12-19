@@ -2,10 +2,13 @@
 
 The repository's audit gate (`bun run audit`, which wraps `bun audit` through
 `scripts/run-audit.mjs`) fails the build for any advisory that
-`security/audit-exceptions.json` does not cover. This document records a former
+`security/audit-exceptions.json` does not cover. This document records a
 **time-bound exception** for one advisory that has no patched release.
 
-Recorded on 2026-10-10.
+GitHub withdrew the advisory on 23 October 2026 after concluding that the
+reported issue was impractical to exploit. The audit on 19 December omitted it.
+The project retained the exception for a final 30-day review period. Remove it
+by 18 January 2027 even if the package version stays unchanged.
 
 ## Advisory
 
@@ -21,13 +24,13 @@ Recorded on 2026-10-10.
 
 Table 1: advisory covered by this exception.
 
-## Why the advisory cannot be fixed
+## Dependency paths
 
-`braces` 3.0.3 is the newest release on the registry, and the advisory covers
-it, so no upgrade or override reaches a patched version. Three dependency
-chains lead to it, each through `micromatch`: the GraphQL code generator, the
-Markdown linter and the foundation simulator's proxy. Replacing those glob
-stacks is out of scope for an audit fix.
+`braces` 3.0.3 is the newest release on the registry, and the original report
+covered it, so no upgrade or override reaches a patched version. Three
+dependency chains lead to it, each through `micromatch`: the GraphQL code
+generator, the Markdown linter and the foundation simulator's proxy. Replacing
+those glob stacks is out of scope for an audit fix.
 
 ## Exposure
 
@@ -57,9 +60,18 @@ under review, which the reviewer would see, rather than a production risk. If a
 future simulator release configures a `pathFilter`, this exception no longer
 holds and must be reviewed.
 
-## Review on 19 December 2026
+## Review trigger
 
-The audit report no longer lists GHSA-vfj7-8cjw-p6xm for the locked `braces`
-3.0.3. The expired exception was removed without renewal. The gate will fail if
-the advisory returns. Reassess the paths above before considering any future
-exception.
+The ledger entry `BRACES_NESTED_PATTERN_DOS_2026_10` in
+`security/audit-exceptions.json` expires on 2027-01-18, and
+`scripts/run-audit.mjs` fails the gate from 19 January 2027 (an entry covers
+the whole of its stated day), whether or not the advisory is still reported.
+Remove the entry sooner if either condition holds:
+
+- a patched `braces` release exists and the lockfile resolves it, or
+- `micromatch` no longer depends on `braces` 3.
+
+Retire this document with the ledger entry.
+
+The same advisory is recorded for corbusier (corbusier #225), wildside
+(wildside #529) and digitalpuddle.
