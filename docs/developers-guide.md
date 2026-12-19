@@ -147,11 +147,9 @@ lowest version that clears the advisory and satisfies every declared range. If
 no single version does, prefer upgrading the dependent that pins the vulnerable
 version over forcing a version past its declared range.
 
-The ledger tracks these time-limited exceptions:
+Some advisories have no reachable patched release and are covered by a dated
+ledger entry instead:
 
-- `braces` (GHSA-vfj7-8cjw-p6xm), withdrawn on 23 October 2026. Remove the
-  entry by 18 January 2027. See the rationale in
-  `docs/dependency-policy-exception-braces-nested-patterns.md`.
 - `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), whose only fix is
   minimatch 11. `typedoc` and `graphql-config` require `^10` and fail at
   runtime on 11, and no 10.x release is patched. The entries expire on

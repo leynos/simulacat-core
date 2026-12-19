@@ -26,8 +26,6 @@
   code patterns and choose refactoring approaches.
 - [Linting strategy ADR][adr-linting] — Review the pinned Oxlint plug-ins, the
   enabled rule set, and the documented rule conflicts.
-- [Dependency policy exception][dependency-policy] — Understand the
-  repository's documented policy exception for braces in nested patterns.
 
 ## Understand the design and API coverage
 
@@ -62,7 +60,6 @@ corrections; the documentation style guide is an unchanged import.
 
 [complexity-guide]: complexity-antipatterns-and-refactoring-strategies.md
 [adr-linting]: adrs/adr-0001-linting-strategy.md
-[dependency-policy]: dependency-policy-exception-braces-nested-patterns.md
 [actors-design]: mocking-services-with-simulacrum-actors-and-stable-keyset-connections.md
 [plan-111]: execplans/1-1-1-re-key-repositories-and-refs-by-canonical-identifiers.md
 [plan-112]: execplans/1-1-2-first-class-entities-for-early-slices.md
