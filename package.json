@@ -26,6 +26,7 @@
   },
   "files": [
     "README.md",
+    "docs/users-guide.md",
     "dist",
     "src",
     "schema",

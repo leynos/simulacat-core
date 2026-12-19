@@ -2,6 +2,7 @@
 import {checkInstalledLaunchers} from './support/installed-launchers.ts';
 import {describe, expect, it} from 'bun:test';
 import path from 'node:path';
+import {access} from 'node:fs/promises';
 import {
   assertExampleCoverage,
   cleanupPreparedDocumentedExamples,
@@ -147,8 +148,15 @@ describe('tested users-guide examples execution', () => {
       const exampleId = 'installed-seeded-server';
       const program = prepared.programPaths.get(exampleId);
       if (!program) throw new Error('Missing seeded harness');
-      const environment = {...prepared.fixture.environment, STOP_SIGNAL: 'SIGINT', PORT: '65536'};
+      const environment = {
+        ...prepared.fixture.environment,
+        STOP_SIGNAL: 'SIGINT',
+        PORT: '65536',
+        NODE_OPTIONS: '--require=./listen-probe.cjs',
+        PROBE: 'address'
+      };
       await runTypeScriptExample({...prepared.fixture, environment}, {path: program, exampleId});
+      await access(path.join(prepared.fixture.consumerPath, 'listening.json'));
       expect(result.completedIds).toEqual([...DOCUMENTED_EXAMPLE_IDS]);
       await assertDocumentedExampleObservations({
         sourceExamples: await loadUsersGuideExamples(),
@@ -186,10 +194,21 @@ const assertPackedArchiveContents = async (fixture: ExampleFixture): Promise<voi
     label: 'packed package archive listing',
     timeoutMs: 15_000
   });
+  const readme = await runDocumentedCommand({
+    command: 'tar',
+    args: ['-xOzf', archivePath, 'package/README.md'],
+    cwd: fixture.consumerPath,
+    env: fixture.environment,
+    label: 'packed README',
+    timeoutMs: 15_000
+  });
+  expect(readme.stdout).toContain('(docs/users-guide.md#five-minute-typescript-harness)');
   const entries = stdout.split(/\r?\n/).filter(Boolean);
 
   for (const expectedPath of [
     'package/package.json',
+    'package/README.md',
+    'package/docs/users-guide.md',
     'package/dist/index.mjs',
     'package/dist/index.cjs',
     'package/dist/index.d.cts',
