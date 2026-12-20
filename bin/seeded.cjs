@@ -31,13 +31,21 @@ async function startSeededServer() {
   console.log(JSON.stringify({event: 'listening', host, port, url: `http://${host}:${port}`}));
 }
 
+/** Report bind errors without suppressing the fatal exit from the foundation listener. */
+const reportStartupError = (error) => {
+  console.error('Cannot start seeded simulation:', error.message);
+};
+
 /** CommonJS requires an async boundary for startup errors. */
 async function main() {
+  process.once('uncaughtExceptionMonitor', reportStartupError);
   try {
     await startSeededServer();
   } catch (error) {
-    console.error('Cannot start seeded simulation:', error.message);
+    reportStartupError(error);
     process.exitCode = 1;
+  } finally {
+    process.off('uncaughtExceptionMonitor', reportStartupError);
   }
 }
 

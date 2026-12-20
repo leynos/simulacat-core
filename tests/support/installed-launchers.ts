@@ -1,7 +1,10 @@
-/** @file Checks installed CLI validation and legacy port selection without opening sockets. */
+/** @file Checks installed CLI validation and legacy port selection against a packed consumer. */
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import fc from 'fast-check';
+import {z} from 'zod';
+import {propertyTestSeed} from './property-test-seed.ts';
 import type {ExampleFixture} from './documented-example-fixture.ts';
 import {runDocumentedCommand} from './documented-examples-process.ts';
 
@@ -21,7 +24,14 @@ Server.prototype.listen = function (port, ...args) {
     process.nextTick(() => this.emit('error', new Error('EADDRINUSE: probe bind failure')));
     return this;
   }
-  if (process.env.PROBE === 'address') {
+  if (['address', 'generated'].includes(process.env.PROBE)) {
+    const close = this.close.bind(this);
+    this.close = (...options) => {
+      fs.appendFileSync('close.log', 'close\\n');
+      // Re-enter the signal handler while ensureClose is still active.
+      if (process.env.PROBE === 'address') process.emit('SIGTERM');
+      return close(...options);
+    };
     const assert = require('node:assert/strict');
     const write = process.stdout.write.bind(process.stdout);
     process.stdout.write = (chunk, ...rest) => {
@@ -32,6 +42,7 @@ Server.prototype.listen = function (port, ...args) {
       assert.equal(this.address().port, ready.port);
       assert.equal(ready.host, this.address().address);
       fs.writeFileSync('listening.json', String(chunk));
+      if (process.env.PROBE === 'generated') process.nextTick(() => process.kill(process.pid, 'SIGTERM'));
       return write(chunk, ...rest);
     };
     return listen.call(this, port, ...args);
@@ -77,6 +88,8 @@ export const checkInstalledLaunchers = async (fixture: ExampleFixture): Promise<
   await assert.rejects(probeLauncher(fixture, [command]), /Usage: simulacat-core-seeded/);
   await checkSeedErrors(fixture, command);
   await checkBindFailure(fixture, command);
+  await checkGeneratedSeeds(fixture, command);
+  await writeFile(path.join(fixture.consumerPath, 'close.log'), '');
 };
 
 /** Exercise file, parser and store failures with the same pre-bind guard. */
@@ -112,6 +125,49 @@ const checkBindFailure = async (fixture: ExampleFixture, command: string): Promi
   const environment = {...fixture.environment, PROBE: 'bind-error'};
   await assert.rejects(
     probeLauncher({...fixture, environment}, [command, '--seed', filename]),
-    /failed with exit 1\n\n[\s\S]*EADDRINUSE: probe bind failure/
+    /failed with exit 1\n\n[\s\S]*Cannot start seeded simulation: EADDRINUSE: probe bind failure/
+  );
+};
+
+const listeningEvent = z.object({
+  event: z.literal('listening'),
+  host: z.literal('127.0.0.1'),
+  port: z.number().int().positive().max(65_535),
+  url: z.string()
+});
+
+/** Vary complete seeds and invalid roots while keeping process counts bounded. */
+const checkGeneratedSeeds = async (fixture: ExampleFixture, command: string): Promise<void> => {
+  const filename = 'generated.json';
+  const file = path.join(fixture.consumerPath, filename);
+  const args = [command, '--seed', filename];
+  const options = {seed: propertyTestSeed, numRuns: 3};
+  const jsonArrays = fc.array(fc.jsonValue());
+  await fc.assert(
+    fc.asyncProperty(fc.integer(), fc.string(), fc.boolean(), jsonArrays, async (number, text, flag, list) => {
+      const badCollection = {users: text, organizations: [], repositories: [], branches: [], blobs: []};
+      for (const root of [null, number, text, flag, list, badCollection]) {
+        await writeFile(file, JSON.stringify(root));
+        await assert.rejects(
+          probeLauncher(fixture, args),
+          /failed with exit 1\n\n[\s\S]*Cannot start seeded simulation: \S/
+        );
+      }
+    }),
+    options
+  );
+  const environment = {...fixture.environment, PROBE: 'generated'};
+  await fc.assert(
+    fc.asyncProperty(fc.nat(), async (id) => {
+      const repo = {owner: 'acme', name: `repo-${id}`};
+      const seed = {users: [], organizations: [{login: 'acme'}], repositories: [repo], branches: [], blobs: []};
+      await writeFile(file, JSON.stringify(seed));
+      for (const port of [undefined, '4321', 'invalid']) {
+        const result = await probeLauncher({...fixture, environment}, args, port);
+        const event = listeningEvent.parse(JSON.parse(result.stdout));
+        assert.equal(event.url, `http://${event.host}:${event.port}`);
+      }
+    }),
+    options
   );
 };

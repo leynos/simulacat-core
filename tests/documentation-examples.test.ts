@@ -2,7 +2,7 @@
 import {checkInstalledLaunchers} from './support/installed-launchers.ts';
 import {describe, expect, it} from 'bun:test';
 import path from 'node:path';
-import {access} from 'node:fs/promises';
+import {access, readFile} from 'node:fs/promises';
 import {
   assertExampleCoverage,
   cleanupPreparedDocumentedExamples,
@@ -157,6 +157,7 @@ describe('tested users-guide examples execution', () => {
       };
       await runTypeScriptExample({...prepared.fixture, environment}, {path: program, exampleId});
       await access(path.join(prepared.fixture.consumerPath, 'listening.json'));
+      expect(await readFile(path.join(prepared.fixture.consumerPath, 'close.log'), 'utf8')).toBe('close\n');
       expect(result.completedIds).toEqual([...DOCUMENTED_EXAMPLE_IDS]);
       await assertDocumentedExampleObservations({
         sourceExamples: await loadUsersGuideExamples(),
