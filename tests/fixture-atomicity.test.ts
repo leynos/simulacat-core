@@ -74,12 +74,12 @@ it('rejects invalid commit identities before consuming branch state', () => {
 
 it('rejects null-prototype thenables without invoking them', () => {
   let invoked = false;
-  // oxlint-disable-next-line unicorn/no-thenable -- Exercise the exact asynchronous result the composer must reject.
-  const result = Object.defineProperty({__proto__: null}, 'then', {
-    value: () => {
+  const result: unknown = runInNewContext('({__proto__: null, then: onThen})', {
+    onThen: () => {
       invoked = true;
     }
   });
+  expect(Object.getPrototypeOf(result)).toBeNull();
   expect(() => buildFixtureScenario(() => result)).toThrow(expect.objectContaining({code: 'composition'}));
   expect(invoked).toBe(false);
 });
