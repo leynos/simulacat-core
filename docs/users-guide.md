@@ -630,22 +630,25 @@ inside the callback if the test needs to distinguish them from missing events.
 
 Check `/metrics` for listener-local counters. The
 `simulacat_comment_writes_total` counter groups completed comment POST handlers
-by `outcome`. A normal creation increments `created`. A simulated fault
-increments `before` or `after` according to its storage phase. Other refusals
-increment `refused`. Parser failures before dispatch are excluded.
+by `family` (issue or review) and `outcome`. A normal creation increments
+`created`. A simulated fault increments `before` or `after` according to its
+storage phase. A conflicting write increments `conflict` and returns 409. The
+other categories are `unauthenticated`, `not-found`, `validation` and a fallback
+`refused`. Parser failures before dispatch are excluded.
 `simulacat_observer_failures_total` counts synchronous callback exceptions
 without retaining messages. A scrape excludes its own completion.
 
 Supplying either `comments` or `onRequest` disables the foundation server's raw
 request log, including its display on `/simulation`. It suppresses actor debug
 output for the request and disables foundation action dumps even when
-`extend.extendStore.logs` is enabled. Core also removes `X-Request-Id` and
-`X-Correlation-Id` before actor diagnostics and extensions run. Malformed JSON
-returns a JSON error with status 400 before comment writes or fault
-consumption. Oversized JSON returns 413. An unsupported charset or content
-encoding returns 415. These failures count as observations. The shared store
-retains the seeded and created comments for read-back. Replies to an existing
-reply reference the original review comment.
+`extend.extendStore.logs` is enabled. Core excludes `X-Request-Id` and
+`X-Correlation-Id` from protected diagnostic contexts. Caller extensions still
+receive the original headers and must protect them. Malformed JSON returns a
+JSON error with status 400 before comment writes or fault consumption.
+Oversized JSON returns 413. An unsupported charset or content encoding returns
+415. These failures count as observations. The shared store retains the seeded
+and created comments for read-back. Replies to an existing reply reference the
+original review comment.
 
 Express can trace incoming URLs and content headers before Core handles a
 request. Turn off `DEBUG` tracing for `router`, its route and layer loggers,

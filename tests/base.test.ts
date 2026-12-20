@@ -1,8 +1,7 @@
 /** @file Integration tests for top-level router extension hooks. */
-import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'bun:test';
+import {afterEach, afterAll, beforeAll, beforeEach, describe, expect, it} from 'bun:test';
 import {simulation} from '../src/index.ts';
 import {resetUrlObservabilityCounters} from '../src/http/url-observability.ts';
-import {resetActorObservationCounters} from '../src/store/actors.ts';
 import {resetRepositoryWriteObservabilityCounters} from '../src/store/repository-observability.ts';
 
 type SimulationServer = Awaited<ReturnType<ReturnType<typeof simulation>['listen']>>;
@@ -85,7 +84,7 @@ describe('OAuth authorize route query validation', () => {
 
 describe('router extension tests', () => {
   let server: SimulationServer;
-  beforeAll(async () => {
+  beforeEach(async () => {
     const app = simulation({
       initialState: {
         users: [],
@@ -104,11 +103,10 @@ describe('router extension tests', () => {
     });
     server = await app.listen(basePort);
   });
-  afterAll(async () => {
+  afterEach(async () => {
     await server.ensureClose();
   });
   beforeEach(() => {
-    resetActorObservationCounters();
     resetUrlObservabilityCounters();
     resetRepositoryWriteObservabilityCounters();
   });
@@ -156,7 +154,6 @@ describe('actor observability end-to-end', () => {
   });
 
   beforeEach(() => {
-    resetActorObservationCounters();
     resetUrlObservabilityCounters();
     resetRepositoryWriteObservabilityCounters();
   });

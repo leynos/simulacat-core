@@ -74,8 +74,20 @@ export type ResolvedRequestActor =
   | (AppActor & {installation?: GitHubAppInstallation})
   | (InstallationActor & {installation?: GitHubAppInstallation});
 
+/** Counters and fixed diagnostic policy for one listener. */
+export type ActorTelemetry = {
+  /** Bounded actor counters for this listener. */
+  readonly counters: Record<string, number>;
+  /** Whether actor details may be logged. */
+  readonly debug: boolean;
+  /** Whether to exclude caller-provided correlation identifiers. */
+  readonly protectedMode: boolean;
+};
+
 /** Correlation context attached to actor observations at adapter boundaries. */
 export type ActorObservationContext = {
+  /** Listener-local observation policy when running under a server. */
+  telemetry?: ActorTelemetry;
   /** Request identifier copied from `x-request-id` or `x-correlation-id`. */
   requestId?: string;
 };

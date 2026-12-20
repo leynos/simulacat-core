@@ -24,3 +24,16 @@ export const matchFault = (faults: readonly Fault[], method: string, path: strin
 export const consumeFault = (fault: Fault | undefined): void => {
   if (fault) fault.times -= 1;
 };
+
+/** Bind selection and consumption to one listener's private fault budget.
+ * @param rules Initial write failures.
+ * @returns One command consuming at most one occurrence per accepted write.
+ */
+export function createFaultSelector(rules: readonly Fault[]) {
+  const faults = copyFaults(rules);
+  return (method: string, path: string) => {
+    const fault = matchFault(faults, method, path);
+    consumeFault(fault);
+    return fault;
+  };
+}

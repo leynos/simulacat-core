@@ -12,6 +12,7 @@ import {createResolvers, type GraphQLContext} from './resolvers.ts';
 import {graphqlProjectionObserver} from './projection-observer.ts';
 import {buildBaseUrls} from '../http/request-url.ts';
 import {makeUrlObservationContext} from '../http/url-observability.ts';
+import type {ActorTelemetry} from '../store/actors/types.ts';
 import {buildActorContext} from '../store/actors.ts';
 import {getSchema} from '../utils.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
@@ -41,9 +42,10 @@ const customMediaTypeParser: Plugin = {
  *
  * @param simulationStore Store and selectors used by resolvers.
  * @param apiRoot Configured API root used when projecting request URLs.
+ * @param telemetry Optional listener counter and debug policy.
  * @returns A Yoga handler mounted by the Express adapter.
  */
-export function createHandler(simulationStore: ExtendedSimulationStore, apiRoot = '/') {
+export function createHandler(simulationStore: ExtendedSimulationStore, apiRoot = '/', telemetry?: ActorTelemetry) {
   const schema = getSchema('schema.docs-enterprise.graphql');
   const resolvers = createResolvers(simulationStore);
 
@@ -55,7 +57,7 @@ export function createHandler(simulationStore: ExtendedSimulationStore, apiRoot 
     }),
     context({request}) {
       const headers = {get: (name: string) => request.headers.get(name)};
-      const requestActorContext = buildActorContext(headers);
+      const requestActorContext = buildActorContext(headers, telemetry);
       const requestUrl = new URL(request.url);
       const {SIMULACAT_GITHUB_API_URL: fallbackBaseUrl} = process.env;
       const requestId = requestActorContext.observationContext?.requestId;

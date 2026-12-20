@@ -19,6 +19,7 @@ import {bearerResolver} from './middleware/bearer-resolver.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
 import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
+import {createActorTelemetry} from './store/actors/observability.ts';
 import {getActorObservabilityMetrics} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
 import {getRepositoryWriteObservabilityMetrics} from './store/repository-observability.ts';
@@ -50,6 +51,16 @@ const oauthAuthorizeQuerySchema = z.object({
   state: z.string().optional(),
   env: z.string().optional()
 });
+
+/** Render fixed metric families without serializing caller data. */
+function renderMetrics(telemetry: ReturnType<typeof createActorTelemetry>, comments: string): string {
+  return [
+    getActorObservabilityMetrics(telemetry),
+    getUrlObservabilityMetrics(),
+    getRepositoryWriteObservabilityMetrics(),
+    comments
+  ].join('');
+}
 
 /** Capture process settings once per listener, outside the route handlers. */
 function commentRuntime(mount: string, fixedNow: string | undefined, metrics: ReturnType<typeof commentMetrics>) {
@@ -94,8 +105,9 @@ export const extendRouter =
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
     const metrics = commentMetrics(onRequest);
     const protectedMode = Boolean(comments || onRequest);
+    const telemetry = createActorTelemetry(protectedMode);
     if (protectedMode) protectRequests(router, {mount, onRequest: metrics.onRequest, now: comments?.now});
-    router.use(requestActorMiddleware(bearerResolver(bearerUsers)));
+    router.use(requestActorMiddleware(bearerResolver(bearerUsers), telemetry));
     if (comments)
       registerCommentRoutes(router, simulationStore, comments, commentRuntime(mount, comments.now, metrics));
 
@@ -106,14 +118,11 @@ export const extendRouter =
     });
 
     router.get('/metrics', (_, response) => {
-      response
-        .type('text/plain; version=0.0.4; charset=utf-8')
-        .send(
-          `${getActorObservabilityMetrics()}${getUrlObservabilityMetrics()}${getRepositoryWriteObservabilityMetrics()}${protectedMode ? metrics.render() : ''}`
-        );
+      const body = renderMetrics(telemetry, protectedMode ? metrics.render() : '');
+      response.type('text/plain; version=0.0.4; charset=utf-8').send(body);
     });
 
-    router.use('/graphql', createHandler(simulationStore, apiRoot));
+    router.use('/graphql', createHandler(simulationStore, apiRoot, telemetry));
 
     router.get('/repos/:owner/:repo/git/ref/*ref', (request, response) => {
       // SAFETY: Express populates these segments for the declared route, and

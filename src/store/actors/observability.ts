@@ -1,24 +1,10 @@
 /** @file Bounded actor metrics and protected diagnostic records. */
-import {allowsActorDebug} from '../diagnostic-scope.ts';
+import type {ActorTelemetry} from './types.ts';
 import {actorResolutionOutcome} from './resolution-outcome.ts';
 import type {RequestActor, ResolvedRequestActor, ActorObservationContext, RequestActorParseResult} from './types.ts';
 
-/**
- * In-process counters keyed by actor-observation event dimensions.
- *
- * Concurrency model: This module assumes a single-threaded event loop (Node.js/Bun)
- * with no Worker threads mutating this state. The increment
- * `actorObservationCounters[key] = (actorObservationCounters[key] ?? 0) + 1`
- * relies on that guarantee; it is not atomic across threads.
- *
- * Constraint: Do not access or mutate these counters from Worker threads or
- * other processes. If a multi-threaded model is introduced, replace this map
- * with a SharedArrayBuffer-backed view and use Atomics.add, and update this
- * docstring accordingly. See `#14`.
- *
- * Tests reset this map via `resetActorObservationCounters()` for isolation.
- */
-const actorObservationCounters: Record<string, number> = {};
+// Compatibility sink for standalone callers without a listener.
+const standaloneCounters: Record<string, number> = {};
 
 /**
  * Structured payload recorded for actor parsing and resolution diagnostics.
@@ -73,16 +59,20 @@ const isActorObservationEnabled = (): boolean => {
   return ['1', 'true'].includes(enabled ?? '');
 };
 
-/** Adds a request id to an observation when present. */
-const withObservationContext = (
-  observation: ActorObservation,
-  context: ActorObservationContext | undefined
-): ActorObservation => {
-  return context?.requestId ? {...observation, requestId: context.requestId} : observation;
-};
+/**
+ * Allocate one listener's counters and capture its debug setting.
+ * @param protectedMode Suppress correlation metadata and actor logs.
+ * @param enabled Optional explicit setting for callers supplying their own policy.
+ * @returns Listener-local counters and diagnostic settings.
+ */
+export function createActorTelemetry(protectedMode: boolean, enabled = isActorObservationEnabled()): ActorTelemetry {
+  return {protectedMode, debug: !protectedMode && enabled, counters: {}};
+}
 
 /** Counts an actor event and logs it when enabled. */
-const recordActorObservation = (observation: ActorObservation): void => {
+const recordActorObservation = (observation: ActorObservation, context?: ActorObservationContext): void => {
+  const telemetry = context?.telemetry;
+  const counters = telemetry?.counters ?? standaloneCounters;
   const key = [
     observation.event,
     observation.actorKind,
@@ -92,26 +82,33 @@ const recordActorObservation = (observation: ActorObservation): void => {
   ]
     .filter((part) => part !== undefined)
     .join('.');
-  actorObservationCounters[key] = (actorObservationCounters[key] ?? 0) + 1;
+  counters[key] = (counters[key] ?? 0) + 1;
 
-  if (allowsActorDebug() && isActorObservationEnabled()) {
-    console.debug(JSON.stringify({component: 'simulacat.actor', ...observation}));
-  }
+  debugActorObservation(observation, context);
 };
+
+/** Keep listener policy independent of subsequent environment changes. */
+function debugActorObservation(observation: ActorObservation, context?: ActorObservationContext) {
+  if (context?.telemetry?.debug ?? isActorObservationEnabled()) {
+    const correlation = context?.requestId ? {requestId: context.requestId} : {};
+    console.debug(JSON.stringify({component: 'simulacat.actor', ...observation, ...correlation}));
+  }
+}
 
 /**
  * Returns a snapshot of actor selection counters.
  *
  * `getActorObservabilityCounters` reassembles keys from the internal
- * `actorObservationCounters` map so public keys drop placeholder empty
+ * `standaloneCounters` map so public keys drop placeholder empty
  * segments for absent source or reason values. Internal keys are expected to
  * follow event.actorKind.outcome.source.reasonParts order.
  *
- * @returns Copy of the current process-local actor observability counters.
+ * @param telemetry Optional listener whose counters to read.
+ * @returns Copy of the current actor observability counters.
  */
-export const getActorObservabilityCounters = (): Readonly<Record<string, number>> => {
+export const getActorObservabilityCounters = (telemetry?: ActorTelemetry): Readonly<Record<string, number>> => {
   return Object.fromEntries(
-    Object.entries(actorObservationCounters).map(([key, value]) => {
+    Object.entries(telemetry?.counters ?? standaloneCounters).map(([key, value]) => {
       const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
       const publicKey = [event, actorKind, outcome, source || undefined, ...reasonParts]
         .filter((part) => part !== undefined)
@@ -132,14 +129,15 @@ const escapePrometheusLabel = (value: string): string => {
  * Labels are deliberately bounded to event, actor kind, outcome, source, and
  * reason; request ids and actor labels are emitted only in structured logs.
  *
+ * @param telemetry Optional listener whose counters to render.
  * @returns Prometheus text exposition for current actor counters.
  */
-export const getActorObservabilityMetrics = (): string => {
+export const getActorObservabilityMetrics = (telemetry?: ActorTelemetry): string => {
   const lines = [
     '# HELP simulacat_actor_observations_total Actor authentication observations.',
     '# TYPE simulacat_actor_observations_total counter'
   ];
-  for (const [key, value] of Object.entries(actorObservationCounters).toSorted(([left], [right]) =>
+  for (const [key, value] of Object.entries(telemetry?.counters ?? standaloneCounters).toSorted(([left], [right]) =>
     left.localeCompare(right)
   )) {
     const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
@@ -163,8 +161,8 @@ export const getActorObservabilityMetrics = (): string => {
  * empty observation state.
  */
 export const resetActorObservationCounters = (): void => {
-  for (const key of Object.keys(actorObservationCounters)) {
-    delete actorObservationCounters[key];
+  for (const key of Object.keys(standaloneCounters)) {
+    delete standaloneCounters[key];
   }
 };
 
@@ -181,15 +179,13 @@ export const observeSelectedActor = (
   context?: ActorObservationContext
 ): void => {
   recordActorObservation(
-    withObservationContext(
-      {
-        event: `${transport}-selected`,
-        actorKind: actor.kind,
-        outcome: 'selected',
-        actor: actorDiagnosticLabel(actor)
-      },
-      context
-    )
+    {
+      event: `${transport}-selected`,
+      actorKind: actor.kind,
+      outcome: 'selected',
+      actor: actorDiagnosticLabel(actor)
+    },
+    context
   );
 };
 
@@ -215,7 +211,7 @@ export const observeParsedRequestActor = (
   if (result.reason !== undefined) {
     observation.reason = result.reason;
   }
-  recordActorObservation(withObservationContext(observation, context));
+  recordActorObservation(observation, context);
 };
 
 /**
@@ -242,7 +238,7 @@ export const observeResolvedRequestActor = (
   if (result.reason !== undefined) {
     observation.reason = result.reason;
   }
-  recordActorObservation(withObservationContext(observation, context));
+  recordActorObservation(observation, context);
 };
 
 /**
@@ -260,16 +256,14 @@ export const observeAuthenticationFailure = (
   context?: ActorObservationContext
 ): void => {
   recordActorObservation(
-    withObservationContext(
-      {
-        event: `${transport}-authentication`,
-        actorKind: actor.kind,
-        outcome: 'failure',
-        reason: surface,
-        surface,
-        actor: actorDiagnosticLabel(actor)
-      },
-      context
-    )
+    {
+      event: `${transport}-authentication`,
+      actorKind: actor.kind,
+      outcome: 'failure',
+      reason: surface,
+      surface,
+      actor: actorDiagnosticLabel(actor)
+    },
+    context
   );
 };

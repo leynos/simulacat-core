@@ -2,8 +2,6 @@
 import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';
 import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
-import {requestIdHeader, correlationIdHeader} from '../store/actors.ts';
-import {withoutActorDebug} from '../store/diagnostic-scope.ts';
 import {requestObservationMiddleware} from './request-observation.ts';
 
 type Options = {
@@ -73,14 +71,9 @@ export function protectRequests(router: Router, options: Options) {
   };
   router.use(handleFailure);
   router.use((request, response, next) => {
-    // Actor and URL diagnostics normally echo caller-supplied correlation IDs.
-    Reflect.deleteProperty(request.headers, requestIdHeader);
-    Reflect.deleteProperty(request.headers, correlationIdHeader);
-    withoutActorDebug(() =>
-      observe(request, response, () => {
-        if (validPath(request.path)) return next();
-        response.status(400).json({message: 'Bad Request'});
-      })
-    );
+    observe(request, response, () => {
+      if (validPath(request.path)) return next();
+      response.status(400).json({message: 'Bad Request'});
+    });
   });
 }

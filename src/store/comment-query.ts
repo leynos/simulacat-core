@@ -5,8 +5,8 @@ import {sameDiscussion} from './comment-domain.ts';
 /** Parameters for selecting one page of comments in a discussion. */
 export type CommentPageQuery = {
   target: Pick<Comment, 'owner' | 'repo' | 'number'>;
-  page: number;
-  perPage: number;
+  offset: number;
+  limit: number;
   since?: string | undefined;
 };
 
@@ -25,6 +25,6 @@ export const selectCommentPage = (comments: readonly Comment[], query: CommentPa
         sameDiscussion(item, query.target) && (!query.since || Date.parse(item.updatedAt) > Date.parse(query.since))
     )
     .toSorted((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id - b.id);
-  const start = (query.page - 1) * query.perPage;
-  return {rows: rows.slice(start, start + query.perPage), hasNext: rows.length > start + query.perPage};
+  const start = query.offset;
+  return {rows: rows.slice(start, start + query.limit), hasNext: rows.length > start + query.limit};
 };

@@ -492,7 +492,7 @@ slices. A first-class GraphQL schema or resolver extension hook does not exist
 yet, so GraphQL extension should remain future roadmap work rather than being
 hidden inside the request actor helpers.
 
-Actor observability uses process-local counters in
+Actor observability uses listener-local counters in
 `src/store/actors/observability.ts`. The request actor middleware records one
 parse outcome per inbound HTTP request. REST and GraphQL handlers record
 store-resolution outcomes, resolved actor selections, and authentication
@@ -513,9 +513,10 @@ Set `SIMULACAT_ACTOR_OBSERVABILITY=1` or `SIMULACAT_ACTOR_OBSERVABILITY=true`
 to emit the same actor observations as structured JSON debug lines on stderr.
 Each line includes `component: "simulacat.actor"`, the event name, actor kind,
 outcome, source or surface where applicable, a non-sensitive actor label, and
-the inbound `x-request-id` or `x-correlation-id` value when present. Tests that
-inspect the counters should call `resetActorObservationCounters()` before each
-case to avoid cross-test leakage.
+the inbound `x-request-id` or `x-correlation-id` value when present. Each
+listener captures the setting at construction. Protected listeners disable
+these diagnostics. Standalone calls without a listener retain a separate
+compatibility counter. Only those tests need `resetActorObservationCounters()`.
 
 Further reading: the actor-at-the-boundary and protocol-adapter guidance lives
 in
@@ -705,18 +706,19 @@ template and status. `src/middleware/protected-requests.ts` handles parser
 failures in that same sequence. The protected store registers a payload-free
 action so foundation never records the raw request.
 
-`src/middleware/upstream-debug.ts` checks upstream tracing at startup.
-`src/store/diagnostic-scope.ts` suppresses actor debug output only within a
-protected request. Both are internal to `simulation()`. Store owner projection
-types live in `src/store/owner-types.ts` and retain their exports through
+`src/middleware/upstream-debug.ts` checks upstream tracing at startup. The
+composition root passes an explicit actor telemetry policy to REST and GraphQL.
+Protected contexts omit request identifiers. Store owner projection types live
+in `src/store/owner-types.ts` and retain their exports through
 `src/store/index.ts`.
 
 ## Comment dispatch and metrics
 
 GET handlers receive a read model, projection settings and a family reader.
 Only the POST adapter can reserve IDs, consume faults or dispatch an action.
-StarFX dispatch can complete when a thunk rejects a duplicate. Require a
-receipt for the specific command and reselect the stored row before sending
+StarFX dispatch can complete when a thunk rejects a duplicate. Require an
+explicit success result from the command callback and reselect the stored row
+before sending
 201. A conflicting direct write must produce 409 even with identical content.
 
 Keep listener-local write counters on fixed outcome labels. Increment them on

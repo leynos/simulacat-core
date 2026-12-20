@@ -4,6 +4,7 @@
  * The middleware keeps HTTP header parsing at the adapter boundary and exposes
  * the same actor context to built-in handlers and caller-provided routes.
  */
+import type {ActorTelemetry} from '../store/actors/types.ts';
 import {requestActorHeader} from '../store/actors.ts';
 import type {BearerResolver} from './bearer-resolver.ts';
 import type {RequestHandler} from 'express';
@@ -22,20 +23,29 @@ import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';
  * ```
  *
  * @param resolveBearer Optional resolver for synthetic user identities.
+ * @param telemetry Optional listener counter and debug policy.
+ * @param observe Optional parse observer.
  * @returns Express middleware that decorates `request.simulacatActor`,
  * observes the parse result, and calls `next()`.
  */
-export const requestActorMiddleware = (resolveBearer?: BearerResolver): RequestHandler => {
+export const requestActorMiddleware = (
+  resolveBearer?: BearerResolver,
+  telemetry?: ActorTelemetry,
+  observe = observeParsedRequestActor
+): RequestHandler => {
   return (request, _response, next) => {
     const login = resolveBearer?.(request);
-    const context = buildActorContext({
-      get: (name) => {
-        if (name === requestActorHeader && login) return `user:${login}`;
-        return request.get(name);
-      }
-    });
+    const context = buildActorContext(
+      {
+        get: (name) => {
+          if (name === requestActorHeader && login) return `user:${login}`;
+          return request.get(name);
+        }
+      },
+      telemetry
+    );
     request.simulacatActor = context;
-    observeParsedRequestActor('rest', context.parseResult, context.observationContext);
+    observe('rest', context.parseResult, context.observationContext);
     next();
   };
 };

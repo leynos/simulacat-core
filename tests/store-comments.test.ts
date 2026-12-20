@@ -81,6 +81,8 @@ it('rejects invalid comment relationships through the shared action', async () =
       store.store.dispatch(store.actions.createComment({kind: 'issue', comment}));
     const errors = spyOn(console, 'error').mockImplementation(() => {});
     try {
+      // SAFETY: model a JavaScript caller bypassing the TypeScript command signature.
+      await store.store.dispatch(store.actions.createComment(null as never));
       await attempt({...seeded, id: 5002, number: 999, body: 'private-comment-sentinel'});
       await attempt({...seeded, id: 5002, author: {...seeded.author, id: 999}});
       await attempt({...seeded, id: 5002, inReplyToId: 5001});
@@ -132,11 +134,11 @@ it('selects discussion pages and nested roots without Express', async () => {
   };
   const target = {owner: 'acme', repo: 'widgets', number: 123};
   expect(resolveReplyRoot(model, target, child.id)).toBe(seed.id);
-  expect(selectCommentPage(model.reviewComments, {target, page: 1, perPage: 1})).toMatchObject({
+  expect(selectCommentPage(model.reviewComments, {target, offset: 0, limit: 1})).toMatchObject({
     rows: [{id: seed.id}],
     hasNext: true
   });
-  expect(selectCommentPage(model.reviewComments, {target, page: 1, perPage: 2, since: seed.updatedAt})).toMatchObject({
+  expect(selectCommentPage(model.reviewComments, {target, offset: 0, limit: 2, since: seed.updatedAt})).toMatchObject({
     rows: [{id: child.id}],
     hasNext: false
   });
@@ -237,6 +239,8 @@ it('does not acknowledge a reserved ID taken by an identical direct write', asyn
     });
     expect(intercepted).toBe(true);
     expect(response.status).toBe(409);
+    const metrics = await fetch(`http://localhost:${server.port}/metrics`);
+    expect(await metrics.text()).toContain('simulacat_comment_writes_total{family="issue",outcome="conflict"} 1');
     expect(await response.json()).toEqual({message: 'Comment write failed'});
     expect(store.schema.issueComments.selectTableAsList(store.store.getState()).map((row) => row.id)).toEqual([
       5001, 5002

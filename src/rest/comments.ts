@@ -18,9 +18,9 @@ import {commentAccess} from '../store/comment-repository.ts';
 import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
 import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
 import {readCommentModel} from '../store/comment-model.ts';
-import {beginCommentReceipt, consumeCommentReceipt} from '../store/comment-receipts.ts';
+import {commentCompletion, type CreateCommentResult} from '../store/actions/comment.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
-import {consumeFault, copyFaults, matchFault} from './comment-faults.ts';
+import {createFaultSelector} from './comment-faults.ts';
 import {projectComment} from './comment-projection.ts';
 import type {ParsedCommentsOptions} from './comment-options.ts';
 export {commentsSchema, type CommentsOptions} from './comment-options.ts';
@@ -65,7 +65,7 @@ type ReadContext = {
 type RouteContext = ReadContext & {
   store: ExtendedSimulationStore;
   reserveId: ReturnType<typeof commentAccess>['reserveId'];
-  faults: ReturnType<typeof copyFaults>;
+  selectFault: ReturnType<typeof createFaultSelector>;
   writeClock: WriteClock;
   outcome: WriteOutcome;
 };
@@ -109,8 +109,8 @@ function listComment(context: ReadContext, request: Request, response: Response)
   const number = target.number as number;
   const selected = selectCommentPage(context.family(context.kind), {
     target: {...target, number},
-    page: parsed.data.page,
-    perPage: parsed.data.per_page,
+    offset: (parsed.data.page - 1) * parsed.data.per_page,
+    limit: parsed.data.per_page,
     since: parsed.data.since
   });
   if (selected.hasNext) {
@@ -172,10 +172,20 @@ const appendComment = async (
     updatedAt: date
   };
   if (input.inReplyToId !== undefined) item.inReplyToId = input.inReplyToId;
-  beginCommentReceipt(item);
-  await dispatchWrite(context.store.store, context.store.actions.createComment({kind: context.kind, comment: item}));
+  let result: CreateCommentResult | undefined;
+  await dispatchWrite(
+    context.store.store,
+    context.store.actions.createComment({
+      kind: context.kind,
+      comment: item,
+      [commentCompletion]: (completed) => {
+        result = completed;
+      }
+    })
+  );
+  if (!result?.ok) return undefined;
   const stored = context.family(context.kind).find((row) => row.id === item.id);
-  return consumeCommentReceipt(item, stored) ? stored : undefined;
+  return stored === result.comment ? stored : undefined;
 };
 
 /** Check domain relationships before any one-shot fault is consumed. */
@@ -225,14 +235,16 @@ async function commitComment(
   input: {body: string; author: {id: number; login: string}; inReplyToId: number | undefined}
 ) {
   const [path] = request.originalUrl.split('?', 1);
-  const selected = matchFault(context.faults, request.method, path ?? '');
-  consumeFault(selected);
+  const selected = context.selectFault(request.method, path ?? '');
   if (selected?.phase === 'before') {
     context.outcome = 'before';
     return error(response, selected.status, 'Simulated failure');
   }
   const item = await appendComment(context, request, input);
-  if (!item) return error(response, 409, 'Comment write failed');
+  if (!item) {
+    context.outcome = 'conflict';
+    return error(response, 409, 'Comment write failed');
+  }
   context.outcome = selected ? 'after' : 'created';
   if (selected) return error(response, selected.status, 'Simulated failure');
   return response.status(201).json(project(context, item));
@@ -253,13 +265,13 @@ export function registerCommentRoutes(
     mount: string;
     apiUrl: string | undefined;
     writeClock: WriteClock;
-    recordOutcome: (outcome: WriteOutcome) => void;
+    recordOutcome: (kind: CommentKind, outcome: WriteOutcome, status: number) => void;
   }
 ): void {
   const model = readCommentModel(store);
   validateBearerUsers(model, options.bearerUsers);
   const access = commentAccess(store);
-  const faults = copyFaults(options.faults);
+  const selectFault = createFaultSelector(options.faults);
   const {mount, apiUrl, writeClock} = runtime;
   const readContext = (request: Request, kind: CommentKind, route: string): ReadContext => ({
     model: readCommentModel(store),
@@ -277,11 +289,11 @@ export function registerCommentRoutes(
       ...readContext(request, kind, route),
       store,
       reserveId: access.reserveId,
-      faults,
+      selectFault,
       writeClock,
       outcome: 'refused'
     };
-    response.once('finish', () => runtime.recordOutcome(context.outcome));
+    response.once('finish', () => runtime.recordOutcome(kind, context.outcome, response.statusCode));
     return writeComment(context, request, response);
   };
   router.get(mount + commentRoutes.issueSingle, read('issue', commentRoutes.issueSingle, singleComment));

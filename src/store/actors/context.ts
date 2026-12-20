@@ -5,6 +5,7 @@ import {
   requestIdHeader,
   correlationIdHeader,
   type HeaderReader,
+  type ActorTelemetry,
   type SimulacatRequestActor,
   type ActorContextCarrier,
   type ResolvedRequestActor,
@@ -54,12 +55,19 @@ export const selectAuthenticatedUser = (actor: ResolvedRequestActor): GitHubUser
  * ```
  *
  * @param headers Transport-neutral header reader.
+ * @param telemetry Optional listener diagnostic policy.
  * @returns `SimulacatRequestActor` with parsed actor diagnostics and optional
  * request correlation details.
  */
-export const buildActorContext = (headers: HeaderReader): SimulacatRequestActor => {
+export const buildActorContext = (headers: HeaderReader, telemetry?: ActorTelemetry): SimulacatRequestActor => {
   const parseResult = parseRequestActorWithDiagnostics(headers);
-  const requestId = requestIdFromHeaders(headers);
+  const requestId = telemetry?.protectedMode ? undefined : requestIdFromHeaders(headers);
+  if (telemetry)
+    return {
+      actor: parseResult.actor,
+      parseResult,
+      observationContext: requestId ? {telemetry, requestId} : {telemetry}
+    };
   return requestId === undefined
     ? {actor: parseResult.actor, parseResult}
     : {actor: parseResult.actor, parseResult, observationContext: {requestId}};
@@ -106,6 +114,15 @@ export const getActorContext = (request: ActorContextCarrier): SimulacatRequestA
   return request.simulacatActor;
 };
 
+/** Observe authorization independently of the user selection decision. */
+function observeSelection(input: RequireUserActorInput, result: ResolvedActorResult): void {
+  const {context, surface, transport} = input;
+  observeResolvedRequestActor(transport, context.actor, result.resolvedActor, context.observationContext);
+  observeSelectedActor(transport, result.resolvedActor, context.observationContext);
+  if (result.kind === 'unauthenticated')
+    observeAuthenticationFailure(transport, result.resolvedActor, surface, context.observationContext);
+}
+
 /**
  * Selects a required authenticated user for REST or GraphQL handlers.
  *
@@ -123,21 +140,17 @@ export const getActorContext = (request: ActorContextCarrier): SimulacatRequestA
  *
  * @param input Transport, surface, and normalized request actor context.
  * @param simulationStore Store containing seeded users and installations.
+ * @param observe Optional observer of the selection result.
  * @returns Authenticated user selection or an unauthenticated failure result.
  */
 export const requireUserActor = (
   input: RequireUserActorInput,
-  simulationStore: ExtendedSimulationStore
+  simulationStore: ExtendedSimulationStore,
+  observe: (input: RequireUserActorInput, result: ResolvedActorResult) => void = observeSelection
 ): RequireUserActorResult => {
-  const {context, surface, transport} = input;
-  const result = resolveActorContext(simulationStore, context);
-  observeResolvedRequestActor(transport, context.actor, result.resolvedActor, context.observationContext);
-  observeSelectedActor(transport, result.resolvedActor, context.observationContext);
-
-  if (result.kind === 'authenticated') {
-    return {resolvedActor: result.resolvedActor, user: result.user};
-  }
-
-  observeAuthenticationFailure(transport, result.resolvedActor, surface, context.observationContext);
-  return {failure: 'unauthenticated', resolvedActor: result.resolvedActor};
+  const result = resolveActorContext(simulationStore, input.context);
+  observe(input, result);
+  return result.kind === 'authenticated'
+    ? {resolvedActor: result.resolvedActor, user: result.user}
+    : {failure: 'unauthenticated', resolvedActor: result.resolvedActor};
 };

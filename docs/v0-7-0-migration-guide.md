@@ -41,8 +41,11 @@ Existing positional calls still work. For custom integrations, the third
 argument of `extendStore` accepts issue and review comment seeds. The third and
 fourth arguments of `extendRouter` accept validated comment settings and a
 completion observer respectively. `requestActorMiddleware` accepts an optional
-Bearer resolver. Use the same seeded identities in each layer. Prefer
-`simulation` to coordinate these settings and activate protected logging.
+Bearer resolver, listener telemetry and a parse observer. Actor metrics now
+belong to each listener. Read its `/metrics` endpoint instead of inspecting
+standalone helper counters for HTTP activity. Use the same seeded identities in
+each layer. Prefer `simulation` to coordinate these settings and activate
+protected logging.
 
 ## What does not need to change
 

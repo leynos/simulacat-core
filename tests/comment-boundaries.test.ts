@@ -36,40 +36,49 @@ it('lists and reads individual rows without dispatching a creation or reserving 
   }
 });
 
-it('counts completed writes and observer failures without reflecting private data', async () => {
-  const faults = (['before', 'after'] as const).map((phase) => ({
-    method: 'POST' as const,
-    path,
-    times: 1,
-    phase,
-    status: 503
-  }));
-  const server = await simulation({
-    initialState,
-    comments: {bearerUsers, faults},
-    onRequest() {
-      throw new Error('observer-sentinel');
+for (const [family, target] of [
+  ['issue', path],
+  ['review', `${base}/pulls/123/comments/5001/replies`]
+] as const) {
+  it(`counts ${family} writes and observer failures without reflecting private data`, async () => {
+    const faults = (['before', 'after'] as const).map((phase) => ({
+      method: 'POST' as const,
+      path: target,
+      times: 1,
+      phase,
+      status: 503
+    }));
+    const server = await simulation({
+      initialState,
+      comments: {bearerUsers, faults, reviewComments: [seed]},
+      onRequest() {
+        throw new Error('observer-sentinel');
+      }
+    }).listen(0);
+    const url = `http://localhost:${server.port}`;
+    try {
+      const refused = await fetch(url + target, {...post, headers: {...headers, authorization: 'Bearer missing'}});
+      expect(refused.status).toBe(401);
+      const invalid = await fetch(url + target, {...post, body: '{}'});
+      expect(invalid.status).toBe(422);
+      const missing = await fetch(url + target.replace('/123/', '/999/'), post);
+      expect(missing.status).toBe(404);
+      for (const expected of [503, 503, 201]) {
+        const response = await fetch(url + target, post);
+        expect(response.status).toBe(expected);
+      }
+      const response = await fetch(url + '/metrics');
+      const metrics = await response.text();
+      const lines = metrics.split('\n');
+      expect(lines).toContain('# TYPE simulacat_comment_writes_total counter');
+      expect(lines).toContain('# TYPE simulacat_observer_failures_total counter');
+      for (const outcome of ['unauthenticated', 'not-found', 'validation', 'before', 'after', 'created']) {
+        expect(lines).toContain(`simulacat_comment_writes_total{family="${family}",outcome="${outcome}"} 1`);
+      }
+      expect(lines).toContain('simulacat_observer_failures_total 6');
+      expect(metrics).not.toContain('sentinel');
+    } finally {
+      await server.ensureClose();
     }
-  }).listen(0);
-  const url = `http://localhost:${server.port}`;
-  try {
-    const refused = await fetch(url + path, {...post, headers: {...headers, authorization: 'Bearer missing'}});
-    expect(refused.status).toBe(401);
-    for (const expected of [503, 503, 201]) {
-      const response = await fetch(url + path, post);
-      expect(response.status).toBe(expected);
-    }
-    const response = await fetch(url + '/metrics');
-    const metrics = await response.text();
-    const lines = metrics.split('\n');
-    expect(lines).toContain('# TYPE simulacat_comment_writes_total counter');
-    expect(lines).toContain('# TYPE simulacat_observer_failures_total counter');
-    for (const outcome of ['refused', 'before', 'after', 'created']) {
-      expect(lines).toContain(`simulacat_comment_writes_total{outcome="${outcome}"} 1`);
-    }
-    expect(lines).toContain('simulacat_observer_failures_total 4');
-    expect(metrics).not.toContain('sentinel');
-  } finally {
-    await server.ensureClose();
-  }
-});
+  });
+}

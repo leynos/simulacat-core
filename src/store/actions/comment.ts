@@ -3,10 +3,19 @@ import {select, type AnyState, type Operation, type StoreUpdater, type TableOutp
 import type {GitHubIssue, GitHubPullRequest, GitHubRepository, GitHubUser} from '../entities.ts';
 import {CommentDomainError, validateComment, type CommentReadModel} from '../comment-domain.ts';
 import {createCommentCommandSchema, type Comment, type CommentKind} from '../comments.ts';
-import {recordCommentReceipt} from '../comment-receipts.ts';
 
+/** Private command-local completion channel for adapters using StarFX dispatch. */
+export const commentCompletion: unique symbol = Symbol('commentCompletion');
+/** Result of a shared comment creation attempt. */
+export type CreateCommentResult =
+  | {ok: true; comment: Comment}
+  | {ok: false; error: CommentDomainError | {kind: 'write-failure'}};
 /** Input accepted by the shared comment creation action. */
-export type CreateCommentCommand = {kind: CommentKind; comment: Comment};
+export type CreateCommentCommand = {
+  kind: CommentKind;
+  comment: Comment;
+  [commentCompletion]?: (result: CreateCommentResult) => void;
+};
 type Table<T extends AnyState, State extends AnyState> = Pick<TableOutput<T, State>, 'selectTableAsList'>;
 type CommentTable<State extends AnyState> = Table<Comment, State> &
   Pick<TableOutput<Comment, State>, 'add' | 'selectById'>;
@@ -42,12 +51,18 @@ const commentFailure = (
   }
 };
 
-/** Complete an opted-in HTTP receipt after the store update. */
-const finishComment = (command: Comment, stored: Comment | undefined) => {
-  if (!stored) return {ok: false, error: new CommentDomainError('invalid-command', 'Comment write failed')};
-  recordCommentReceipt(command, stored);
-  return {ok: true};
+/** Return a result and notify this command's private completion callback. */
+const completeComment = (
+  command: CreateCommentCommand | null | undefined,
+  result: CreateCommentResult
+): CreateCommentResult => {
+  command?.[commentCompletion]?.(result);
+  return result;
 };
+
+/** Report the persisted row or an infrastructure write failure. */
+const finishComment = (command: CreateCommentCommand, stored: Comment | undefined): CreateCommentResult =>
+  completeComment(command, stored ? {ok: true, comment: stored} : {ok: false, error: {kind: 'write-failure'}});
 
 /** Build a store action that validates and commits one comment.
  * @param args Domain tables and store primitives.
@@ -56,12 +71,16 @@ const finishComment = (command: Comment, stored: Comment | undefined) => {
 export const createCommentAction = <State extends AnyState>(args: CommentActionArgs<State>) =>
   args.thunks.create<CreateCommentCommand>('createComment', function* createComment(ctx, next) {
     const decoded = decodeComment(ctx.payload);
-    if (decoded instanceof CommentDomainError) return {ok: false, error: decoded};
+    if (decoded instanceof CommentDomainError) return completeComment(ctx.payload, {ok: false, error: decoded});
     const {kind, comment} = decoded;
     const table = kind === 'issue' ? args.issueComments : args.reviewComments;
     const id = String(comment.id);
     const existing = yield* select(table.selectById, {id});
-    if (existing) return {ok: false, error: new CommentDomainError('duplicate-id', 'Duplicate comment ID')};
+    if (existing)
+      return completeComment(ctx.payload, {
+        ok: false,
+        error: new CommentDomainError('duplicate-id', 'Duplicate comment ID')
+      });
     const model: CommentReadModel = {
       users: yield* select(args.users.selectTableAsList),
       repositories: yield* select(args.repositories.selectTableAsList),
@@ -71,9 +90,9 @@ export const createCommentAction = <State extends AnyState>(args: CommentActionA
       reviewComments: yield* select(args.reviewComments.selectTableAsList)
     };
     const failure = commentFailure(model, kind, comment);
-    if (failure) return {ok: false, error: failure};
+    if (failure) return completeComment(ctx.payload, {ok: false, error: failure});
     yield* args.update(table.add({[id]: comment}));
     yield* next();
     const stored = yield* select(table.selectById, {id});
-    return finishComment(ctx.payload.comment, stored);
+    return finishComment(ctx.payload, stored);
   });
