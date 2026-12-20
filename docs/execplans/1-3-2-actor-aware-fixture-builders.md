@@ -1918,16 +1918,24 @@ Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
 
 ### Production verification on 20 December 2026
 
-Scratch copies of the shipped kernels and both companions went through
-`lsc regen --backend=dafny` with one change apiece. All four runs exited 1 at a
-postcondition. The locations below refer to regenerated scratch files.
+The first scratch run omitted `lemmascript.json`. The standalone regenerator
+printed `Created` and checked fresh translations without the maintained
+annotations. Its four failures did not establish the named controls. For each
+final repeat, copy `lemmascript.json`, the shipped TypeScript file, its
+maintained `.dfy` and the `.dfy.gen` ancestor with their repository paths
+intact. This preserves the proof directory and UTF-16 semantics. Change only
+the TypeScript source, run `lsc regen --backend=dafny` on it and require
+`Gen changed. Three-way merging...` and `Merged` before verification.
 
-| Mutation                      | Failed obligation                                                       |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Advance by two                | `numbering.dfy` line 29, successful allocation stays within range       |
-| Initialize the maximum to one | `numbering.dfy` line 37, automatic allocation succeeds below exhaustion |
-| Accept an empty name          | `ref-name.dfy` line 49, canonical ref prefix                            |
-| Accept a nested namespace     | `ref-name.dfy` line 50, canonical qualified name                        |
+All four repeats exited 1. Locations refer to the merged scratch files. The
+controls left the repository proofs unchanged.
+
+| Mutation                      | Failed obligation                                                            | Dafny errors |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------ |
+| Advance by two                | `numbering.dfy` lines 33 and 38, range and empty sequence returning one      | 3            |
+| Initialize the maximum to one | `numbering.dfy` lines 53 and 55, membership and prefix witness on loop entry | 2            |
+| Accept an empty name          | `ref-name.dfy` line 78, non-empty qualified name                             | 2            |
+| Accept a nested namespace     | `ref-name.dfy` line 80, exclusion of branch and tag prefixes                 | 4            |
 
 The false canary with a 120-second manifest timeout printed
 `timeout 120s > 60s, gen-check only` and exited 0 without `--slow`. With
@@ -2068,9 +2076,9 @@ the zero-finding audit are still mandatory. Replacing a generated header failed
 the additions-only check, so the proof descriptions are prepended and all
 generated lines remain intact.
 
-The final cumulative count against `8966d6d` is 5,178 net code lines in 63
-files. The remaining margin is 422 lines and five files. Configuration uses 82
-net lines in seven files, and documentation uses 441 net lines in 13 files. The
+The final cumulative count against `8966d6d` is 5,263 net code lines in 64
+files. The remaining margin is 337 lines and four files. Configuration uses 82
+net lines in seven files, and documentation uses 440 net lines in 13 files. The
 largest changed code file is 362 lines. The two replay conflicts in the
 progress log kept completed results once. For the five overlapping guides and
 indexes, comparison confirmed that the earlier layers contained the fuller
@@ -2083,6 +2091,14 @@ Grouping the assertions reduced the test count by six without dropping cases.
 The other four seeded suites matched the second layer, which passed 619 tests.
 Keeping those tests with their implementations avoided duplicate coverage. The
 proof decision records the new evidence in a dated addendum.
+
+The subsequent review repairs reused the ref lookup helper for pull request
+relations and the commit schema to reject an invalid derived identity before
+advancing the branch state. Both null GraphQL links, the missed rollback, a
+null-prototype thenable and a cross-realm promise reproduced before repair. The
+native promise handler keeps the planner import boundary intact. The
+regressions extend existing suites, saving files and sharing setup. All 623
+tests passed on the repaired scenario layer.
 
 ### Earlier feasibility evidence
 
