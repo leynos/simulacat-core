@@ -157,7 +157,9 @@ describe('tested users-guide examples execution', () => {
       };
       await runTypeScriptExample({...prepared.fixture, environment}, {path: program, exampleId});
       await access(path.join(prepared.fixture.consumerPath, 'listening.json'));
-      expect(await readFile(path.join(prepared.fixture.consumerPath, 'close.log'), 'utf8')).toBe('close\n');
+      expect(await readFile(path.join(prepared.fixture.consumerPath, 'close.log'), 'utf8')).toBe(
+        'ensureClose\nclose\n'
+      );
       expect(result.completedIds).toEqual([...DOCUMENTED_EXAMPLE_IDS]);
       await assertDocumentedExampleObservations({
         sourceExamples: await loadUsersGuideExamples(),

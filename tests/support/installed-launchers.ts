@@ -18,6 +18,25 @@ fs.readFileSync = function (file, ...args) {
   if (file === 'unreadable.json') throw new Error('EACCES: permission denied');
   return read.call(this, file, ...args);
 };
+// The package's public require condition and the Node CLI share one CJS module.
+if (process.env.PROBE === 'address') {
+  const api = require('simulacat-core');
+  const simulation = options => {
+    const app = api.simulation(options);
+    const listen = app.listen.bind(app);
+    app.listen = async (...args) => {
+      const running = await listen(...args);
+      const close = running.ensureClose.bind(running);
+      running.ensureClose = () => {
+        fs.appendFileSync('close.log', 'ensureClose\\n');
+        return close();
+      };
+      return running;
+    };
+    return app;
+  };
+  require.cache[require.resolve('simulacat-core')].exports = {...api, simulation};
+}
 const listen = Server.prototype.listen;
 Server.prototype.listen = function (port, ...args) {
   if (process.env.PROBE === 'bind-error') {
