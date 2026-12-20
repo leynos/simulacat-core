@@ -1,6 +1,7 @@
 /** @file Checks generated scenarios, converted integrity and input preservation. */
 import {describe, expect, it} from 'bun:test';
 import fc from 'fast-check';
+import {propertyTestSeed} from './support/property-test-seed.ts';
 import {githubInitialStoreSchema, convertInitialStateToStoreState} from '../src/store/entities.ts';
 import {findStoreIntegrityViolations} from '../src/fixtures/integrity.ts';
 import type {InitialState} from '../src/index.ts';
@@ -30,11 +31,14 @@ function signature(items: readonly {code: string; entity: string}[]) {
 
 describe('fixture scenario properties', () => {
   it('keeps every generated state intact and both integrity oracles agree', () => {
-    fc.assert(fc.property(scenarioCalls, assertGeneratedScenario), {numRuns: 200});
+    fc.assert(fc.property(scenarioCalls, assertGeneratedScenario), {seed: propertyTestSeed, numRuns: 200});
   });
 
   it('detects generated one-row corruptions after parse and conversion', () => {
-    fc.assert(fc.property(scenarioCalls, fc.constantFrom(...corruptions), assertCorruption), {numRuns: 200});
+    fc.assert(fc.property(scenarioCalls, fc.constantFrom(...corruptions), assertCorruption), {
+      seed: propertyTestSeed,
+      numRuns: 200
+    });
   });
 });
 

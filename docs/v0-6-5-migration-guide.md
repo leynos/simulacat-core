@@ -18,7 +18,9 @@ unreleased 0.6.5 changes align store keys across seed parsing and lookup. See
 
 A fully qualified branch or tag now resolves under its short name. If a branch
 and tag share the same short key, rename one and update its readers. Remove
-empty suffixes, nested prefixes and incomplete namespace names. See
+empty suffixes, nested prefixes and incomplete namespace names. REST reads a
+leading `heads/` or `tags/` as a namespace. To request a branch named
+`tags/v1`, use `git/ref/heads/tags/v1` instead of `git/ref/tags/v1`. See
 [Migrating seeded refs](users-guide.md#migrating-seeded-refs).
 
 Before:

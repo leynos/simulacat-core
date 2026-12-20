@@ -35,6 +35,17 @@ seeded user and read the authored issue, pull request and refs through HTTP.
   example against the installed package and migrate URL checks to resolved
   branch tips. Publish API, migration and contributor guidance.
 
+## Reproduction
+
+The generated suites use `propertyTestSeed` (13,101) in this layer. In the
+recorded run the two integrity oracles rejected all 200 corruptions across ten
+classes. The 200 generated programs contained 2,647 calls and were also
+replayed for determinism. The 500 stored-number cases split into 249 issue and
+251 pull request rows. A further 500 mixed sequences exercised 965 automatic,
+1,150 explicit and 851 invalid requests. The 100 generated logins split evenly
+between plain and hyphenated spellings. The umbrella verification record gives
+the full classification and controls.
+
 ## Validation and recovery
 
 Run `make check-fmt`, `make test`, `make typecheck`, `make lint` and
