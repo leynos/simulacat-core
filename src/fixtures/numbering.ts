@@ -1,6 +1,11 @@
 /** @file Enforces the verified allocator's integer domain on both fixture tables. */
 import {z} from 'zod';
-import {allocateNumber, MAX_ISSUE_NUMBER} from '../store/entities/numbering.ts';
+import {
+  allocateNumber as allocateInteger,
+  MAX_ISSUE_NUMBER,
+  type NumberRequest,
+  type NumberResult
+} from '../store/entities/numbering.ts';
 
 type Repository = Readonly<{owner: string; repo: string}>;
 type Numbered = Repository & {readonly number: number};
@@ -30,11 +35,24 @@ export function allocateRepositoryNumber(allocation: Allocation) {
   if (requested !== undefined && !validNumber.safeParse(requested).success) {
     return {...invalid, reason: 'invalid requested number'};
   }
-  const result = allocateNumber(used, requested === undefined ? {tag: 'auto'} : {tag: 'explicit', value: requested});
+  const result = allocateInteger(used, requested === undefined ? {tag: 'auto'} : {tag: 'explicit', value: requested});
   return result.tag === 'ok' ? result : {...invalid, reason: result.reason};
 }
 
 /** Compares both components so repositories with equal names remain independent. */
 function matches(left: Repository, right: Repository) {
   return left.owner.trim() === right.owner.trim() && left.repo.trim() === right.repo.trim();
+}
+
+/**
+ * Checks the public JavaScript inputs before applying the verified integer policy.
+ * @param used Numbers already allocated in this repository.
+ * @param request Automatic allocation or an explicit number.
+ * @returns A free number or a rejection, including out-of-range for invalid integers.
+ * @example allocateNumber([], {tag:'auto'}) // {tag:'ok',value:1}
+ */
+export function allocateNumber(used: number[], request: NumberRequest): NumberResult {
+  const invalidRequest = request.tag === 'explicit' && !validNumber.safeParse(request.value).success;
+  if (invalidRequest || !z.array(validNumber).safeParse(used).success) return {tag: 'error', reason: 'out-of-range'};
+  return allocateInteger(used, request);
 }
