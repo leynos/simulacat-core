@@ -331,7 +331,10 @@ postcondition, and run all four negative controls.
   Node after Dafny setup, and reproduced the complete proof command with Node
   24.11.1 and Bun 1.3.11. Consolidated duplicate JSON parsing in the result
   checker (local CodeScene score 10.00).
-- [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
+- [x] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
+  All four hosted checks passed on `0b80466` in PR 137. CodeRabbit accepted the
+  ref proofs within their trust boundary in
+  [assessment sc132-proof-0b80466-01](https://github.com/leynos/simulacat-core/pull/137#issuecomment-7877810905).
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core.
 - [ ] `EP-M3` Scenario builder and actor headers.

@@ -55,6 +55,8 @@
   - [1.2.1: Request-scoped actor resolution][plan-121]
   - [1.2.2: Actor context for handlers][plan-122]
   - [1.3.1: Shared domain write actions][plan-131]
+  - [1.3.2: Actor-aware fixture builders][plan-132]
+    - [Ref policy and proof workflow][plan-132-ref]
   - [1.4.1: Derived REST URLs][plan-141]
 
 ## Shared standards source
@@ -75,5 +77,7 @@ corrections; the documentation style guide is an unchanged import.
 [plan-121]: execplans/1-2-1-request-scoped-actor-resolution.md
 [plan-122]: execplans/1-2-2-expose-actor-context-to-handlers.md
 [plan-131]: execplans/1-3-1-shared-domain-actions-for-write-behaviour.md
+[plan-132]: execplans/1-3-2-actor-aware-fixture-builders.md
+[plan-132-ref]: execplans/1-3-2-ref-canonicalization.md
 [plan-141]: execplans/1-4-1-derive-rest-ur-ls.md
 [upstream-library]: https://github.com/leynos/agent-helper-scripts/tree/d3da862950d9169e08454fb47d55f9bb079bf6b8/documentation-library
