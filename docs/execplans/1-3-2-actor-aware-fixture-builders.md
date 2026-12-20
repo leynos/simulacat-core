@@ -522,8 +522,8 @@ here replaces it. Replaced decisions are in `Superseded history`.
   `tests/rest-request-urls.test.ts` to the builder in `EP-M4` as an ergonomics
   check on a real test.
 - `D18` (2026-12-06) Record the ref and coordinate policies in a new ADR,
-  `docs/adrs/adr-0002-ref-canonicalization-and-coordinate-policy.md`, following
-  the naming rule in `docs/documentation-style-guide.md`.
+  `docs/adrs/adr-0002-lemmascript-proof-boundary.md`, following the naming rule
+  in `docs/documentation-style-guide.md`.
 
 ## Decisions requiring maintainer input
 
@@ -1667,7 +1667,7 @@ Working directory: the repository root of this worktree. Use `pipefail` so a
 failed gate cannot appear to pass through `tee`. Gates run sequentially.
 
 ```bash
-set -o pipefail
+set -eo pipefail
 BRANCH=$(git branch --show-current | tr '/' '-')
 make check-fmt 2>&1 | tee /tmp/check-fmt-simulacat-core-$BRANCH.out
 make typecheck 2>&1 | tee /tmp/typecheck-simulacat-core-$BRANCH.out
@@ -1680,6 +1680,8 @@ make prove 2>&1 | tee /tmp/prove-simulacat-core-$BRANCH.out
 order:
 
 ```bash
+set -eo pipefail
+BRANCH=$(git branch --show-current | tr '/' '-')
 make docs-check 2>&1 | tee /tmp/docs-check-simulacat-core-$BRANCH.out
 make markdownlint 2>&1 | tee /tmp/markdownlint-simulacat-core-$BRANCH.out
 make nixie 2>&1 | tee /tmp/nixie-simulacat-core-$BRANCH.out

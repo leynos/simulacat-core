@@ -121,22 +121,6 @@ function assertTrackedCompanion(companion) {
   if (result.status !== 0) throw new Error(`Untracked proof companion: ${companion}`);
 }
 
-/** Extracts hand-maintained Dafny lines while requiring generated lines to remain intact. */
-function proofAdditions(proofPath) {
-  const generated = readFileSync(`${proofPath}.gen`, 'utf8').split(/\r?\n/);
-  const maintained = readFileSync(proofPath, 'utf8').split(/\r?\n/);
-  const additions = [];
-  let generatedIndex = 0;
-  for (const line of maintained) {
-    if (line === generated[generatedIndex]) generatedIndex += 1;
-    else additions.push(line);
-  }
-  if (generatedIndex !== generated.length) {
-    throw new Error(`Maintained proof is not additions-only: ${proofPath}`);
-  }
-  return additions;
-}
-
 /** Collects proof additions across all maintained Dafny companions. */
 function checkProofAdditions() {
   const proofFiles = findFiles(
@@ -144,7 +128,7 @@ function checkProofAdditions() {
     (name) => name.endsWith('.dfy') && !name.endsWith('.dfy.gen')
   );
   for (const file of proofFiles) {
-    assertAllowedAdditions(proofAdditions(file).join('\n'));
+    assertAllowedAdditions(readFileSync(file, 'utf8'), readFileSync(`${file}.gen`, 'utf8'));
     // Dafny audit returns zero even when it reports a trusted declaration.
     const audit = requireSuccess('dafny', ['audit', file]);
     if (!/^Dafny auditor completed with 0 findings$/m.test(audit)) {
