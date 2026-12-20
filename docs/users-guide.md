@@ -293,6 +293,38 @@ console.log(JSON.stringify({repo, branch, commit, ref, issue, pullRequest}));
 These functions validate their input against the relevant Zod schema and throw
 on invalid data.
 
+## Composing actor-aware fixture scenarios
+
+Return the handles needed by the test. The simulator reads the frozen
+`initialState` and uses the selected actor for each request.
+
+<!-- tested-example: actor-aware-fixture-scenario -->
+```typescript
+import {actorHeaders, buildFixtureScenario, simulation} from 'simulacat-core';
+
+const {initialState, handles} = buildFixtureScenario((builder) => {
+  const author = builder.user({login: 'alice'});
+  const owner = builder.organization({login: 'acme', members: [author]});
+  const repository = builder.repository({owner, name: 'widgets'});
+  const head = builder.branch({repository, name: 'feature/login', author});
+  builder.issue({repository, author, title: 'Login fails'});
+  const pull = builder.pullRequest({repository, author, title: 'Fix login', head});
+  return {author, pull};
+});
+
+const server = await simulation({initialState}).listen(0);
+try {
+  const url = `http://127.0.0.1:${server.port}`;
+  const headers = actorHeaders(handles.author);
+  const user = await fetch(`${url}/user`, {headers});
+  const pull = await fetch(`${url}/repos/acme/widgets/pulls/${handles.pull.number}`, {headers});
+  if (!user.ok || !pull.ok) throw new Error('Scenario request failed');
+  console.log(JSON.stringify({user: await user.json(), pull: await pull.json()}));
+} finally {
+  await server.ensureClose();
+}
+```
+
 ## Seeding early collaboration entities
 
 `InitialState` now accepts optional `refs`, `commits`, `issues`, and

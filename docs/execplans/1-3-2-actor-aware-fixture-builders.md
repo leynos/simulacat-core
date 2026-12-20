@@ -415,7 +415,13 @@ postcondition, and run all four negative controls.
 - [x] (2026-12-20) Recorded the code budget exception and remeasured the
   published `EP-M3` tree at `fdae8ed`. All 582 tests, both proof kernels and
   all four hosted checks passed. The working tree was clean.
-- [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
+- [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance. Extracted
+  handlers in `6aa4b45` after 582 tests and both proofs passed. The missing
+  example failed the inventory check before Cucumber could load. With that
+  registration restored, removing the new steps failed all 37 steps of the new
+  feature alone. Restoring them passed 93 focused tests including the migrated
+  URL checks. Reused the shared write steps and existing example contracts to
+  limit growth. Full validation and review pending.
 - [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
 

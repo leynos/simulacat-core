@@ -12,6 +12,7 @@ import {
   typeCheckExamples
 } from './documented-example-fixture.ts';
 import {
+  assertActorScenario,
   assertCollaborationEntities,
   assertSimulatedReviewReply,
   assertCurlResponses,
@@ -138,6 +139,9 @@ export const handlers: Record<DocumentedExampleId, ExampleHandler> = {
     assertQuickStartRepository(parseJsonOutput(await executeProgram(prepared, example)));
   },
   'repository-node-id': checkRepositoryNodeId,
+  'actor-aware-fixture-scenario': async (prepared, example) => {
+    assertActorScenario(parseJsonOutput(await executeProgram(prepared, example)));
+  },
   'fixture-builders': checkFixtureBuilders,
   'seed-collaboration-entities': checkCollaborationEntities,
   'simulate-review-reply': checkSimulatedReviewReply,
