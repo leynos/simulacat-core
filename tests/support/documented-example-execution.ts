@@ -4,6 +4,7 @@ import {performance} from 'node:perf_hooks';
 import {z} from 'zod';
 import {
   assertCollaborationEntities,
+  assertSimulatedReviewReply,
   assertCurlResponses,
   assertFixtureBuilders,
   assertFixtureUrlOverrides,
@@ -45,7 +46,8 @@ export const DOCUMENTED_EXAMPLE_IDS = [
   'preserve-fixture-url-overrides',
   'repository-store-key',
   'branch-store-key',
-  'blob-store-key'
+  'blob-store-key',
+  'simulate-review-reply'
 ] as const;
 
 /** The finite set of example IDs supported by the runner. */
@@ -342,6 +344,11 @@ const checkCollaborationEntities: ExampleHandler = async (prepared, example) => 
   assertCollaborationEntities(parseJsonOutput(await executeProgram(prepared, example)));
 };
 
+/** Executes a seeded inline reply and verifies its persisted read-back. */
+const checkSimulatedReviewReply: ExampleHandler = async (prepared, example) => {
+  assertSimulatedReviewReply(parseJsonOutput(await executeProgram(prepared, example)));
+};
+
 /** Exercises persisted repository metadata through REST and GraphQL reads. */
 const checkRepositoryMetadataPatch: ExampleHandler = async (prepared, example) => {
   assertRepositoryMetadataPatch(parseJsonOutput(await executeProgram(prepared, example)));
@@ -383,6 +390,7 @@ const handlers: Record<DocumentedExampleId, ExampleHandler> = {
   'repository-node-id': checkRepositoryNodeId,
   'fixture-builders': checkFixtureBuilders,
   'seed-collaboration-entities': checkCollaborationEntities,
+  'simulate-review-reply': checkSimulatedReviewReply,
   'patch-repository-metadata': checkRepositoryMetadataPatch,
   'mount-api-under-v3': checkMountedApiRoot,
   'preserve-fixture-url-overrides': checkFixtureUrlOverrides,

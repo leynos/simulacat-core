@@ -6,12 +6,16 @@
  * `createHandler` and exposing the shared `ExtendedSimulationStore`.
  */
 import type {createFoundationSimulationServer} from '@simulacrum/foundation-simulator';
+import {Router} from 'express';
 import {stringify} from 'node:querystring';
 import {z} from 'zod';
 import {createHandler} from './graphql/handler.ts';
-import {buildBaseUrls} from './http/request-url.ts';
+import {registerCommentRoutes, type RequestObservation} from './rest/comments.ts';
+import type {commentsSchema} from './rest/comments.ts';
+import {buildBaseUrls, normalizeApiRoot} from './http/request-url.ts';
 import {getUrlObservabilityMetrics, makeUrlObservationContext} from './http/url-observability.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
+import {requestObservationMiddleware} from './middleware/request-observation.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
 import {getActorObservabilityMetrics} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
@@ -58,6 +62,8 @@ const oauthAuthorizeQuerySchema = z.object({
  *
  * @param extend Optional caller hook that can register extra routes.
  * @param apiRoot Configured API root used by built-in GraphQL URL projection.
+ * @param comments Optional isolated comment fixtures.
+ * @param onRequest Optional redacted request observer.
  * @returns A foundation `extendRouter` callback that installs built-in routes
  * before exposing the router to the caller hook.
  */
@@ -66,15 +72,23 @@ export const extendRouter =
     extend:
       | ((router: Parameters<FoundationExtendRouter>[0], simulationStore: ExtendedSimulationStore) => void)
       | undefined,
-    apiRoot = '/'
+    apiRoot = '/',
+    comments?: z.output<typeof commentsSchema>,
+    onRequest?: (event: RequestObservation) => void
   ) =>
   (router: Parameters<FoundationExtendRouter>[0], simulationStore: ExtendedSimulationStore) => {
     // Why: extension routes and built-in OpenAPI handlers must see the same request-scoped actor context.
-    router.use(requestActorMiddleware());
-
-    if (extend) {
-      extend(router, simulationStore);
+    const mount = normalizeApiRoot(apiRoot);
+    const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
+    router.use(requestActorMiddleware(bearerUsers));
+    if (onRequest || comments?.now) router.use(requestObservationMiddleware(onRequest, comments?.now, mount));
+    if (comments) {
+      const commentRouter = Router();
+      registerCommentRoutes(commentRouter, simulationStore, comments);
+      router.use(`${mount}/`, commentRouter);
     }
+
+    extend?.(router, simulationStore);
 
     router.get('/health', (_, response) => {
       response.send({status: 'ok'});

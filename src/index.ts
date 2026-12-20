@@ -12,6 +12,7 @@ import {
   type GitHubExtendStoreInput
 } from './store/index.ts';
 import {extendRouter} from './extend-api.ts';
+import {commentsSchema, type CommentsOptions, type RequestObservation} from './rest/comments.ts';
 import {openapi} from './rest/index.ts';
 import {type GitHubInitialStore, githubInitialStoreSchema} from './store/entities.ts';
 import type {SchemaFile} from './utils.ts';
@@ -36,6 +37,10 @@ type FoundationRouter = Parameters<
 export type GitHubSimulatorArgs = {
   /** Seed data validated against `githubInitialStoreSchema` before use. */
   initialState?: GitHubInitialStore;
+  /** Optional isolated comment fixtures and controls. */
+  comments?: CommentsOptions;
+  /** Redacted REST request observation. */
+  onRequest?: (event: RequestObservation) => void;
   /** Base URL the simulated GitHub REST and GraphQL APIs are served from. */
   apiUrl?: string;
   /** OpenAPI schema file or inline schema used to generate REST handlers. */
@@ -84,6 +89,7 @@ type _GitHubSelectors =
  */
 // oxlint-disable-next-line complexity -- baseline: composed entrypoint wiring store, REST, GraphQL, and extension adapters.
 export const simulation = (args: GitHubSimulatorArgs = {}): FoundationSimulator<ExtendedSimulationStore> => {
+  const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
   const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
   const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore);
 
@@ -91,7 +97,7 @@ export const simulation = (args: GitHubSimulatorArgs = {}): FoundationSimulator<
     port: 3300, // default port
     simulationContextPage: '/simulation',
     extendStore: extendStoreConfig,
-    extendRouter: extendRouter(args.extend?.extendRouter, args.apiUrl ?? '/'),
+    extendRouter: extendRouter(args.extend?.extendRouter, args.apiUrl ?? '/', comments, args.onRequest),
     openapi: openapi(
       parsedInitialState,
       args.apiUrl ?? '/',
@@ -162,3 +168,6 @@ export {
 } from './store/actions/repository.ts';
 export {buildUpdateRepositoryCommand, type BuildUpdateRepositoryCommandInput} from './rest/repository-patch.ts';
 export {updateRepositoryUseCase, type UpdateRepositoryResult} from './store/actions/repository-use-case.ts';
+
+export type {CommentsOptions, RequestObservation} from './rest/comments.ts';
+export {createRequestLog} from './middleware/request-observation.ts';

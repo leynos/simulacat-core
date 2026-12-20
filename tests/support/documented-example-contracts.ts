@@ -135,6 +135,21 @@ export const assertCollaborationEntities = (value: JsonValue): void => {
   assert.equal(numberAt(firstNode(repository, 'pullRequests'), 'number'), 2);
 };
 
+/** Checks that the documented reply is stored under the selected root.
+ * @param value Parsed response and read-back evidence.
+ * @throws TypeError for malformed input or AssertionError when the reply contract fails.
+ */
+export const assertSimulatedReviewReply = (value: JsonValue): void => {
+  const result = asObject(value, 'simulated review reply');
+  assert.equal(numberAt(result, 'status'), 201, 'reply creation succeeds');
+  assert.equal(numberAt(result, 'readStatus'), 200, 'stored reply can be read');
+  assert.equal(stringAt(result, 'body'), 'A reply', 'reply text persists');
+  assert.equal(numberAt(result, 'root'), 5001, 'reply belongs to root 5001');
+  assert.equal(stringAt(result, 'login'), 'writer', 'mapped writer owns reply');
+  assert.equal(numberAt(result, 'observations'), 2, 'both requests recorded');
+  assert.equal(propertyAt(result, 'lost'), false, 'no events lost');
+};
+
 /**
  * Checks PATCH persistence through its response, REST reads, and GraphQL.
  *
