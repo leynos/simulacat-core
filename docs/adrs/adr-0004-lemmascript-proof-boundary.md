@@ -74,13 +74,22 @@ resolving a proof failure.
 Proofs are reproducible and fail closed when a target is skipped, times out, or
 disappears. The isolated lockfile and exact pins require deliberate updates.
 LemmaScript 0.6.23 and Dafny 4.11.0 passed the false-postcondition canary.
-Short and qualified branch or tag names now resolve to the same store key.
-Repository, branch and blob schemas trim owner and repository coordinates
-before key construction. Duplicate keys fail conversion. This preserves
-agreement between seed rows and lookups. Blob paths keep their spelling. CI
-acceptance requires a green `prove` job on the final candidate.
+Feasibility checks verified the general ref laws and allocator contracts;
+concrete ref witnesses and the allocator proof required additional focused
+work, recorded in the ExecPlan. CI acceptance requires a green `prove` job on
+the final candidate.
 
 ## References
 
 - [ExecPlan 1.3.2](../execplans/1-3-2-actor-aware-fixture-builders.md)
 - [LemmaScript 0.6.23 specification](https://github.com/midspiral/LemmaScript/tree/9ca0e126d1c8ddbfdf7bae574c487de4df13c05f)
+
+## Addendum of 20 December 2026
+
+Short and qualified branch or tag names now resolve to the same store key.
+Repository, branch and blob schemas trim owner and repository coordinates
+before key construction. Duplicate keys fail conversion. This preserves
+agreement between seed rows and lookups. Blob paths keep their spelling.
+
+The production proofs verified 17 ref and eight allocator declarations. Both
+Dafny audits returned zero findings.
