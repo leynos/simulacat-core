@@ -1242,7 +1242,11 @@ generated testing, type tests.
   caller's handle container is not.
 - A caught failing call followed by further calls yields a state deeply
   equal to the same sequence without the failing call (generated over the
-  `INV-2` model, with failures of every code).
+  `INV-2` model for all five recoverable operation codes). A branch rejects an
+  invalid derived Git identity with `invalid-input` before advancing state.
+  Aggregate `schema` failures abort publication. The `composition` boundary
+  covers callback failure, asynchronous results and calls after closure.
+  Neither boundary permits another operation on the same live composer.
 - A retained composer, a call deferred with `queueMicrotask` from inside
   the callback, and a thenable return each fail with `composition`.
 - Type tests (`tests/fixture-scenario.test-d.ts`): an organization handle is
