@@ -324,6 +324,13 @@ postcondition, and run all four negative controls.
   passed all 511 tests in 128.17 seconds and verified 17 ref checks. Local
   review identified two proof checker edge cases. Check inline Dafny bodies and
   quoted comment delimiters with direct regressions.
+- [x] (2026-12-20) Published the ref implementation at `08b94ae` after
+  521 tests, 17 verified checks, and zero Dafny audit findings. Hosted `verify`
+  passed. Hosted `prove` failed before verification because Bun 1.3.11 rejected
+  the isolated version 2 lockfile. Regenerated it with Bun 1.3.11, restored
+  Node after Dafny setup, and reproduced the complete proof command with Node
+  24.11.1 and Bun 1.3.11. Consolidated duplicate JSON parsing in the result
+  checker (local CodeScene score 10.00).
 - [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core.
