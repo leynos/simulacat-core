@@ -2076,14 +2076,22 @@ the zero-finding audit are still mandatory. Replacing a generated header failed
 the additions-only check, so the proof descriptions are prepended and all
 generated lines remain intact.
 
-The final cumulative count against `8966d6d` is 5,263 net code lines in 64
-files. The remaining margin is 337 lines and four files. Configuration uses 82
+The launcher advanced again to `15d291c`. Both implementation diffs were
+byte-identical after replay. The inherited launcher tests added 78 net lines.
+Reusing them avoided a second shutdown harness in the fixture suite.
+
+The final count against `8966d6d` under the declared categories is 5,341 net
+code lines in 64 files, leaving 259 lines and four files. Configuration uses 82
 net lines in seven files, and documentation uses 440 net lines in 13 files. The
-largest changed code file is 362 lines. The two replay conflicts in the
-progress log kept completed results once. For the five overlapping guides and
-indexes, comparison confirmed that the earlier layers contained the fuller
-documentation. No lockfile conflicted. All four mutations failed again after
-the proof header additions.
+largest changed code file is 362 lines. For a conservative cross-check,
+including the inherited `bin/seeded.cjs` as code gives 5,394 lines in 65 files.
+Including the root package manifest, lockfile and security ledger as
+configuration gives 77 lines in ten files. Both totals remain within budget.
+
+The two replay conflicts in the progress log kept completed results once. For
+the five overlapping guides and indexes, comparison confirmed that the earlier
+layers contained the fuller documentation. No lockfile conflicted. All four
+mutations failed again after the proof header additions.
 
 The final replay kept the seeded ref test and its measured class counts from
 the first layer. Each of seven classes contributed 40 of 280 cases (14.3%).
