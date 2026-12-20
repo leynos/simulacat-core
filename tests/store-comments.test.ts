@@ -1,5 +1,8 @@
 /** @file Store-level tests for shared comment creation actions. */
 import {describe, expect, it, spyOn} from 'bun:test';
+import {commentCompletion, type CreateCommentCommand, type CreateCommentResult} from '../src/store/actions/comment.ts';
+import {CommentDomainError} from '../src/store/comment-domain.ts';
+import type {ExtendedSimulationStore} from '../src/store/index.ts';
 import {simulation} from '../src/index.ts';
 
 const initialState = {
@@ -73,19 +76,36 @@ it('reserves distinct HTTP IDs after a direct store write', async () => {
   }
 });
 
+/** Assert that dispatch completes with exactly one specific domain rejection. */
+async function expectRejection(
+  store: ExtendedSimulationStore,
+  command: CreateCommentCommand,
+  reason: CommentDomainError['reason']
+) {
+  const results: CreateCommentResult[] = [];
+  await store.store.dispatch(
+    store.actions.createComment({...command, [commentCompletion]: (result) => results.push(result)})
+  );
+  expect(results).toHaveLength(1);
+  const [result] = results;
+  if (!result || result.ok) throw new Error(`Expected rejection for ${reason}`);
+  expect(result.error).toBeInstanceOf(CommentDomainError);
+  expect(result.error).toMatchObject({reason});
+}
+
 it('rejects invalid comment relationships through the shared action', async () => {
   const server = await simulation({initialState, comments: {issueComments: [seeded]}}).listen(0);
   try {
     const store = server.simulationStore;
-    const attempt = async (comment: typeof seeded & {inReplyToId?: number}) =>
-      store.store.dispatch(store.actions.createComment({kind: 'issue', comment}));
+    const attempt = (comment: CreateCommentCommand['comment'], reason: CommentDomainError['reason']) =>
+      expectRejection(store, {kind: 'issue', comment}, reason);
     const errors = spyOn(console, 'error').mockImplementation(() => {});
     try {
       // SAFETY: model a JavaScript caller bypassing the TypeScript command signature.
       await store.store.dispatch(store.actions.createComment(null as never));
-      await attempt({...seeded, id: 5002, number: 999, body: 'private-comment-sentinel'});
-      await attempt({...seeded, id: 5002, author: {...seeded.author, id: 999}});
-      await attempt({...seeded, id: 5002, inReplyToId: 5001});
+      await attempt({...seeded, id: 5002, number: 999, body: 'private-comment-sentinel'}, 'unknown-target');
+      await attempt({...seeded, id: 5002, author: {...seeded.author, id: 999}}, 'unknown-author');
+      await attempt({...seeded, id: 5002, inReplyToId: 5001}, 'invalid-root');
       expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
@@ -103,11 +123,13 @@ it('rejects an orphan review reply through the shared action', async () => {
     const store = server.simulationStore;
     const errors = spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await store.store.dispatch(
-        store.actions.createComment({
+      await expectRejection(
+        store,
+        {
           kind: 'review',
           comment: {...seed, id: 5002, inReplyToId: 999, body: 'private-review-sentinel'}
-        })
+        },
+        'unknown-root'
       );
       expect(errors).not.toHaveBeenCalled();
     } finally {
@@ -134,11 +156,12 @@ it('selects discussion pages and nested roots without Express', async () => {
   };
   const target = {owner: 'acme', repo: 'widgets', number: 123};
   expect(resolveReplyRoot(model, target, child.id)).toBe(seed.id);
-  expect(selectCommentPage(model.reviewComments, {target, offset: 0, limit: 1})).toMatchObject({
+  const timed = model.reviewComments.map((row) => ({row, updatedMs: Date.parse(row.updatedAt)}));
+  expect(selectCommentPage(timed, {target, offset: 0, limit: 1})).toMatchObject({
     rows: [{id: seed.id}],
     hasNext: true
   });
-  expect(selectCommentPage(model.reviewComments, {target, offset: 0, limit: 2, since: seed.updatedAt})).toMatchObject({
+  expect(selectCommentPage(timed, {target, offset: 0, limit: 2, since: Date.parse(seed.updatedAt)})).toMatchObject({
     rows: [{id: child.id}],
     hasNext: false
   });

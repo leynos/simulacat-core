@@ -2,7 +2,7 @@
 import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';
 import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
-import {requestObservationMiddleware} from './request-observation.ts';
+import {recordRoute, requestObservationMiddleware} from './request-observation.ts';
 
 type Options = {
   /** Normalized REST prefix. */
@@ -64,7 +64,7 @@ export function protectRequests(router: Router, options: Options) {
     const failure = parserFailure.safeParse(error);
     if (!failure.success) return next(error);
     const {status} = failure.data;
-    response.locals['observationRoute'] = writeTemplate(request.path, options.mount);
+    recordRoute(response, writeTemplate(request.path, options.mount));
     observe(request, response, () => {
       response.status(status).json({message: parserMessage(status)});
     });

@@ -2,12 +2,15 @@
 import type {Comment} from './comments.ts';
 import {sameDiscussion} from './comment-domain.ts';
 
+/** An adapter-supplied instant in epoch milliseconds alongside its wire row. */
+export type TimedComment = {row: Comment; updatedMs: number};
+
 /** Parameters for selecting one page of comments in a discussion. */
 export type CommentPageQuery = {
   target: Pick<Comment, 'owner' | 'repo' | 'number'>;
   offset: number;
   limit: number;
-  since?: string | undefined;
+  since?: number | undefined;
 };
 
 /** A selected page and whether another page follows it. */
@@ -18,13 +21,12 @@ export type CommentPage = {rows: Comment[]; hasNext: boolean};
  * @param query Discussion, time and page selection.
  * @returns Ordered comment page and next-page marker.
  */
-export const selectCommentPage = (comments: readonly Comment[], query: CommentPageQuery): CommentPage => {
+export const selectCommentPage = (comments: readonly TimedComment[], query: CommentPageQuery): CommentPage => {
   const rows = comments
     .filter(
-      (item) =>
-        sameDiscussion(item, query.target) && (!query.since || Date.parse(item.updatedAt) > Date.parse(query.since))
+      ({row, updatedMs}) => sameDiscussion(row, query.target) && (query.since === undefined || updatedMs > query.since)
     )
-    .toSorted((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt) || a.id - b.id);
-  const start = query.offset;
-  return {rows: rows.slice(start, start + query.limit), hasNext: rows.length > start + query.limit};
+    .toSorted((a, b) => a.updatedMs - b.updatedMs || a.row.id - b.row.id);
+  const end = query.offset + query.limit;
+  return {rows: rows.slice(query.offset, end).map(({row}) => row), hasNext: rows.length > end};
 };

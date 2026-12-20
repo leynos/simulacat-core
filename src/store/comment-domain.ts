@@ -48,7 +48,7 @@ export const sameDiscussion = (
  * @returns Whether the target exists.
  */
 export const hasCommentTarget = (
-  model: CommentReadModel,
+  model: Pick<CommentReadModel, 'repositories' | 'issues' | 'pullRequests'>,
   kind: CommentKind,
   target: Pick<Comment, 'owner' | 'repo' | 'number'>
 ): boolean => {
@@ -66,7 +66,7 @@ export const hasCommentTarget = (
  * @returns Top-level root identifier, if present.
  */
 export const resolveReplyRoot = (
-  model: CommentReadModel,
+  model: Pick<CommentReadModel, 'reviewComments'>,
   target: Pick<Comment, 'owner' | 'repo' | 'number'>,
   id: number
 ): number | undefined => {
@@ -76,7 +76,7 @@ export const resolveReplyRoot = (
 
 /** Enforce family-specific root relationships for a new comment. */
 const validateCommentRoot = (
-  model: CommentReadModel,
+  model: Pick<CommentReadModel, 'reviewComments'>,
   kind: CommentKind,
   comment: Pick<Comment, 'owner' | 'repo' | 'number' | 'inReplyToId'>
 ): void => {
@@ -93,7 +93,7 @@ const validateCommentRoot = (
  * @throws CommentDomainError for invalid relationships.
  */
 export const validateComment = (
-  model: CommentReadModel,
+  model: Omit<CommentReadModel, 'issueComments'>,
   kind: CommentKind,
   comment: Pick<Comment, 'owner' | 'repo' | 'number' | 'author' | 'inReplyToId'>
 ): void => {

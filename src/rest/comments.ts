@@ -5,20 +5,12 @@ import type {WriteOutcome} from '../http/comment-metrics.ts';
 import {commentRoutes} from '../http/comment-routes.ts';
 import {buildBaseUrls, type BaseUrls} from '../http/request-url.ts';
 import {resolveActorContext} from '../store/actors.ts';
-import {dispatchWrite} from '../store/actions/dispatch.ts';
-import {
-  CommentDomainError,
-  hasCommentTarget,
-  resolveReplyRoot,
-  validateComment,
-  sameDiscussion
-} from '../store/comment-domain.ts';
-import {selectCommentPage} from '../store/comment-query.ts';
-import {commentAccess} from '../store/comment-repository.ts';
+import {commentOperations} from '../store/comment-operations.ts';
+import {commitComment} from './comment-write.ts';
 import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
+import {recordRoute} from '../middleware/request-observation.ts';
 import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
 import {readCommentModel} from '../store/comment-model.ts';
-import {commentCompletion, type CreateCommentResult} from '../store/actions/comment.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 import {createFaultSelector} from './comment-faults.ts';
 import {projectComment} from './comment-projection.ts';
@@ -34,49 +26,35 @@ const num = (value: string): number | undefined => {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 };
-/** Mark the public route template for redacted observation. */
-const record = (response: Response, route: string): void => {
-  response.locals['observationRoute'] = route;
-};
 /** Return route coordinates after Express has matched named segments. */
 const discussion = (request: Request) => {
   // SAFETY: Express supplies named segments for these registered routes.
   const {owner, repo, number} = request.params as {owner: string; repo: string; number: string};
   return {owner, repo, number: num(number)};
 };
-/** Return whether a repository exists in the current domain read model. */
-const hasRepository = (context: ReadContext, request: Request): boolean => {
-  // SAFETY: Express supplies named segments for these registered routes.
-  const {owner, repo} = request.params as {owner: string; repo: string};
-  return context.model.repositories.some((row) => row.owner === owner && row.name === repo);
-};
-
 /** Injected write clock, captured when the listener is registered. */
 type WriteClock = () => string;
 /** Dependencies shared by comment route handlers. */
 type ReadContext = {
-  model: ReturnType<typeof readCommentModel>;
+  queries: ReturnType<ReturnType<typeof commentOperations>['queries']>;
   canonicalOwnership: boolean;
   urls: BaseUrls;
   kind: CommentKind;
   route: string;
-  family: ReturnType<typeof commentAccess>['family'];
 };
 type RouteContext = ReadContext & {
   store: ExtendedSimulationStore;
-  reserveId: ReturnType<typeof commentAccess>['reserveId'];
-  selectFault: ReturnType<typeof createFaultSelector>;
+  writes: Parameters<typeof commitComment>[0];
   writeClock: WriteClock;
-  outcome: WriteOutcome;
+  recordOutcome: (outcome: WriteOutcome) => void;
 };
 
 /** Project a comment using current repository ownership. */
 const project = (context: ReadContext, item: Comment) => {
-  const pullRequests = context.model.pullRequests;
   return projectComment(item, context.kind, {
     urls: context.urls,
     canonicalOwnership: context.canonicalOwnership,
-    isPullRequest: pullRequests.some((pull) => sameDiscussion(pull, item))
+    isPullRequest: context.queries.isPullRequest(item)
   });
 };
 
@@ -85,7 +63,7 @@ const validTarget = (context: ReadContext, request: Request): boolean => {
   const target = discussion(request);
   return (
     target.number !== undefined &&
-    hasCommentTarget(context.model, context.kind, {
+    context.queries.hasTarget({
       ...target,
       number: target.number
     })
@@ -94,20 +72,20 @@ const validTarget = (context: ReadContext, request: Request): boolean => {
 
 /** List a page selected by the domain query. */
 function listComment(context: ReadContext, request: Request, response: Response) {
-  record(response, context.route);
+  recordRoute(response, context.route);
   if (!validTarget(context, request)) return error(response, 404, 'Not Found');
   const parsed = z
     .object({
       page: z.coerce.number().int().positive().default(1),
       per_page: z.coerce.number().int().min(1).max(100).default(30),
-      since: commentTimestamp.optional()
+      since: commentTimestamp.transform(Date.parse).optional()
     })
     .safeParse(request.query);
   if (!parsed.success) return error(response, 400, 'Bad Request');
   const target = discussion(request);
   // SAFETY: validTarget has already checked this same path segment.
   const number = target.number as number;
-  const selected = selectCommentPage(context.family(context.kind), {
+  const selected = context.queries.page({
     target: {...target, number},
     offset: (parsed.data.page - 1) * parsed.data.per_page,
     limit: parsed.data.per_page,
@@ -124,13 +102,10 @@ function listComment(context: ReadContext, request: Request, response: Response)
 
 /** Look up one comment inside an existing repository. */
 function singleComment(context: ReadContext, request: Request, response: Response) {
-  record(response, context.route);
-  if (!hasRepository(context, request)) return error(response, 404, 'Not Found');
+  recordRoute(response, context.route);
   // SAFETY: Express supplies named segments for these registered routes.
   const {owner, repo, id} = request.params as {owner: string; repo: string; id: string};
-  const item = context
-    .family(context.kind)
-    .find((row) => row.owner === owner && row.repo === repo && row.id === num(id));
+  const item = context.queries.single(owner, repo, num(id));
   return item ? response.status(200).json(project(context, item)) : error(response, 404, 'Not Found');
 }
 
@@ -148,73 +123,12 @@ const requestedRoot = (context: RouteContext, request: Request): number | false 
   // SAFETY: Express supplies the root segment for the registered reply route.
   const root = num((request.params as {root: string}).root);
   if (target.number === undefined || root === undefined) return false;
-  return resolveReplyRoot(context.model, {...target, number: target.number}, root) ?? false;
-};
-
-/** Persist one validated comment through the shared store action. */
-const appendComment = async (
-  context: RouteContext,
-  request: Request,
-  input: {body: string; author: {id: number; login: string}; inReplyToId: number | undefined}
-): Promise<Comment | undefined> => {
-  const target = discussion(request);
-  // SAFETY: validTarget has already checked this same path segment.
-  const number = target.number as number;
-  const date = context.writeClock();
-  const item: Comment = {
-    owner: target.owner,
-    repo: target.repo,
-    number,
-    id: context.reserveId(context.kind),
-    body: input.body,
-    author: {id: input.author.id, login: input.author.login, type: 'User'},
-    createdAt: date,
-    updatedAt: date
-  };
-  if (input.inReplyToId !== undefined) item.inReplyToId = input.inReplyToId;
-  let result: CreateCommentResult | undefined;
-  await dispatchWrite(
-    context.store.store,
-    context.store.actions.createComment({
-      kind: context.kind,
-      comment: item,
-      [commentCompletion]: (completed) => {
-        result = completed;
-      }
-    })
-  );
-  if (!result?.ok) return undefined;
-  const stored = context.family(context.kind).find((row) => row.id === item.id);
-  return stored === result.comment ? stored : undefined;
-};
-
-/** Check domain relationships before any one-shot fault is consumed. */
-const validateWriteIntent = (
-  context: RouteContext,
-  request: Request,
-  author: {id: number; login: string},
-  inReplyToId: number | undefined
-): CommentDomainError | undefined => {
-  const target = discussion(request);
-  // SAFETY: validTarget has checked the same numbered route segment.
-  const number = target.number as number;
-  try {
-    validateComment(context.model, context.kind, {
-      ...target,
-      number,
-      author: {...author, type: 'User'},
-      inReplyToId
-    });
-  } catch (error) {
-    if (error instanceof CommentDomainError) return error;
-    throw error;
-  }
-  return undefined;
+  return context.queries.root({...target, number: target.number}, root) ?? false;
 };
 
 /** Translate a validated write request, including one-shot fault controls. */
 async function writeComment(context: RouteContext, request: Request, response: Response) {
-  record(response, context.route);
+  recordRoute(response, context.route);
   if (!validTarget(context, request)) return error(response, 404, 'Not Found');
   const user = actorUser(context.store, request);
   if (!user) return error(response, 401, 'Authentication required');
@@ -222,32 +136,25 @@ async function writeComment(context: RouteContext, request: Request, response: R
   if (!parsed.success) return error(response, 422, 'Validation Failed');
   const inReplyToId = requestedRoot(context, request);
   if (inReplyToId === false) return error(response, 404, 'Not Found');
-  const failure = validateWriteIntent(context, request, user, inReplyToId);
-  if (failure) return error(response, failure.reason === 'unknown-author' ? 401 : 404, 'Not Found');
-  return commitComment(context, request, response, {body: parsed.data.body, author: user, inReplyToId});
-}
-
-/** Consume an optional fault and commit a validated comment. */
-async function commitComment(
-  context: RouteContext,
-  request: Request,
-  response: Response,
-  input: {body: string; author: {id: number; login: string}; inReplyToId: number | undefined}
-) {
-  const [path] = request.originalUrl.split('?', 1);
-  const selected = context.selectFault(request.method, path ?? '');
-  if (selected?.phase === 'before') {
-    context.outcome = 'before';
-    return error(response, selected.status, 'Simulated failure');
-  }
-  const item = await appendComment(context, request, input);
-  if (!item) {
-    context.outcome = 'conflict';
-    return error(response, 409, 'Comment write failed');
-  }
-  context.outcome = selected ? 'after' : 'created';
-  if (selected) return error(response, selected.status, 'Simulated failure');
-  return response.status(201).json(project(context, item));
+  const target = discussion(request);
+  if (target.number === undefined) return error(response, 404, 'Not Found');
+  const date = context.writeClock();
+  const result = await commitComment(context.writes, {
+    kind: context.kind,
+    path: request.originalUrl.split('?', 1)[0] ?? '',
+    draft: {
+      ...target,
+      number: target.number,
+      body: parsed.data.body,
+      author: {id: user.id, login: user.login, type: 'User'},
+      createdAt: date,
+      updatedAt: date,
+      inReplyToId
+    }
+  });
+  context.recordOutcome(result.outcome);
+  if (result.outcome !== 'created') return error(response, result.status, result.message);
+  return response.status(201).json(project(context, result.item));
 }
 
 /** Register comment routes against an isolated fixture copy.
@@ -270,30 +177,31 @@ export function registerCommentRoutes(
 ): void {
   const model = readCommentModel(store);
   validateBearerUsers(model, options.bearerUsers);
-  const access = commentAccess(store);
+  const access = commentOperations(store);
   const selectFault = createFaultSelector(options.faults);
   const {mount, apiUrl, writeClock} = runtime;
   const readContext = (request: Request, kind: CommentKind, route: string): ReadContext => ({
-    model: readCommentModel(store),
+    queries: access.queries(kind),
     canonicalOwnership: options.canonicalOwnership,
     urls: buildBaseUrls({protocol: request.protocol, host: request.headers.host}, mount, apiUrl),
     kind,
-    route,
-    family: access.family
+    route
   });
   const read =
     (kind: CommentKind, route: string, handler: typeof listComment) => (request: Request, response: Response) =>
       handler(readContext(request, kind, route), request, response);
   const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
+    let outcome: WriteOutcome = 'refused';
     const context: RouteContext = {
       ...readContext(request, kind, route),
       store,
-      reserveId: access.reserveId,
-      selectFault,
       writeClock,
-      outcome: 'refused'
+      writes: {selectFault, validate: access.validate, append: access.append},
+      recordOutcome: (value) => {
+        outcome = value;
+      }
     };
-    response.once('finish', () => runtime.recordOutcome(kind, context.outcome, response.statusCode));
+    response.once('finish', () => runtime.recordOutcome(kind, outcome, response.statusCode));
     return writeComment(context, request, response);
   };
   router.get(mount + commentRoutes.issueSingle, read('issue', commentRoutes.issueSingle, singleComment));

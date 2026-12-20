@@ -687,8 +687,9 @@ discussion against the model from `src/store/comment-model.ts`. Review replies
 reference a top-level comment on the same pull request. The shared creation
 action in `src/store/actions/comment.ts` validates writes independently of the
 HTTP caller. `src/store/comment-query.ts` filters strictly after `since`,
-orders by update time and then ID, and selects a one-based page of up to 100
-rows. The adapter adds a next link only when another row exists.
+orders by update time and then ID, and selects a zero-based window using epoch
+milliseconds. The REST adapter maps one-based pages to offsets and limits,
+adding a next link only when another row exists.
 
 Writes require an authenticated user. `src/middleware/bearer-resolver.ts`
 checks the synthetic mapping only when no explicit actor header is present.
@@ -714,12 +715,21 @@ in `src/store/owner-types.ts` and retain their exports through
 
 ## Comment dispatch and metrics
 
-GET handlers receive a read model, projection settings and a family reader.
-Only the POST adapter can reserve IDs, consume faults or dispatch an action.
-StarFX dispatch can complete when a thunk rejects a duplicate. Require an
-explicit success result from the command callback and reselect the stored row
-before sending
-201. A conflicting direct write must produce 409 even with identical content.
+GET handlers receive discussion queries and projection settings.
+`src/store/comment-operations.ts` binds those queries to a snapshot. The write
+port reserves IDs inside the store adapter. Each listener owns its allocator.
+`src/rest/comment-write.ts` orders validation, fault selection and persistence,
+returning an explicit outcome to the route handler. StarFX dispatch can
+complete when a thunk rejects a duplicate. Require an explicit success result
+from the command callback and reselect the stored row before sending HTTP 201.
+A conflicting direct write must produce 409 even with identical content. The
+duplicate check assumes a single StarFX task owns the check and update. It
+gives no cross-process uniqueness guarantee.
+
+The store directory also contains adapters. Actor header parsing, environment
+settings and debug output belong to these adapters. Listener wiring injects the
+diagnostic policy. Standalone helper callers without an injected policy retain
+the original process-local counter interface for compatibility.
 
 Keep listener-local write counters on fixed outcome labels. Increment them on
 response completion. Never add paths, logins, token values, request bodies or

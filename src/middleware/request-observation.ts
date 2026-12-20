@@ -3,11 +3,22 @@ import type {RequestHandler, Response} from 'express';
 import {z} from 'zod';
 import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
 
+const routeKey = Symbol('observation route');
+type ObservedResponse = Response & {[routeKey]?: string};
+
+/** Attach a route label to this response without using extension-owned locals.
+ * @param response Response awaiting completion.
+ * @param route Candidate template, allowlisted again at emission.
+ */
+export function recordRoute(response: ObservedResponse, route: string): void {
+  response[routeKey] = route;
+}
+
 const publicTemplates = z.enum(Object.values(commentRoutes));
 
 /** Keep unknown routes anonymous, including arbitrary caller extensions. */
-function observationRoute(path: string, response: Response, apiRoot: string): string {
-  const template = publicTemplates.safeParse(response.locals['observationRoute']);
+function observationRoute(path: string, response: ObservedResponse, apiRoot: string): string {
+  const template = publicTemplates.safeParse(response[routeKey]);
   if (template.success) return template.data;
   if (path === '/health') return path;
   if (path === '/user' || path === `${apiRoot}/user`) return '/user';

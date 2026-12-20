@@ -82,3 +82,14 @@ for (const [family, target] of [
     }
   });
 }
+
+it('matches faults without spending a rule until the write port selects it', async () => {
+  const {matchFault, createFaultSelector} = await import('../src/rest/comment-faults.ts');
+  const rule = {method: 'POST', path, phase: 'after', status: 503, times: 1} as const;
+  expect(matchFault([rule], 'GET', path)).toBeUndefined();
+  expect(matchFault([rule], 'POST', path)).toBe(rule);
+  const select = createFaultSelector([rule]);
+  expect(select('POST', path)?.phase).toBe('after');
+  expect(select('POST', path)).toBeUndefined();
+  expect(rule.times).toBe(1);
+});
