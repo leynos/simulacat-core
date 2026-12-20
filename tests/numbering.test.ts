@@ -1,6 +1,7 @@
 /** @file Checks exact allocation against an independent per-repository set model. */
 import {describe, expect, it} from 'bun:test';
 import fc from 'fast-check';
+import {propertyTestSeed} from './support/property-test-seed.ts';
 import {allocateRepositoryNumber} from '../src/fixtures/numbering.ts';
 import {allocateNumber} from '../src/store/entities/numbering.ts';
 
@@ -48,7 +49,7 @@ describe('shared repository numbering', () => {
         const reason = number === limit ? 'exhausted' : 'invalid stored number';
         expect(allocateRepositoryNumber({tables, repository})).toEqual({tag: 'error', code: 'invalid-number', reason});
       }),
-      {numRuns: 500}
+      {seed: propertyTestSeed, numRuns: 500}
     );
   });
 
@@ -58,7 +59,7 @@ describe('shared repository numbering', () => {
       fc.property(fc.array(request, {minLength: 1, maxLength: 25}), (requests) => {
         checkSequence(requests);
       }),
-      {numRuns: 500}
+      {seed: propertyTestSeed, numRuns: 500}
     );
   });
 });

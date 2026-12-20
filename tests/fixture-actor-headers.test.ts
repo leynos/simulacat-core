@@ -1,6 +1,7 @@
 /** @file Checks fixture headers against the production parser and resolver. */
 import {expect, it} from 'bun:test';
 import fc from 'fast-check';
+import {propertyTestSeed} from './support/property-test-seed.ts';
 import {actorHeaders, anonymousFixtureActor, buildFixtureScenario} from '../src/index.ts';
 import {parseRequestActor, resolveRequestActor} from '../src/store/actors.ts';
 import {githubInitialStoreSchema} from '../src/store/entities.ts';
@@ -15,7 +16,8 @@ it('round trips the seeded spelling and rejects a different case', () => {
       expect(actor).toEqual({kind: 'user', login});
       const store = githubInitialStoreSchema.parse(initialState);
       expect(resolveRequestActor(actor, store)).toMatchObject({kind: 'user', user: {login}});
-    })
+    }),
+    {seed: propertyTestSeed, numRuns: 100}
   );
   const {initialState} = buildFixtureScenario((s) => s.user({login: 'Alice'}));
   expect(resolveRequestActor({kind: 'user', login: 'alice'}, githubInitialStoreSchema.parse(initialState))).toEqual({

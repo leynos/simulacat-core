@@ -2,6 +2,7 @@
 import {expect, it, setSystemTime, spyOn} from 'bun:test';
 import {faker} from '@faker-js/faker';
 import fc from 'fast-check';
+import {propertyTestSeed} from './support/property-test-seed.ts';
 import {buildFixtureScenario} from '../src/index.ts';
 import {
   convertInitialStateToStoreState,
@@ -53,7 +54,7 @@ it('replays the same calls independently of clock, counters and unrelated builds
         nextId();
         expect(observe(calls)).toEqual(before);
       }),
-      {numRuns: 200}
+      {seed: propertyTestSeed, numRuns: 200}
     );
   } finally {
     setSystemTime();
