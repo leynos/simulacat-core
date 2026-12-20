@@ -58,6 +58,33 @@ state, REST handlers, GraphQL resolvers, and a few convenience routes.
 extension handlers that should read middleware-attached context or fall back to
 request headers when middleware did not run.
 
+## Actor-aware scenarios
+
+`buildFixtureScenario(compose, options?)` passes a `FixtureScenarioComposer` to
+a synchronous callback and returns a `FixtureScenario<H>` containing
+`initialState` and the callback result as `handles`. The package exports
+`FixtureScenarioOptions`, the eight `Scenario…Input` types and their
+corresponding handle types, plus `OwnerHandle`. See the
+[installed example](users-guide.md#composing-actor-aware-fixture-scenarios).
+
+- `scenarioBranchSha({scenario, branch})` resolves a branch tip.
+  `actorHeaders(actor)` maps a `FixtureActor` to `FixtureActorHeaders`. Use a
+  user handle or `anonymousFixtureActor` (`AnonymousFixtureActor`).
+- `FixtureScenarioError` exposes an array of `FixtureViolation` records.
+  `allocateNumber` accepts used numbers and a `NumberRequest` and returns a
+  `NumberResult`. The public wrapper checks both stored and requested integers.
+- `normalizeRefName` returns a `RefNameResult` with a `RefNameReason` on
+  failure. A full branch or tag prefix takes precedence over `RefObjectType`.
+  The short name is the key for both. Other namespaces retain their full name.
+  Empty, reserved and nested namespace forms fail. This policy does not
+  implement every Git ref validation rule. `refLookupName` and
+  `refLookupNameFromRestPath` return a `RefLookup` for qualified names and REST
+  paths respectively.
+
+Handwritten seed schemas trim owner and repository coordinates before key
+construction. Distinct rows can therefore collide after parsing. Blob paths
+retain their original spelling. Scenario inputs reject padded coordinates.
+
 ## Exported fixture schemas
 
 The package exports the schemas needed to validate and build seeded state:
