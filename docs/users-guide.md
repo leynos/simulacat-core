@@ -560,6 +560,20 @@ coexist safely.
 
 ## Breaking changes
 
+### 1.3.2 — Seeded ref keys (unreleased)
+
+Check these changes before the next pre-1.0 minor upgrade (0.7.0) or when
+testing the unreleased 0.6.5 changes. See
+[Migrating seeded refs](#migrating-seeded-refs) for accepted spellings and
+collision handling.
+
+| Seed input                           | Earlier behaviour                   | New behaviour       |
+| ------------------------------------ | ----------------------------------- | ------------------- |
+| `refs/heads/main` or `refs/tags/v1`  | Full spelling could become the key  | Uses `main` or `v1` |
+| Empty name after a prefix            | Could produce an empty key          | Rejected            |
+| Nested namespace                     | Could become a literal key          | Rejected            |
+| `refs/`, `refs/heads` or `refs/tags` | Could be treated as an ordinary ref | Rejected            |
+
 ### 1.1.1 — Narrowed store key helper input types
 
 `repositoryStoreKey`, `branchStoreKey`, and `blobStoreKey` now accept narrower
