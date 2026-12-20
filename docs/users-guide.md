@@ -233,6 +233,10 @@ Remove empty names, incomplete prefixes such as `refs/tags` and repeated
 prefixes such as `refs/heads/refs/heads/main`. A branch and tag with the same
 short name collide in a repository. Rename one before seeding both.
 
+REST interprets a leading `heads/` or `tags/` as a namespace. To request a
+branch literally named `heads/main`, use `git/ref/heads/heads/main`. For a
+branch named `tags/v1`, use `git/ref/heads/tags/v1`.
+
 ## Fixture builders
 
 Use the fixture builders when tests need parsed repository, branch, ref,
