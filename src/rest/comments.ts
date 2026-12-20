@@ -11,11 +11,11 @@ import {
   resolveReplyRoot,
   validateComment,
   sameDiscussion,
-  validateBearerUsers,
-  validateCommentSeeds
+  validateBearerUsers
 } from '../store/comment-domain.ts';
 import {selectCommentPage} from '../store/comment-query.ts';
-import {commentAccess, commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
+import {commentAccess} from '../store/comment-repository.ts';
+import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
 import {readCommentModel} from '../store/comment-model.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 import {consumeFault, copyFaults, matchFault} from './comment-faults.ts';
@@ -230,23 +230,20 @@ async function commitComment(
  * @param router Express router supplied by the simulator.
  * @param store Seeded simulator store.
  * @param options Validated comment fixtures and fault rules.
- * @param mount Normalized API prefix on the foundation router.
+ * @param runtime API prefix, configured origin and write clock from the composition root.
  * @throws Error if fixture identities, targets or reply roots are inconsistent.
  */
 export function registerCommentRoutes(
   router: Router,
   store: ExtendedSimulationStore,
   options: ParsedCommentsOptions,
-  mount: string
+  runtime: {mount: string; apiUrl: string | undefined; writeClock: WriteClock}
 ): void {
   const model = readCommentModel(store);
   validateBearerUsers(model, options.bearerUsers);
-  validateCommentSeeds(model);
   const access = commentAccess(store);
   const faults = copyFaults(options.faults);
-  const apiUrl = process.env['SIMULACAT_GITHUB_API_URL'];
-  const fixedNow = options.now;
-  const writeClock: WriteClock = fixedNow ? () => new Date(fixedNow).toISOString() : () => new Date().toISOString();
+  const {mount, apiUrl, writeClock} = runtime;
   const bind =
     (kind: CommentKind, route: string, handler: typeof listComment | typeof writeComment) =>
     (request: Request, response: Response) => {

@@ -1,6 +1,5 @@
 /** @file Comment fixtures and shared store entity types. */
 import {z} from 'zod';
-import type {ExtendedSimulationStore} from './index.ts';
 const positive = z.number().int().positive();
 /** ISO timestamp restricted to precision supported by JavaScript Date. */
 export const commentTimestamp = z.iso
@@ -17,6 +16,12 @@ export const commentSchema = z.object({
   updatedAt: commentTimestamp,
   inReplyToId: positive.optional()
 });
+/** A single comment family with unique IDs and room for another write. */
+export const commentSeedFamily = z
+  .array(commentSchema)
+  .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length, 'Duplicate comment ID')
+  .refine((rows) => rows.every((row) => row.id < Number.MAX_SAFE_INTEGER), 'Comment ID space exhausted');
+
 /** Stored issue or inline review comment. */
 export type Comment = z.output<typeof commentSchema>;
 /** Comment rows seeded into the shared store. */
@@ -26,27 +31,3 @@ export type CommentKind = 'issue' | 'review';
 
 /** Runtime validator for the shared comment creation action. */
 export const createCommentCommandSchema = z.object({kind: z.enum(['issue', 'review']), comment: commentSchema});
-
-/**
- * Read current rows, including direct store writes, and reserve IDs before
- * yielding to dispatch so concurrent requests cannot claim the same ID.
- * @param store Shared simulation store for one instance.
- * @returns Readers and a per-family ID allocator.
- */
-export function commentAccess(store: ExtendedSimulationStore) {
-  const reserved = {issue: 0, review: 0};
-  const family = (kind: CommentKind) => {
-    const state = store.store.getState();
-    const table = kind === 'issue' ? store.schema.issueComments : store.schema.reviewComments;
-    return table.selectTableAsList(state);
-  };
-  const reserveId = (kind: CommentKind) => {
-    let highest = reserved[kind];
-    for (const row of family(kind)) highest = Math.max(highest, row.id);
-    const id = highest + 1;
-    if (!Number.isSafeInteger(id)) throw new Error('Comment ID space exhausted');
-    reserved[kind] = id;
-    return id;
-  };
-  return {family, reserveId};
-}

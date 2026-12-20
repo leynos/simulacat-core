@@ -492,12 +492,12 @@ slices. A first-class GraphQL schema or resolver extension hook does not exist
 yet, so GraphQL extension should remain future roadmap work rather than being
 hidden inside the request actor helpers.
 
-Actor observability uses process-local counters in `src/store/actors.ts`. The
-request actor middleware records one parse outcome per inbound HTTP request.
-REST and GraphQL handlers record store-resolution outcomes, resolved actor
-selections, and authentication failures at their transport boundaries when they
-opt into actor-aware behaviour. The parser and resolver helpers remain pure and
-do not log directly.
+Actor observability uses process-local counters in
+`src/store/actors/observability.ts`. The request actor middleware records one
+parse outcome per inbound HTTP request. REST and GraphQL handlers record
+store-resolution outcomes, resolved actor selections, and authentication
+failures at their transport boundaries when they opt into actor-aware
+behaviour. The parser and resolver helpers remain pure and do not log directly.
 
 The built-in `GET /metrics` route exports those counters in Prometheus text
 format as `simulacat_actor_observations_total`. Metric labels are bounded to

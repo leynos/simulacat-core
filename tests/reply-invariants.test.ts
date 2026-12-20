@@ -141,3 +141,20 @@ it('rejects sub-millisecond fixtures and filters instead of rounding them', asyn
     await server.ensureClose();
   }
 });
+
+for (const header of ['x-github-user', 'x-simulacat-user']) {
+  it(`prefers ${header} to a mapped Bearer token`, async () => {
+    const {server, url} = await start({bearerUsers});
+    try {
+      const response = fetch(url + path, {
+        method: 'POST',
+        headers: {...headers, [header]: 'mona'},
+        body: JSON.stringify({body: 'legacy selection'})
+      });
+      const written = await payload(response);
+      expect(written.user.login).toBe('mona');
+    } finally {
+      await server.ensureClose();
+    }
+  });
+}

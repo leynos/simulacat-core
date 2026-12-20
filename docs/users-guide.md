@@ -624,6 +624,10 @@ positive `times` count, an HTTP error `status`, and a `phase` of `before` or
 client can read it back. Request observations contain a sequence, method, route
 template, and status. They omit credentials and body text.
 
+Use synchronous observers. Core isolates exceptions after the response has
+finished and discards the error to avoid logging private data. Record failures
+inside the callback if the test needs to distinguish them from missing events.
+
 Supplying either `comments` or `onRequest` disables the foundation server's raw
 request log, including its display on `/simulation`. It suppresses actor debug
 output for the request and disables foundation action dumps even when

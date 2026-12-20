@@ -141,3 +141,70 @@ it('selects discussion pages and nested roots without Express', async () => {
     hasNext: false
   });
 });
+
+it('validates comment seeds during direct extendStore construction', async () => {
+  const {githubInitialStoreSchema} = await import('../src/store/entities.ts');
+  const {extendStore} = await import('../src/store/index.ts');
+  const parsed = githubInitialStoreSchema.parse(initialState);
+  const seeds = {issueComments: [seeded], reviewComments: []};
+  expect(extendStore(parsed, undefined, seeds).schema).toBeDefined();
+  expect(() => extendStore(parsed, undefined, {...seeds, issueComments: [{...seeded, number: 999}]})).toThrow(
+    'Unknown issue comment target'
+  );
+  expect(() =>
+    extendStore(parsed, undefined, {...seeds, issueComments: [{...seeded, author: {...seeded.author, id: 99}}]})
+  ).toThrow('Unknown comment author');
+  expect(() => extendStore(parsed, undefined, {...seeds, issueComments: [seeded, seeded]})).toThrow(
+    'Duplicate comment ID'
+  );
+});
+
+it('returns a safe duplicate-ID failure without replacing the original row', async () => {
+  const server = await simulation({initialState, comments: {issueComments: [seeded]}}).listen(0);
+  const errors = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const store = server.simulationStore;
+    const duplicate = {...seeded, body: 'private-duplicate-sentinel'};
+    await store.store.dispatch(store.actions.createComment({kind: 'issue', comment: duplicate}));
+    const rows = store.schema.issueComments.selectTableAsList(store.store.getState());
+    expect(rows).toEqual([seeded]);
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    errors.mockRestore();
+    await server.ensureClose();
+  }
+});
+
+it('validates comment relationships against caller replacement tables', async () => {
+  const {githubInitialStoreSchema} = await import('../src/store/entities.ts');
+  const {extendStore} = await import('../src/store/index.ts');
+  const replacement = extendStore(githubInitialStoreSchema.parse(initialState), undefined, {
+    issueComments: [seeded],
+    reviewComments: []
+  });
+  const server = await simulation({
+    initialState: {...initialState, users: []},
+    comments: {issueComments: [seeded]},
+    extend: {extendStore: {schema: replacement.schema}}
+  }).listen(0);
+  try {
+    const {schema, store} = server.simulationStore;
+    expect(schema.issueComments.selectTableAsList(store.getState())).toEqual([seeded]);
+  } finally {
+    await server.ensureClose();
+  }
+  expect(() =>
+    simulation({
+      initialState,
+      comments: {issueComments: [seeded]},
+      extend: {
+        extendStore: {
+          schema: ({slice}) => ({
+            ...replacement.schema({slice}),
+            users: slice.table({initialState: {}})
+          })
+        }
+      }
+    })
+  ).toThrow('Unknown comment author');
+});

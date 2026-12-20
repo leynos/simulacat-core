@@ -30,6 +30,7 @@ import {
 import {buildDomainActions} from './actions/index.ts';
 import {createCommentAction} from './actions/comment.ts';
 import type {Comment, CommentSeeds} from './comments.ts';
+import {validateInitialCommentSeeds, validateExtendedCommentSeeds} from './comment-seeding.ts';
 import {buildEarlyEntitySelectors, type EarlyEntitySelectorArgs} from './early-entity-selectors.ts';
 import {branchStoreKey, repositoryStoreKey} from './keys.ts';
 import {
@@ -145,8 +146,12 @@ const inputActions = (args: ExtendSimulationActions<ExtendedSchema>) => ({
 
 /** Merges built-in actions with caller-provided extensions. */
 const extendActions =
-  (extendedActions?: ExtendSimulationActionsInputLoose<GitHubActions & GitHubActionExtensions, GitHubSchema>) =>
+  (
+    extendedActions?: ExtendSimulationActionsInputLoose<GitHubActions & GitHubActionExtensions, GitHubSchema>,
+    checkSeeds = false
+  ) =>
   (args: ExtendSimulationActions<ExtendedSchema>) => {
+    if (checkSeeds) validateExtendedCommentSeeds(args.schema);
     const base = inputActions(args);
     if (!extendedActions) return base;
     // Caller extensions are merged first so the built-in action set always
@@ -364,8 +369,10 @@ export const extendStore = (
   extended?: GitHubExtendStoreInput,
   comments?: CommentSeeds
 ): ExtendedStoreConfig => {
+  const hasExtensions = Boolean(extended?.schema);
+  validateInitialCommentSeeds(initialState, comments, hasExtensions);
   const config: ExtendedStoreConfig = {
-    actions: extendActions(extended?.actions),
+    actions: extendActions(extended?.actions, Boolean(comments && hasExtensions)),
     selectors: extendSelectors(extended?.selectors),
     schema: inputSchema(initialState, extended?.schema, comments)
   };

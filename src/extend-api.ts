@@ -50,6 +50,15 @@ const oauthAuthorizeQuerySchema = z.object({
   env: z.string().optional()
 });
 
+/** Capture process settings once per listener, outside the route handlers. */
+function commentRuntime(mount: string, fixedNow: string | undefined) {
+  return {
+    mount,
+    apiUrl: process.env['SIMULACAT_GITHUB_API_URL'],
+    writeClock: fixedNow ? () => new Date(fixedNow).toISOString() : () => new Date().toISOString()
+  };
+}
+
 /**
  * Wraps a caller-provided router extension with Simulacat Core's built-in
  * routes.
@@ -83,7 +92,7 @@ export const extendRouter =
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
     if (onRequest || comments) protectRequests(router, {mount, onRequest, now: comments?.now});
     router.use(requestActorMiddleware(bearerResolver(bearerUsers)));
-    if (comments) registerCommentRoutes(router, simulationStore, comments, mount);
+    if (comments) registerCommentRoutes(router, simulationStore, comments, commentRuntime(mount, comments.now));
 
     extend?.(router, simulationStore);
 

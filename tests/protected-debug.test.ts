@@ -22,6 +22,10 @@ if (app) {
       headers: {'content-type': 'application/json; charset=utf-8; p=header-sentinel'},
       body: '{}'
     });
+    if (process.env.PROTECTED) {
+      const malformed = await fetch('http://localhost:' + server.port + '/repos/private-sentinel%ZZ/widget/issues/1/comments');
+      if (malformed.status !== 400) throw new Error('Expected a malformed path refusal');
+    }
     console.log('served');
   } finally {
     await server.ensureClose();
@@ -59,6 +63,7 @@ it('leaves unprotected tracing available and unrelated namespaces alone', async 
   expect(plain.diagnostics).toContain('header-sentinel');
   const unrelated = await capture('example:*');
   expect(unrelated.output.trim()).toBe('served');
+  expect(unrelated.diagnostics).not.toContain('sentinel');
 }, 20_000);
 
 it('rejects preloaded HTTP tracing even after DEBUG is removed', async () => {

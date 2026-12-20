@@ -35,6 +35,15 @@ Pass the callback from `createRequestLog()` as `onRequest`. Check the snapshot's
 `lost` flag before asserting an exact request count. Individual events contain
 the sequence, method, route template and response status.
 
+## 4. Check lower-level integrations
+
+Existing positional calls still work. For custom integrations, the third
+argument of `extendStore` accepts issue and review comment seeds. The third and
+fourth arguments of `extendRouter` accept validated comment settings and a
+completion observer respectively. `requestActorMiddleware` accepts an optional
+Bearer resolver. Use the same seeded identities in each layer. Prefer
+`simulation` to coordinate these settings and activate protected logging.
+
 ## What does not need to change
 
 Callers that omit both options retain existing logging and routing behaviour.

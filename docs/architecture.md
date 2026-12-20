@@ -274,7 +274,12 @@ collaboration.
 ## Simulator control APIs
 
 External harnesses should not have to replace core handlers to inspect effects
-or exercise error paths. Simulator-only control APIs are planned for:
+or exercise error paths. Comment simulations already support POST failures
+before or after storage, and a bounded request log captures redacted completion
+metadata. The [protected logging decision](adrs/adr-0002-protected-logging.md)
+explains tracing restrictions and observer isolation.
+
+The wider simulator controls remain planned for:
 
 - state inspection and reset between tests;
 - request log capture with bounded retention and sensitive-header redaction;

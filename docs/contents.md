@@ -26,6 +26,8 @@
   conventions for project documentation.
 - [Complexity and refactoring guide][complexity-guide] — Recognize costly
   code patterns and choose refactoring approaches.
+- [Protected logging decision](adrs/adr-0002-protected-logging.md) explains
+  how comment simulations isolate request diagnostics.
 - [Linting strategy ADR][adr-linting] — Review the pinned Oxlint plug-ins, the
   enabled rule set, and the documented rule conflicts.
 

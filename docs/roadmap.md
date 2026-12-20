@@ -531,6 +531,9 @@ resolution and webhook payloads. See docs/github-graphql-api-audit.md
 §Recommended Follow-Ups and docs/api-reference.md §Capability matrix.
 
 - [ ] 7.1.1. Add inline review comments on diffs.
+  - The [reply simulation](execplans/reply-simulation.md) supports seeded
+    comments, root-linked replies, paginated reads and controlled write
+    failures. Diff coordinates and full thread resolution remain open.
   - Carries legacy task label `4.2.1`.
   - Requires 6.1.1 and 3.3.1.
   - Support path, line, side, and commit metadata.
