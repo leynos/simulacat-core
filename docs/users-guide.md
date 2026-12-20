@@ -325,6 +325,43 @@ try {
 }
 ```
 
+Use unpadded coordinates. Logins contain up to 39 ASCII letters or digits with
+single interior hyphens. Repository names allow letters, digits, dots,
+underscores and hyphens. Supply short branch and tag names such as
+`feature/login`. Branches and tags share a name space in each repository.
+
+- Pass a repository handle as `forkOf` to create a fork. The fork copies the
+  source default tip with the same SHA. Pass a branch from the fork as a pull
+  request's `head` and keep the base in the receiving repository. The default
+  base is its default branch. The head and base must differ.
+- Use `branch({repository, name, from})` to branch from an existing tip.
+  Use `tag({repository, name, target})` for a lightweight tag pointing at a
+  branch commit. Supply both `path` and `content` to `blob`. Encoding defaults
+  to `string`; `base64` is also supported.
+- Issues and pull requests share numbers per repository. Automatic numbering
+  starts at one and advances past the largest number. An explicit unused number
+  can fill a gap. The maximum is 2,147,483,647.
+- Supply optional metadata in `attributes` only where the input type permits
+  it. Unknown fields and overrides of builder-owned keys fail validation.
+
+Composition is synchronous. A rejected operation consumes no IDs or clock
+ticks. If the callback throws, the build returns no scenario. For reproducible
+rows, repeat the same ordered calls with the same inputs and options. The clock
+starts at midnight UTC on 1 January 2024 unless the second argument supplies an
+ISO timestamp in `epoch`. The builder freezes its rows and handles. The
+callback's own container remains under caller control.
+
+Catch `FixtureScenarioError` and branch on `code`. Invalid or reused issue and
+pull request numbers report `invalid-number`. Other invalid fields use
+`invalid-input`. Missing handles, name collisions and inconsistent
+relationships use `unknown-reference`, `duplicate` and `invalid-relation`.
+Final schema failures use `schema`. The callback preserves an existing
+`FixtureScenarioError`. Other exceptions, asynchronous callbacks and calls on a
+closed composer report `composition`. Inspect `violations` for detail.
+
+Select `actorHeaders(anonymousFixtureActor)` for anonymous requests. Selecting
+a user grants no additional permissions.
+
 ## Seeding early collaboration entities
 
 `InitialState` now accepts optional `refs`, `commits`, `issues`, and

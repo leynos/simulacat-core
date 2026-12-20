@@ -11,8 +11,16 @@
 
 ## \[0.6.5]
 
-### Ref migration
+### Added
 
+- Compose seeded users, organizations, repositories and collaboration
+  entities with `buildFixtureScenario`. Select a user with `actorHeaders` and
+  resolve commit IDs with `scenarioBranchSha`.
+
+### Changed
+
+- Trim owner and repository coordinates in existing seeds and remove
+  duplicates before conversion.
 - A full branch or tag ref now resolves under its short key. Remove nested
   prefixes and rename colliding branches and tags. See the
   [migration guide](docs/users-guide.md#migrating-seeded-refs).
