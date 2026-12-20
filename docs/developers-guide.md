@@ -461,11 +461,12 @@ another shared-memory primitive, as tracked by
 
 ### Request actors
 
-Request actor parsing lives in `src/store/actors.ts`, not in individual REST or
-GraphQL routes. `requestActorMiddleware()` runs before caller `extendRouter()`
-/extension routes and before built-in local routes such as `/graphql`; it is
-installed by the API router composition and does not directly govern OpenAPI
-handler mounting. It then attaches `req.simulacatActor` with the parsed actor,
+The modules under `src/store/actors/` share actor parsing across REST and
+GraphQL. The public entry point remains `src/store/actors.ts`.
+`requestActorMiddleware()` runs before caller `extendRouter()` /extension
+routes and before built-in local routes such as `/graphql`; it is installed by
+the API router composition and does not directly govern OpenAPI handler
+mounting. It then attaches `req.simulacatActor` with the parsed actor,
 diagnostics, and request-id observation context. Plain `extendRouter()` routes
 can read that context with `getActorContext(request)` when raw actor details
 are needed.

@@ -12,6 +12,7 @@ import {
   type GitHubExtendStoreInput
 } from './store/index.ts';
 import {extendRouter} from './extend-api.ts';
+import {assertPrivateTransport} from './middleware/upstream-debug.ts';
 import {commentsSchema, type CommentsOptions, type RequestObservation} from './rest/comments.ts';
 import {openapi} from './rest/index.ts';
 import {type GitHubInitialStore, githubInitialStoreSchema} from './store/entities.ts';
@@ -64,6 +65,21 @@ type _GitHubActions =
 type _GitHubSelectors =
   ExtendedSimulationStore extends FoundationSimulationStore<infer _S, infer _A, infer Sel> ? Sel : never;
 
+/** Validate fixtures and prevent upstream tracing before constructing the listener. */
+function prepareSimulation(args: GitHubSimulatorArgs) {
+  const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
+  const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
+  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, comments);
+  const protectedMode = Boolean(comments || args.onRequest);
+  if (protectedMode) assertPrivateTransport();
+
+  return {
+    comments,
+    parsedInitialState,
+    extendStore: protectedMode ? {...extendStoreConfig, logs: false} : extendStoreConfig
+  };
+}
+
 /**
  * Builds a GitHub API simulation server from seeded state and optional
  * extensions.
@@ -86,25 +102,17 @@ type _GitHubSelectors =
  * @returns A running {@link FoundationSimulator} instance.
  * @throws {ZodError} When `args.initialState` is present but does not satisfy
  * the initial store schema.
+ * @throws Error when protected requests would be exposed by upstream tracing.
  */
-// oxlint-disable-next-line complexity -- baseline: composed entrypoint wiring store, REST, GraphQL, and extension adapters.
 export const simulation = (args: GitHubSimulatorArgs = {}): FoundationSimulator<ExtendedSimulationStore> => {
-  const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
-  const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
-  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, comments);
-  const protectedMode = Boolean(comments || args.onRequest);
-
+  const {comments, parsedInitialState, extendStore} = prepareSimulation(args);
+  const apiRoot = args.apiUrl ?? '/';
   return createFoundationSimulationServer<_GitHubSchema, _GitHubActions, _GitHubSelectors>({
     port: 3300, // default port
     simulationContextPage: '/simulation',
-    extendStore: protectedMode ? {...extendStoreConfig, logs: false} : extendStoreConfig,
-    extendRouter: extendRouter(args.extend?.extendRouter, args.apiUrl ?? '/', comments, args.onRequest),
-    openapi: openapi(
-      parsedInitialState,
-      args.apiUrl ?? '/',
-      args.apiSchema ?? 'api.github.com.json',
-      args.extend?.openapiHandlers
-    )
+    extendStore,
+    extendRouter: extendRouter(args.extend?.extendRouter, apiRoot, comments, args.onRequest),
+    openapi: openapi(parsedInitialState, apiRoot, args.apiSchema ?? 'api.github.com.json', args.extend?.openapiHandlers)
   })();
 };
 

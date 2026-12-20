@@ -63,7 +63,7 @@ state store, then exposes that state through REST and GraphQL surfaces.
   requests. REST and GraphQL adapters consume these selectors instead of
   deriving keys locally.
 - `src/store/actors.ts`
-  Defines simulator request actor parsing, middleware context construction,
+  Re-exports the `src/store/actors/` modules for parsing, context construction,
   resolution, selection, and observability for anonymous, user, app, and
   installation actors. REST, GraphQL, and caller extensions use these helpers
   instead of selecting a user locally.

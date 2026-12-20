@@ -628,3 +628,10 @@ consumption. Oversized JSON returns 413. An unsupported charset or content
 encoding returns 415. These failures count as observations. The shared store
 retains the seeded and created comments for read-back. Replies to an existing
 reply reference the original review comment.
+
+Express can trace incoming URLs and content headers before Core handles a
+request. Turn off `DEBUG` tracing for `router`, its route and layer loggers,
+`body-parser:json`, `body-parser:urlencoded` and `finalhandler` before
+importing Core. Protected simulations reject these settings at startup. Keep
+tracing disabled throughout the listener's lifetime. Core leaves unrelated
+loggers and other servers' settings unchanged.
