@@ -95,21 +95,7 @@ function readAppendedRecords(file, offset) {
   return readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .slice(offset)
-    .filter(Boolean)
-    .map((line, index) => parseRunLogLine(line, offset + index + 1));
-}
-
-/** Parses one JSONL entry and retains fields needed for record reconciliation. */
-function parseRunLogLine(line, lineNumber) {
-  let value;
-  try {
-    value = JSON.parse(line);
-  } catch (error) {
-    throw new Error(`Invalid JSON on appended run-log line ${lineNumber}.`, {cause: error});
-  }
-  const parsed = runLogEntrySchema.safeParse(value);
-  if (!parsed.success) throw new Error(`Invalid run-log entry on line ${lineNumber}: ${parsed.error.message}`);
-  return parsed.data;
+    .flatMap((line, index) => (line ? [parseJson(line, runLogEntrySchema, `run-log line ${offset + index + 1}`)] : []));
 }
 
 /** Checks successful, complete verification records and every required target. */
