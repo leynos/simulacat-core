@@ -29,7 +29,7 @@ export const consumeFault = (fault: Fault | undefined): void => {
  * @param rules Initial write failures.
  * @returns One command consuming at most one occurrence per accepted write.
  */
-export function createFaultSelector(rules: readonly Fault[]) {
+export function createFaultTaker(rules: readonly Fault[]) {
   const faults = copyFaults(rules);
   return (method: string, path: string) => {
     const fault = matchFault(faults, method, path);

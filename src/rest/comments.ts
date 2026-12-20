@@ -12,7 +12,7 @@ import {recordRoute} from '../middleware/request-observation.ts';
 import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
 import {readCommentModel} from '../store/comment-model.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
-import {createFaultSelector} from './comment-faults.ts';
+import {createFaultTaker} from './comment-faults.ts';
 import {projectComment} from './comment-projection.ts';
 import type {ParsedCommentsOptions} from './comment-options.ts';
 export {commentsSchema, type CommentsOptions} from './comment-options.ts';
@@ -178,7 +178,7 @@ export function registerCommentRoutes(
   const model = readCommentModel(store);
   validateBearerUsers(model, options.bearerUsers);
   const access = commentOperations(store);
-  const selectFault = createFaultSelector(options.faults);
+  const takeFault = createFaultTaker(options.faults);
   const {mount, apiUrl, writeClock} = runtime;
   const readContext = (request: Request, kind: CommentKind, route: string): ReadContext => ({
     queries: access.queries(kind),
@@ -196,7 +196,7 @@ export function registerCommentRoutes(
       ...readContext(request, kind, route),
       store,
       writeClock,
-      writes: {selectFault, validate: access.validate, append: access.append},
+      writes: {takeFault, validate: access.validate, append: access.append},
       recordOutcome: (value) => {
         outcome = value;
       }

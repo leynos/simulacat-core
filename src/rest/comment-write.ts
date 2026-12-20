@@ -2,7 +2,7 @@
 import type {Comment, CommentKind} from '../store/comments.ts';
 import {CommentDomainError} from '../store/comment-domain.ts';
 import type {commentOperations} from '../store/comment-operations.ts';
-import type {createFaultSelector} from './comment-faults.ts';
+import type {createFaultTaker} from './comment-faults.ts';
 
 type WriteCommand = {
   draft: Omit<Comment, 'id'>;
@@ -10,7 +10,7 @@ type WriteCommand = {
   path: string;
 };
 type WritePort = Pick<ReturnType<typeof commentOperations>, 'validate' | 'append'> & {
-  selectFault: ReturnType<typeof createFaultSelector>;
+  takeFault: ReturnType<typeof createFaultTaker>;
 };
 type Outcome =
   | {outcome: 'created'; item: Comment}
@@ -36,7 +36,7 @@ export async function commitComment(port: WritePort, command: WriteCommand): Pro
   const {kind, draft, path} = command;
   const rejected = refusal(port, command);
   if (rejected) return rejected;
-  const fault = port.selectFault('POST', path);
+  const fault = port.takeFault('POST', path);
   if (fault?.phase === 'before') return {outcome: 'before', status: fault.status, message: 'Simulated failure'};
   const item = await port.append(kind, draft);
   if (!item) return {outcome: 'conflict', status: 409, message: 'Comment write failed'};
