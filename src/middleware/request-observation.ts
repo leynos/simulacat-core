@@ -1,15 +1,9 @@
 /** @file Report completed responses using route templates without request data. */
 import type {RequestHandler, Response} from 'express';
 import {z} from 'zod';
-import type {RequestObservation} from '../rest/comments.ts';
+import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
 
-const publicTemplates = z.enum([
-  '/repos/:owner/:repo/issues/comments/:id',
-  '/repos/:owner/:repo/issues/:number/comments',
-  '/repos/:owner/:repo/pulls/comments/:id',
-  '/repos/:owner/:repo/pulls/:number/comments',
-  '/repos/:owner/:repo/pulls/:number/comments/:root/replies'
-]);
+const publicTemplates = z.enum(Object.values(commentRoutes));
 
 /** Keep unknown routes anonymous, including arbitrary caller extensions. */
 function observationRoute(path: string, response: Response, apiRoot: string): string {

@@ -1,51 +1,7 @@
 /** @file HTTP contract tests for isolated comment fixtures. */
 import {expect, it} from 'bun:test';
 import {createRequestLog, simulation, type CommentsOptions, type RequestObservation} from '../src/index.ts';
-const initialState = {
-  users: [
-    {id: 7, login: 'mona', organizations: []},
-    {id: 8, login: 'writer', organizations: []}
-  ],
-  organizations: [{login: 'acme'}],
-  repositories: [{owner: 'acme', name: 'widgets'}],
-  branches: [{owner: 'acme', repo: 'widgets', name: 'main'}],
-  blobs: [],
-  issues: [{owner: 'acme', repo: 'widgets', number: 123, title: 'Test'}],
-  pullRequests: [
-    {
-      owner: 'acme',
-      repo: 'widgets',
-      number: 123,
-      title: 'Test',
-      head: {ref: 'topic', sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},
-      base: {ref: 'main', sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}
-    }
-  ]
-};
-const now = '2026-01-02T00:00:00Z';
-const seed = {
-  owner: 'acme',
-  repo: 'widgets',
-  number: 123,
-  id: 5001,
-  author: {id: 7, login: 'mona', type: 'User'},
-  body: 'Review',
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z'
-};
-const headers = {authorization: 'Bearer synthetic-only', 'content-type': 'application/json'};
-const base = '/repos/acme/widgets';
-/** Inspect the decoded body after awaiting transport. */
-async function payload(pending: Promise<Response>) {
-  const response = await pending;
-  return response.json();
-}
-
-/** Start a new listener with isolated seed data and observations. */
-const start = async (comments: CommentsOptions, events: RequestObservation[] = []) => {
-  const server = await simulation({initialState, comments, onRequest: (event) => events.push(event)}).listen(0);
-  return {server, url: `http://localhost:${server.port}`};
-};
+import {initialState, now, seed, headers, base, payload, start, bearerUsers} from './reply-fixtures.ts';
 it('reads and writes a review reply under its root', async () => {
   const {server, url} = await start({
     reviewComments: [seed],
@@ -182,7 +138,7 @@ it('filters strict since and rejects unknown identities', async () => {
 });
 
 const path = `${base}/issues/123/comments`;
-const bearerUsers = [{token: 'synthetic-only', login: 'writer'}];
+
 /** Write through the mapped actor unless explicit headers override it. */
 const write = (url: string, extra: Record<string, string> = {}) =>
   fetch(url + path, {method: 'POST', headers: {...headers, ...extra}, body: JSON.stringify({body: 'new comment'})});
@@ -266,18 +222,20 @@ it('keeps rows and fault consumption private to one simulation', async () => {
 });
 
 const invalidCases: [string, CommentsOptions][] = [
-  ['duplicate review IDs', {reviewComments: [seed, seed]}],
-  ['duplicate IDs', {issueComments: [seed, seed]}],
-  ['missing parent', {reviewComments: [{...seed, inReplyToId: 999}]}],
-  ['invalid issue parent', {issueComments: [{...seed, inReplyToId: 10}]}],
-  ['unknown number', {issueComments: [{...seed, number: 124}]}],
-  ['inconsistent author', {issueComments: [{...seed, author: {...seed.author, id: 8}}]}],
-  ['duplicate token', {bearerUsers: [...bearerUsers, ...bearerUsers]}],
-  ['unsafe ID', {reviewComments: [{...seed, id: Number.MAX_SAFE_INTEGER}]}]
+  ['Duplicate comment ID', {reviewComments: [seed, seed]}],
+  ['Duplicate comment ID', {issueComments: [seed, seed]}],
+  ['Unknown review root', {reviewComments: [{...seed, inReplyToId: 999}]}],
+  ['Issue comment cannot have a review root', {issueComments: [{...seed, inReplyToId: 10}]}],
+  ['Unknown issue comment target', {issueComments: [{...seed, number: 124}]}],
+  ['Unknown review comment target', {reviewComments: [{...seed, number: 124}]}],
+  ['Unknown comment author', {issueComments: [{...seed, author: {...seed.author, id: 8}}]}],
+  ['Duplicate Bearer token', {bearerUsers: [...bearerUsers, ...bearerUsers]}],
+  ['Unknown Bearer user', {bearerUsers: [{token: 'unknown', login: 'missing'}]}],
+  ['Comment ID space exhausted', {reviewComments: [{...seed, id: Number.MAX_SAFE_INTEGER}]}]
 ];
 for (const [reason, comments] of invalidCases) {
-  it(`rejects fixtures with ${reason}`, async () => {
-    await expect(start(comments)).rejects.toThrow();
+  it(`rejects ${Object.keys(comments).join(', ')} with ${reason}`, async () => {
+    await expect(start(comments)).rejects.toThrow(reason);
   });
 }
 
@@ -363,17 +321,22 @@ it('matches faults against the complete mounted path without the query', async (
 });
 
 it('uses the configured fallback when the request host is invalid', async () => {
-  const server = await simulation({initialState, comments: {issueComments: [seed]}}).listen(0);
   const previous = process.env['SIMULACAT_GITHUB_API_URL'];
+  const server = await (async () => {
+    try {
+      process.env['SIMULACAT_GITHUB_API_URL'] = 'http://localhost:12345';
+      return await simulation({initialState, comments: {issueComments: [seed]}}).listen(0);
+    } finally {
+      if (previous === undefined) delete process.env['SIMULACAT_GITHUB_API_URL'];
+      else process.env['SIMULACAT_GITHUB_API_URL'] = previous;
+    }
+  })();
   try {
-    process.env['SIMULACAT_GITHUB_API_URL'] = 'http://localhost:12345';
     const response = await fetch(`http://localhost:${server.port}${path}`, {headers: {host: 'invalid host'}});
     expect(response.status).toBe(200);
     const [comment] = await response.json();
     expect(comment.url).toBe(`http://localhost:12345${base}/issues/comments/5001`);
   } finally {
-    if (previous === undefined) delete process.env['SIMULACAT_GITHUB_API_URL'];
-    else process.env['SIMULACAT_GITHUB_API_URL'] = previous;
     await server.ensureClose();
   }
 });

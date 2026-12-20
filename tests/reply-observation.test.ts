@@ -109,3 +109,30 @@ for (const headers of [
     }
   });
 }
+
+it('confirms the foundation action logger is active outside protected mode', async () => {
+  const server = await simulation({extend: {extendStore: {logs: true}}}).listen(0);
+  const actions = spyOn(console, 'dir').mockImplementation(() => {});
+  try {
+    await fetch(`http://localhost:${server.port}/health?q=control-sentinel`);
+    expect(JSON.stringify(actions.mock.calls)).toContain('control-sentinel');
+  } finally {
+    actions.mockRestore();
+    await server.ensureClose();
+  }
+});
+
+it('rejects malformed path escapes before route matching without reflecting URL data', async () => {
+  const log = createRequestLog();
+  const server = await simulation({comments: {}, onRequest: log.onRequest}).listen(0);
+  try {
+    const response = await fetch(
+      `http://localhost:${server.port}/repos/private-sentinel%ZZ/widget/issues/123/comments`
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({message: 'Bad Request'});
+    expect(log.snapshot().requests).toEqual([{method: 'GET', sequence: 1, route: '/unmapped', status: 400}]);
+  } finally {
+    await server.ensureClose();
+  }
+});

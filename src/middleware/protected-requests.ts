@@ -1,10 +1,9 @@
 /** @file Keep foundation request data out of opt-in simulator diagnostics. */
 import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';
-import type {RequestObservation} from '../rest/comments.ts';
+import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
 import {requestIdHeader, correlationIdHeader} from '../store/actors.ts';
 import {withoutActorDebug} from '../store/diagnostic-scope.ts';
-import type {ExtendedSimulationStore} from '../store/index.ts';
 import {requestObservationMiddleware} from './request-observation.ts';
 
 type Options = {
@@ -40,24 +39,28 @@ function parserMessage(status: number) {
 function writeTemplate(path: string, mount: string) {
   if (!path.startsWith(mount)) return '/unmapped';
   const local = path.slice(mount.length);
-  if (/^\/repos\/[^/]+\/[^/]+\/issues\/[^/]+\/comments\/?$/i.test(local))
-    return '/repos/:owner/:repo/issues/:number/comments';
+  if (/^\/repos\/[^/]+\/[^/]+\/issues\/[^/]+\/comments\/?$/i.test(local)) return commentRoutes.issueList;
   if (/^\/repos\/[^/]+\/[^/]+\/pulls\/[^/]+\/comments\/[^/]+\/replies\/?$/i.test(local))
-    return '/repos/:owner/:repo/pulls/:number/comments/:root/replies';
+    return commentRoutes.reviewWrite;
   return '/unmapped';
+}
+
+/** Reject invalid escapes before Express includes a raw segment in a URIError. */
+function validPath(path: string) {
+  try {
+    decodeURIComponent(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Install one observation sequence covering parser failures and normal requests.
  * @param router Foundation application after body parsing.
- * @param store Per-instance actions looked up by foundation on each request.
  * @param options Redacted observation settings.
  */
-export function protectRequests(router: Router, store: ExtendedSimulationStore, options: Options) {
-  // Foundation dispatches before our middleware. Substitute an empty update
-  // at the action boundary so raw inputs never enter its simulation page.
-  const actions = {simulationLog: () => store.actions.batchUpdater([])};
-  Object.assign(store.actions, actions);
+export function protectRequests(router: Router, options: Options) {
   const observe = requestObservationMiddleware(options.onRequest, options.now, options.mount);
   const handleFailure: ErrorRequestHandler = (error, request, response, next) => {
     const failure = parserFailure.safeParse(error);
@@ -73,6 +76,11 @@ export function protectRequests(router: Router, store: ExtendedSimulationStore, 
     // Actor and URL diagnostics normally echo caller-supplied correlation IDs.
     Reflect.deleteProperty(request.headers, requestIdHeader);
     Reflect.deleteProperty(request.headers, correlationIdHeader);
-    withoutActorDebug(() => observe(request, response, next));
+    withoutActorDebug(() =>
+      observe(request, response, () => {
+        if (validPath(request.path)) return next();
+        response.status(400).json({message: 'Bad Request'});
+      })
+    );
   });
 }

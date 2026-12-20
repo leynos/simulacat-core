@@ -72,3 +72,72 @@ it('reserves distinct HTTP IDs after a direct store write', async () => {
     await server.ensureClose();
   }
 });
+
+it('rejects invalid comment relationships through the shared action', async () => {
+  const server = await simulation({initialState, comments: {issueComments: [seeded]}}).listen(0);
+  try {
+    const store = server.simulationStore;
+    const attempt = async (comment: typeof seeded & {inReplyToId?: number}) =>
+      store.store.dispatch(store.actions.createComment({kind: 'issue', comment}));
+    const errors = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await attempt({...seeded, id: 5002, number: 999, body: 'private-comment-sentinel'});
+      await attempt({...seeded, id: 5002, author: {...seeded.author, id: 999}});
+      await attempt({...seeded, id: 5002, inReplyToId: 5001});
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+    expect(store.schema.issueComments.selectTableAsList(store.store.getState())).toHaveLength(1);
+  } finally {
+    await server.ensureClose();
+  }
+});
+
+it('rejects an orphan review reply through the shared action', async () => {
+  const {initialState: completeInitialState, seed} = await import('./reply-fixtures.ts');
+  const server = await simulation({initialState: completeInitialState, comments: {reviewComments: [seed]}}).listen(0);
+  try {
+    const store = server.simulationStore;
+    const errors = spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await store.store.dispatch(
+        store.actions.createComment({
+          kind: 'review',
+          comment: {...seed, id: 5002, inReplyToId: 999, body: 'private-review-sentinel'}
+        })
+      );
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+    expect(store.schema.reviewComments.selectTableAsList(store.store.getState())).toHaveLength(1);
+  } finally {
+    await server.ensureClose();
+  }
+});
+
+it('selects discussion pages and nested roots without Express', async () => {
+  const {seed} = await import('./reply-fixtures.ts');
+  const {resolveReplyRoot} = await import('../src/store/comment-domain.ts');
+  const {selectCommentPage} = await import('../src/store/comment-query.ts');
+  const child = {...seed, id: 5002, inReplyToId: 5001, updatedAt: '2026-01-02T00:00:00Z'};
+  const model = {
+    users: [],
+    repositories: [],
+    issues: [],
+    pullRequests: [],
+    issueComments: [],
+    reviewComments: [seed, child]
+  };
+  const target = {owner: 'acme', repo: 'widgets', number: 123};
+  expect(resolveReplyRoot(model, target, child.id)).toBe(seed.id);
+  expect(selectCommentPage(model.reviewComments, {target, page: 1, perPage: 1})).toMatchObject({
+    rows: [{id: seed.id}],
+    hasNext: true
+  });
+  expect(selectCommentPage(model.reviewComments, {target, page: 1, perPage: 2, since: seed.updatedAt})).toMatchObject({
+    rows: [{id: child.id}],
+    hasNext: false
+  });
+});

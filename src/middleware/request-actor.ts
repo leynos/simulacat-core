@@ -4,7 +4,8 @@
  * The middleware keeps HTTP header parsing at the adapter boundary and exposes
  * the same actor context to built-in handlers and caller-provided routes.
  */
-import {requestActorHeader, legacyGitHubUserHeader, legacySimulacatUserHeader} from '../store/actors.ts';
+import {requestActorHeader} from '../store/actors.ts';
+import type {BearerResolver} from './bearer-resolver.ts';
 import type {RequestHandler} from 'express';
 import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';
 
@@ -20,17 +21,13 @@ import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';
  * router.use(requestActorMiddleware());
  * ```
  *
- * @param bearerUsers Explicit synthetic bearer token mappings.
+ * @param resolveBearer Optional resolver for synthetic user identities.
  * @returns Express middleware that decorates `request.simulacatActor`,
  * observes the parse result, and calls `next()`.
  */
-export const requestActorMiddleware = (bearerUsers: ReadonlyMap<string, string> = new Map()): RequestHandler => {
+export const requestActorMiddleware = (resolveBearer?: BearerResolver): RequestHandler => {
   return (request, _response, next) => {
-    const actorHeader = request.get(requestActorHeader);
-    const legacyHeader = request.get(legacyGitHubUserHeader) ?? request.get(legacySimulacatUserHeader);
-    const selected = actorHeader ?? legacyHeader;
-    const token = /^Bearer (.+)$/i.exec(request.get('authorization') ?? '')?.[1];
-    const login = selected === undefined ? bearerUsers.get(token ?? '') : undefined;
+    const login = resolveBearer?.(request);
     const context = buildActorContext({
       get: (name) => {
         if (name === requestActorHeader && login) return `user:${login}`;

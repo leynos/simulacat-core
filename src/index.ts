@@ -8,12 +8,14 @@ import {
 
 import {
   type ExtendedSimulationStore,
+  type ExtendedStoreConfig,
   extendStore as mergeStoreConfig,
   type GitHubExtendStoreInput
 } from './store/index.ts';
 import {extendRouter} from './extend-api.ts';
 import {assertPrivateTransport} from './middleware/upstream-debug.ts';
-import {commentsSchema, type CommentsOptions, type RequestObservation} from './rest/comments.ts';
+import {commentsSchema, type CommentsOptions} from './rest/comment-options.ts';
+import type {RequestObservation} from './http/comment-routes.ts';
 import {openapi} from './rest/index.ts';
 import {type GitHubInitialStore, githubInitialStoreSchema} from './store/entities.ts';
 import type {SchemaFile} from './utils.ts';
@@ -65,18 +67,33 @@ type _GitHubActions =
 type _GitHubSelectors =
   ExtendedSimulationStore extends FoundationSimulationStore<infer _S, infer _A, infer Sel> ? Sel : never;
 
+/** Register a payload-free action before foundation builds its action table. */
+function privateStore(config: ExtendedStoreConfig): ExtendedStoreConfig {
+  const actions = config.actions;
+  if (!actions) throw new Error('Missing simulator actions');
+  return {
+    ...config,
+    logs: false,
+    actions: (args) => ({
+      ...actions(args),
+      simulationLog: () => ({type: 'simulacat/request-observed'})
+    })
+  };
+}
+
 /** Validate fixtures and prevent upstream tracing before constructing the listener. */
 function prepareSimulation(args: GitHubSimulatorArgs) {
   const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
   const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
-  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, comments);
+  const seeds = comments && {issueComments: comments.issueComments, reviewComments: comments.reviewComments};
+  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, seeds);
   const protectedMode = Boolean(comments || args.onRequest);
   if (protectedMode) assertPrivateTransport();
 
   return {
     comments,
     parsedInitialState,
-    extendStore: protectedMode ? {...extendStoreConfig, logs: false} : extendStoreConfig
+    extendStore: protectedMode ? privateStore(extendStoreConfig) : extendStoreConfig
   };
 }
 
@@ -178,5 +195,6 @@ export {
 export {buildUpdateRepositoryCommand, type BuildUpdateRepositoryCommandInput} from './rest/repository-patch.ts';
 export {updateRepositoryUseCase, type UpdateRepositoryResult} from './store/actions/repository-use-case.ts';
 
-export type {CommentsOptions, RequestObservation} from './rest/comments.ts';
+export type {CommentsOptions} from './rest/comment-options.ts';
+export type {RequestObservation} from './http/comment-routes.ts';
 export {createRequestLog} from './middleware/request-observation.ts';

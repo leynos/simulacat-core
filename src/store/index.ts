@@ -29,7 +29,7 @@ import {
 } from './entities.ts';
 import {buildDomainActions} from './actions/index.ts';
 import {createCommentAction} from './actions/comment.ts';
-import type {Comment, ParsedCommentsOptions} from './comments.ts';
+import type {Comment, CommentSeeds} from './comments.ts';
 import {buildEarlyEntitySelectors, type EarlyEntitySelectorArgs} from './early-entity-selectors.ts';
 import {branchStoreKey, repositoryStoreKey} from './keys.ts';
 import {
@@ -102,7 +102,7 @@ export type GitHubExtendStoreInput = Omit<
 
 /** Creates the base store schema and seeds it from parsed initial state. */
 const inputSchema =
-  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>, comments?: ParsedCommentsOptions) =>
+  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>, comments?: CommentSeeds) =>
   ({slice}: ExtendSimulationSchema) => {
     const storeInitialState = convertInitialStateToStoreState(initialState);
     const extended = extendedSchema ? extendedSchema({slice}) : {};
@@ -134,6 +134,10 @@ const inputActions = (args: ExtendSimulationActions<ExtendedSchema>) => ({
   createComment: createCommentAction({
     thunks: args.thunks,
     update: args.schema.update,
+    users: args.schema.users,
+    repositories: args.schema.repositories,
+    issues: args.schema.issues,
+    pullRequests: args.schema.pullRequests,
     issueComments: args.schema.issueComments,
     reviewComments: args.schema.reviewComments
   })
@@ -358,7 +362,7 @@ export interface ExtendedStoreConfig {
 export const extendStore = (
   initialState: GitHubStore | undefined,
   extended?: GitHubExtendStoreInput,
-  comments?: ParsedCommentsOptions
+  comments?: CommentSeeds
 ): ExtendedStoreConfig => {
   const config: ExtendedStoreConfig = {
     actions: extendActions(extended?.actions),

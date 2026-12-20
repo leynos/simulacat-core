@@ -9,10 +9,12 @@ import type {createFoundationSimulationServer} from '@simulacrum/foundation-simu
 import {stringify} from 'node:querystring';
 import {z} from 'zod';
 import {createHandler} from './graphql/handler.ts';
-import {registerCommentRoutes, type RequestObservation} from './rest/comments.ts';
-import type {commentsSchema} from './rest/comments.ts';
+import type {RequestObservation} from './http/comment-routes.ts';
+import {registerCommentRoutes} from './rest/comments.ts';
+import type {commentsSchema} from './rest/comment-options.ts';
 import {buildBaseUrls, normalizeApiRoot} from './http/request-url.ts';
 import {getUrlObservabilityMetrics, makeUrlObservationContext} from './http/url-observability.ts';
+import {bearerResolver} from './middleware/bearer-resolver.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
 import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
@@ -79,8 +81,8 @@ export const extendRouter =
     // Why: extension routes and built-in OpenAPI handlers must see the same request-scoped actor context.
     const mount = normalizeApiRoot(apiRoot);
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
-    if (onRequest || comments) protectRequests(router, simulationStore, {mount, onRequest, now: comments?.now});
-    router.use(requestActorMiddleware(bearerUsers));
+    if (onRequest || comments) protectRequests(router, {mount, onRequest, now: comments?.now});
+    router.use(requestActorMiddleware(bearerResolver(bearerUsers)));
     if (comments) registerCommentRoutes(router, simulationStore, comments, mount);
 
     extend?.(router, simulationStore);

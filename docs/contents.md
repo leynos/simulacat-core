@@ -5,6 +5,8 @@
 
 ## Use the simulator
 
+- [Planned v0.7.0 migration](v0-7-0-migration-guide.md) — Adopt comment
+  fixtures and request observations.
 - [Repository README](../README.md) — Install the package, start a simulation,
   and check the supported API surface.
 - [Users guide](users-guide.md) — Seed entities, use request actors, and

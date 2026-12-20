@@ -541,6 +541,9 @@ routes return HTTP 401 with `{"message":"Authentication required"}`.
 
 ## Simulate issue comments and review replies
 
+See the [planned v0.7.0 migration guide](v0-7-0-migration-guide.md) for
+adoption steps.
+
 Pass `comments` beside `initialState` to seed comment conversations for REST
 clients. Each simulator instance keeps its own comments and consumes its own
 fault rules. Use synthetic bearer tokens whose mapped login exists in the
@@ -608,6 +611,9 @@ root. For clients that verify ownership against GitHub, set
 `comments.canonicalOwnership` to `true`. This makes `html_url`, `issue_url` and
 `pull_request_url` identify public GitHub resources. Treat them as identifiers
 in that mode. Follow the comment's `url` for local read-back.
+
+Comment timestamps and `since` filters accept at most three fractional digits.
+Finer precision is rejected to preserve strict comparisons.
 
 The REST surface includes issue comment and pull review comment lists, single
 reads, issue comment creation, and inline review replies. Lists accept `page`,

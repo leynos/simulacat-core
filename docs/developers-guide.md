@@ -659,3 +659,54 @@ reference before changing a public contract.
 [complexity-guide]: complexity-antipatterns-and-refactoring-strategies.md
 [adr-linting]: adrs/adr-0001-linting-strategy.md
 [typescript-lib]: https://www.typescriptlang.org/tsconfig/lib.html
+
+## Comment simulations
+
+`simulation()` in `src/index.ts` enables the comment routes when the caller
+supplies `comments`. It validates transport controls with
+`src/rest/comment-options.ts` and passes only the two seed collections to the
+store. `src/extend-api.ts` registers the routes from `src/rest/comments.ts`
+directly on the foundation router. The following paths are relative to the
+configured API root.
+
+| Method | Route                                                      | Purpose                        |
+| ------ | ---------------------------------------------------------- | ------------------------------ |
+| GET    | `/repos/:owner/:repo/issues/comments/:id`                  | Read an issue comment.         |
+| GET    | `/repos/:owner/:repo/issues/:number/comments`              | List issue comments.           |
+| POST   | `/repos/:owner/:repo/issues/:number/comments`              | Add an issue comment.          |
+| GET    | `/repos/:owner/:repo/pulls/comments/:id`                   | Read an inline review comment. |
+| GET    | `/repos/:owner/:repo/pulls/:number/comments`               | List review comments.          |
+| POST   | `/repos/:owner/:repo/pulls/:number/comments/:root/replies` | Reply under a review root.     |
+
+### Persistence and fault ordering
+
+`src/store/comments.ts` defines separate issue and review ID spaces. The domain
+rules in `src/store/comment-domain.ts` check the author, repository and
+discussion against the model from `src/store/comment-model.ts`. Review replies
+reference a top-level comment on the same pull request. The shared creation
+action in `src/store/actions/comment.ts` validates writes independently of the
+HTTP caller. `src/store/comment-query.ts` filters strictly after `since`,
+orders by update time and then ID, and selects a one-based page of up to 100
+rows. The adapter adds a next link only when another row exists.
+
+Writes require an authenticated user. `src/middleware/bearer-resolver.ts`
+checks the synthetic mapping only when no explicit actor header is present.
+After request validation, `src/rest/comment-faults.ts` reserves the first
+matching rule before the write can yield. A before fault skips persistence. An
+after fault returns its error after `dispatchWrite` commits the row. The
+fixture clock controls both write timestamps and the HTTP Date header.
+
+### Diagnostics and public entry points
+
+`src/http/comment-routes.ts` shares route templates with the observer.
+`src/middleware/request-observation.ts` exposes `createRequestLog` through the
+package entry point. Its events include only the sequence, method, route
+template and status. `src/middleware/protected-requests.ts` handles parser
+failures in that same sequence. The protected store registers a payload-free
+action so foundation never records the raw request.
+
+`src/middleware/upstream-debug.ts` checks upstream tracing at startup.
+`src/store/diagnostic-scope.ts` suppresses actor debug output only within a
+protected request. Both are internal to `simulation()`. Store owner projection
+types live in `src/store/owner-types.ts` and retain their exports through
+`src/store/index.ts`.

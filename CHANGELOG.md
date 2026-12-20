@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased changes planned for v0.7.0
+
+- [#166](https://github.com/leynos/simulacat-core/pull/166) Add opt-in issue
+  comments, review replies, redacted observations and simulated write failures.
+  See the [migration guide](docs/v0-7-0-migration-guide.md).
+
 ## \[0.6.5]
 
 ### Enhancements for [0.6.5]

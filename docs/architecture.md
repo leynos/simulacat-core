@@ -85,10 +85,19 @@ state store, then exposes that state through REST and GraphQL surfaces.
   lookups, including the targeted `getRepositoryWithOwner` selector used by the
   repository write and read paths.
 - `src/rest/index.ts`
-  OpenAPI operation handlers for the current REST surface. Write handlers parse
-  and validate request bodies before calling shared action use cases, then
-  shape a re-selected persisted repository for PATCH responses through
-  `getRepositoryWithOwner`.
+  OpenAPI operation handlers complement the opt-in comment routes. Write
+  handlers parse and validate request bodies before calling shared action use
+  cases, then shape a re-selected persisted repository for PATCH responses
+  through `getRepositoryWithOwner`.
+- `src/rest/comments.ts` and `src/http/comment-routes.ts`
+  Register six opt-in routes directly on the foundation server. Route templates
+  also identify completed requests in the observer.
+- `src/store/comments.ts` and `src/store/actions/comment.ts`
+  Keep issue and review rows in separate tables and validate shared writes.
+- `src/middleware/protected-requests.ts` and
+  `src/middleware/request-observation.ts` Handle parser failures and report
+  redacted responses. Protected startup checks the transport loggers and
+  registers a payload-free log action.
 - `src/rest/utils.ts`
   Small payload builders shared by the REST handlers.
 - `src/graphql/handler.ts`
