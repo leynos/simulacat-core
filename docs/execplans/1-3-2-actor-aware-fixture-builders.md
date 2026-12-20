@@ -5,11 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (revision 3, based on the issue 156 launcher)
+Status: APPROVED (revision 4, based on the issue 156 launcher)
 
 Approval: the user authorized implementation on 2026-12-19. The four
 recommendations below stand. On 2026-12-20 the user authorized revision 3 to
-use LemmaScript 0.6.23 and repeat the proof feasibility checks.
+use LemmaScript 0.6.23 and repeat the proof feasibility checks. On the same
+date the user authorized a separate budget exception and increased ceiling for
+the remaining work. Revision 4 records the chosen limits below.
 
 Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md` §1.3.2
 (line 114 at the reconciled revision). Requires roadmap item 1.3.1, which is
@@ -196,15 +198,10 @@ adds adapters, runtime input validation, a second proof kernel's lemmas, the
 proof acceptance scripts, and coordinate work, and re-estimates from the
 measured spike sizes (117 kernel lines and 298 proof lines).
 
-Budgets for this task:
+The following ceilings apply cumulatively across all three delivery layers
+(`EP-M1`, `EP-M2` to `EP-M4`, and `EP-M5` to `EP-M6`).
 
-- Code: at most 4,900 net lines and 60 files. Estimate: about 1,450 lines of
-  production source across 26 new or changed files; about 2,500 lines of tests,
-  steps, and features across 25 files; about 320 lines of hand-maintained Dafny
-  in 2 files; about 250 lines of proof acceptance scripts in 2 files.
-  Contingency is roughly 8%. This is larger than any earlier task, so delivery
-  is split into three stacked pull requests: `EP-M1`; `EP-M2` to `EP-M4`;
-  `EP-M5` and `EP-M6`.
+- Code: at most 5,600 net lines and 68 files under the revision 4 exception.
 - Configuration: at most 160 net lines and 10 files.
 - Documentation: at most 650 net lines and 12 files.
 
@@ -228,6 +225,52 @@ Other triggers:
 - `make test` wall time grows by more than 30 seconds over the `EP-M0`
   baseline: stop and tune property run counts before continuing.
 - A gate fails three times for the same root cause after fixes: escalate.
+
+### Code budget exception (revision 4)
+
+On 2026-12-20 the user authorized a higher ceiling after the `EP-M3`
+escalation. The previous allowance of 4,900 net lines and 60 files left only 10
+lines and two files at `fdae8ed`. The required HTTP feature, step definitions
+and extracted example handlers alone need three new files. The working draft
+briefly reached 4,915 lines while documenting the public API. The committed
+milestone stayed below the old ceiling.
+
+The revised ceiling adds 700 lines and eight files. At `fdae8ed` that leaves
+710 lines and ten files. Reserve up to 450 lines and six files for the HTTP and
+packed-package examples, handler extraction and URL-test migration. Keep the
+remaining 260 lines and four files for verification and review repairs. These
+are planning estimates within a single hard code ceiling. All other ceilings,
+proof obligations, property run counts and gates stand.
+
+| Area at `fdae8ed`                     | Net lines | Files |
+| ------------------------------------- | --------: | ----: |
+| Production source                     | 2,011     | 24    |
+| Tests and support                     | 2,106     | 27    |
+| Scripts                               | 421       | 3     |
+| Proofs including generated companions | 352       | 4     |
+| Total                                 | 4,890     | 58    |
+
+The comparison starts at `8966d6d`, the merge base with `origin/main`. It
+includes 158 lines in six test files inherited from the launcher branch. The
+same code categories measured against `c2a24a2` alone give 4,732 lines in 52
+files. Use the main-based total for enforcement. Before each commit, stage the
+candidate, run `git diff --cached --numstat` against the merge base and apply
+the exclusions above. Recount after any change of base.
+
+Steps taken to control size during `EP-M3`:
+
+- Shared account, repository, ref and numbered coordinates across handle
+  types. Derived the frozen handle factory from the same field map. This
+  removed repeated field declarations while retaining public TypeDoc coverage.
+- Consolidated scenario setup and grouped invalid calls around one seeded
+  repository. The named regression suite fell from 347 to 199 lines.
+- Replaced eight separate generated command helpers with a dispatch table
+  and shared selectors. Factored the corruption catalogue into named mutations
+  with expected diagnostics. The two test files shrank by 105 net lines in that
+  pass. Both independent oracles and the 200-run checks remain.
+- Reused the verified allocator and shared integer schema for both issue and
+  pull request planning. Kept all four proof mutations and the two 500-run
+  number properties. No proof target or validation gate was removed.
 
 ### Proof attempt exception
 
@@ -369,6 +412,9 @@ postcondition, and run all four negative controls.
   identified complexity in blob lookup, callback lifetime and the fork
   regression. Extracted callback invocation and result checks, and simplified
   the two coordinate lookups.
+- [x] (2026-12-20) Recorded the code budget exception and remeasured the
+  published `EP-M3` tree at `fdae8ed`. All 582 tests, both proof kernels and
+  all four hosted checks passed. The working tree was clean.
 - [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
 - [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
@@ -467,6 +513,11 @@ on the rebased tree with `zod` 4.6.7.
   repository.
 
 ## Decision log
+
+- `D19` (2026-12-20) Apply the user-authorized code budget exception to the
+  complete stack. Retain the comparison with the merge base on `main` so
+  inherited changes stay visible. The new ceiling covers the remaining
+  acceptance work and review repairs. Escalate again if it is exceeded.
 
 Current decisions only. Each is dated and remains in force unless a later entry
 here replaces it. Replaced decisions are in `Superseded history`.
@@ -1958,6 +2009,12 @@ revision said and where its replacement is.
 2026-11-15, initial draft, then revision 1 after the community-of-experts
 review. See `Superseded history` for what those revisions held that has since
 changed.
+
+2026-12-20, revision 4:
+
+- Raise the cumulative code ceiling from 4,900 lines in 60 files to 5,600
+  lines in 68 files. Record measured usage, reductions, remaining capacity and
+  the comparison base in the code budget exception.
 
 2026-12-20, revision 3:
 
