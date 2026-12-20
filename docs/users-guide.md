@@ -619,9 +619,12 @@ client can read it back. Request observations contain a sequence, method, route
 template, and status. They omit credentials and body text.
 
 Supplying either `comments` or `onRequest` disables the foundation server's raw
-request log, including its display on `/simulation`. Core also removes
-`X-Request-Id` and `X-Correlation-Id` before actor diagnostics and extensions
-run. Malformed JSON returns a JSON error with status 400 before comment writes
-or fault consumption. Oversized JSON returns 413. Both count as observations.
-The shared store retains the seeded and created comments for read-back. Replies
-to an existing reply reference the original review comment.
+request log, including its display on `/simulation`. It suppresses actor debug
+output for the request and disables foundation action dumps even when
+`extend.extendStore.logs` is enabled. Core also removes `X-Request-Id` and
+`X-Correlation-Id` before actor diagnostics and extensions run. Malformed JSON
+returns a JSON error with status 400 before comment writes or fault
+consumption. Oversized JSON returns 413. An unsupported charset or content
+encoding returns 415. These failures count as observations. The shared store
+retains the seeded and created comments for read-back. Replies to an existing
+reply reference the original review comment.

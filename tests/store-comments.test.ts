@@ -1,5 +1,5 @@
 /** @file Store-level tests for shared comment creation actions. */
-import {describe, expect, it} from 'bun:test';
+import {describe, expect, it, spyOn} from 'bun:test';
 import {simulation} from '../src/index.ts';
 
 const initialState = {
@@ -23,18 +23,25 @@ const seeded = {
 
 describe('shared comment store action', () => {
   it('seeds each family and dispatches an isolated persisted creation', async () => {
-    const server = await simulation({initialState, comments: {issueComments: [seeded]}}).listen(0);
+    const server = await simulation({
+      initialState,
+      comments: {issueComments: [seeded]},
+      extend: {extendStore: {logs: true}}
+    }).listen(0);
+    const actions = spyOn(console, 'dir').mockImplementation(() => {});
     try {
       const store = server.simulationStore;
       const before = store.store.getState();
       expect(store.schema.issueComments.selectTableAsList(before)).toHaveLength(1);
       const created = {...seeded, id: 5002, body: 'Created'};
       await store.store.dispatch(store.actions.createComment({kind: 'issue', comment: created}));
+      expect(actions).not.toHaveBeenCalled();
       const after = store.store.getState();
       expect(store.schema.issueComments.selectTableAsList(after).map((item) => item.id)).toEqual([5001, 5002]);
       expect(store.schema.reviewComments.selectTableAsList(after)).toEqual([]);
       expect(store.schema.issueComments.selectTableAsList(before)).toHaveLength(1);
     } finally {
+      actions.mockRestore();
       await server.ensureClose();
     }
   });

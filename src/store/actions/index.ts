@@ -14,8 +14,6 @@ import {
 } from 'starfx';
 import type {GitHubRepository} from '../entities.ts';
 import {repositoryStoreKey} from '../keys.ts';
-import type {Comment} from '../comments.ts';
-import {createCommentAction} from './comment.ts';
 import {decodeUpdateRepositoryCommand} from './repository-command.ts';
 import {applyRepositoryUpdate, type UpdateRepositoryCommand} from './repository.ts';
 
@@ -141,10 +139,6 @@ export type DomainActionArgs<State extends AnyState = AnyState> = {
     update: SchemaUpdate<State>;
     /** Repository table used to read the current fixture and write it back. */
     repositories: EntityTable<GitHubRepository, State>;
-    /** Issue comment table. */
-    issueComments: EntityTable<Comment, State>;
-    /** Inline review comment table. */
-    reviewComments: EntityTable<Comment, State>;
   };
 };
 
@@ -202,24 +196,15 @@ export const createEntityUpdateThunk = <Command, Entity extends AnyState, State 
  * @param args Store action construction context.
  * @returns Built-in domain action creators.
  */
-export const buildDomainActions = <State extends AnyState>(args: DomainActionArgs<State>) => {
-  return {
-    /** Adds a validated comment to the selected conversation table. */
-    createComment: createCommentAction({
-      thunks: args.thunks,
-      update: args.schema.update,
-      issueComments: args.schema.issueComments,
-      reviewComments: args.schema.reviewComments
-    }),
-    /** Applies whitelisted metadata changes to one repository fixture. */
-    updateRepository: createEntityUpdateThunk<UpdateRepositoryCommand, GitHubRepository, State>({
-      name: 'updateRepository',
-      thunks: args.thunks,
-      update: args.schema.update,
-      table: args.schema.repositories,
-      keyOf: repositoryStoreKey,
-      decode: decodeUpdateRepositoryCommand,
-      reduce: applyRepositoryUpdate
-    })
-  };
-};
+export const buildDomainActions = <State extends AnyState>(args: DomainActionArgs<State>) => ({
+  /** Applies whitelisted metadata changes to one repository fixture. */
+  updateRepository: createEntityUpdateThunk<UpdateRepositoryCommand, GitHubRepository, State>({
+    name: 'updateRepository',
+    thunks: args.thunks,
+    update: args.schema.update,
+    table: args.schema.repositories,
+    keyOf: repositoryStoreKey,
+    decode: decodeUpdateRepositoryCommand,
+    reduce: applyRepositoryUpdate
+  })
+});

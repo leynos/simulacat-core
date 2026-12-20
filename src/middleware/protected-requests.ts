@@ -3,6 +3,7 @@ import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';
 import type {RequestObservation} from '../rest/comments.ts';
 import {requestIdHeader, correlationIdHeader} from '../store/actors.ts';
+import {withoutActorDebug} from '../store/diagnostic-scope.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 import {requestObservationMiddleware} from './request-observation.ts';
 
@@ -15,7 +16,25 @@ type Options = {
   onRequest: ((event: RequestObservation) => void) | undefined;
 };
 
-const parserFailure = z.object({type: z.enum(['entity.parse.failed', 'entity.too.large'])});
+const parserFailure = z.object({status: z.number().int().min(400).max(599)});
+
+/** Keep parser internals, including untrusted media types, out of responses. */
+function parserMessage(status: number) {
+  switch (status) {
+    case 413: {
+      return 'Payload Too Large';
+    }
+    case 415: {
+      return 'Unsupported Media Type';
+    }
+    case 400: {
+      return 'Problems parsing JSON';
+    }
+    default: {
+      return 'Request failed';
+    }
+  }
+}
 
 /** Parsing precedes routing, so only recognize the two known write shapes. */
 function writeTemplate(path: string, mount: string) {
@@ -43,10 +62,10 @@ export function protectRequests(router: Router, store: ExtendedSimulationStore, 
   const handleFailure: ErrorRequestHandler = (error, request, response, next) => {
     const failure = parserFailure.safeParse(error);
     if (!failure.success) return next(error);
-    const oversized = failure.data.type === 'entity.too.large';
+    const {status} = failure.data;
     response.locals['observationRoute'] = writeTemplate(request.path, options.mount);
     observe(request, response, () => {
-      response.status(oversized ? 413 : 400).json({message: oversized ? 'Payload Too Large' : 'Problems parsing JSON'});
+      response.status(status).json({message: parserMessage(status)});
     });
   };
   router.use(handleFailure);
@@ -54,6 +73,6 @@ export function protectRequests(router: Router, store: ExtendedSimulationStore, 
     // Actor and URL diagnostics normally echo caller-supplied correlation IDs.
     Reflect.deleteProperty(request.headers, requestIdHeader);
     Reflect.deleteProperty(request.headers, correlationIdHeader);
-    observe(request, response, next);
+    withoutActorDebug(() => observe(request, response, next));
   });
 }

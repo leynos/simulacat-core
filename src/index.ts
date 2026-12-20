@@ -92,11 +92,12 @@ export const simulation = (args: GitHubSimulatorArgs = {}): FoundationSimulator<
   const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
   const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
   const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, comments);
+  const protectedMode = Boolean(comments || args.onRequest);
 
   return createFoundationSimulationServer<_GitHubSchema, _GitHubActions, _GitHubSelectors>({
     port: 3300, // default port
     simulationContextPage: '/simulation',
-    extendStore: extendStoreConfig,
+    extendStore: protectedMode ? {...extendStoreConfig, logs: false} : extendStoreConfig,
     extendRouter: extendRouter(args.extend?.extendRouter, args.apiUrl ?? '/', comments, args.onRequest),
     openapi: openapi(
       parsedInitialState,

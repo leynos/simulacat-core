@@ -5,6 +5,7 @@
  * Adapters provide headers; selectors provide fixture rows; this module owns
  * the shared interpretation.
  */
+import {allowsActorDebug} from './diagnostic-scope.ts';
 import type {GitHubAppInstallation, GitHubUser} from './entities.ts';
 import type {ExtendedSimulationStore} from './index.ts';
 
@@ -312,7 +313,7 @@ const recordActorObservation = (observation: ActorObservation): void => {
     .join('.');
   actorObservationCounters[key] = (actorObservationCounters[key] ?? 0) + 1;
 
-  if (isActorObservationEnabled()) {
+  if (allowsActorDebug() && isActorObservationEnabled()) {
     console.debug(JSON.stringify({component: 'simulacat.actor', ...observation}));
   }
 };

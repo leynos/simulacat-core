@@ -16,6 +16,7 @@ for (const options of [{comments: {}}, {onRequest: createRequestLog().onRequest}
         headers: {
           'content-type': 'application/json',
           'x-request-id': 'id-sentinel',
+          'x-simulacat-user': 'actor-sentinel',
           'x-correlation-id': 'correlation-sentinel'
         },
         body: JSON.stringify({body: 'body-sentinel'})
@@ -84,3 +85,27 @@ it('reports an oversized review reply without logging its payload', async () => 
     await server.ensureClose();
   }
 });
+
+for (const headers of [
+  {'content-type': 'application/json; charset=sentinel'},
+  {'content-type': 'application/json', 'content-encoding': 'sentinel'}
+]) {
+  it(`handles unsupported ${Object.keys(headers).join(', ')} before router dispatch`, async () => {
+    const log = createRequestLog();
+    const server = await simulation({onRequest: log.onRequest}).listen(0);
+    try {
+      const response = await fetch(`http://localhost:${server.port}/repos/a/b/issues/1/comments`, {
+        method: 'POST',
+        headers,
+        body: '{}'
+      });
+      expect(response.status).toBe(415);
+      expect(await response.json()).toEqual({message: 'Unsupported Media Type'});
+      expect(log.snapshot().requests).toEqual([
+        {sequence: 1, method: 'POST', route: '/repos/:owner/:repo/issues/:number/comments', status: 415}
+      ]);
+    } finally {
+      await server.ensureClose();
+    }
+  });
+}
