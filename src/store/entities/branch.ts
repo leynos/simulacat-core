@@ -1,6 +1,7 @@
 /** @file Git branch fixture schema and canonical branch keys. */
 import {faker} from '@faker-js/faker';
 import {z} from 'zod';
+import {coordinateString} from './shared.ts';
 
 /**
  * Validates and normalizes a minimal Git branch fixture, generating a commit
@@ -11,11 +12,11 @@ import {z} from 'zod';
 export const githubBranchSchema = z
   .object({
     /** Login of the account that owns the repository the branch belongs to. */
-    owner: z.string(),
+    owner: coordinateString,
     /** Name of the repository the branch belongs to. */
-    repo: z.string(),
+    repo: coordinateString,
     /** Name of the branch, for example `main` or `feature/foo`. */
-    name: z.string().optional().default('main'),
+    name: coordinateString.optional().default('main'),
     commit: z
       .object({
         /** SHA of the commit the branch currently points to. */

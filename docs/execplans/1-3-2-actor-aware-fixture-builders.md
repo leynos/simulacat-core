@@ -335,8 +335,23 @@ postcondition, and run all four negative controls.
   All four hosted checks passed on `0b80466` in PR 137. CodeRabbit accepted the
   ref proofs within their trust boundary in
   [assessment sc132-proof-0b80466-01](https://github.com/leynos/simulacat-core/pull/137#issuecomment-7877810905).
-- [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
-  pure policy core.
+- [x] Integrated the allocator. Extracted explicit allocation into a separately
+  verified helper to meet the complexity limit. The slow batch verified 17 ref
+  and eight numbering obligations, including the append lemma. In isolated
+  copies of these production sources, regeneration rejected all four mutations
+  with failed postconditions. Changing the increment to two broke the bound and
+  successor guarantees, starting at one broke empty allocation, and deleting
+  either name check broke its respective error guarantee.
+- [x] `make prove` accepted both production files, all expected targets and
+  zero audit findings on each companion. For the 120-second false contract,
+  ordinary check printed `gen-check only` and exited zero. Adding `--slow`
+  produced one failed postcondition at `canary.dfy(10,21)` and exited one.
+  Replacing the guard's integer schema with a number schema in a scratch copy
+  failed both 500-run properties, shrinking to a stored pull request number of
+  1.5 and a single explicit request for 1.5.
+- [x] `EP-M2` Coordinate agreement, number allocation and its proof, and the
+  pure policy core. The first run passed 550 tests in 94.85 seconds. A late
+  check for an unseeded pull request endpoint required fresh validation.
 - [ ] `EP-M3` Scenario builder and actor headers.
 - [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
 - [ ] `EP-M5` Verification closure.

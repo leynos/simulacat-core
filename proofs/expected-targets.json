@@ -10,5 +10,12 @@
     "normalizeRefName_ensures",
     "refLookupNameFromRestPath",
     "refLookupNameFromRestPath_ensures"
+  ],
+  "src/store/entities/numbering.ts": [
+    "AllocateThenAppend",
+    "AppendPreservesDistinctness",
+    "Distinct",
+    "allocateExplicit_ensures",
+    "allocateNumber"
   ]
 }
