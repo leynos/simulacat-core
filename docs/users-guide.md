@@ -638,10 +638,9 @@ changes, ref keys and shared numbering.
 
 ### 1.3.2 — Seeded ref keys (unreleased)
 
-Check these changes before the next pre-1.0 minor upgrade (0.7.0) or when
-testing the unreleased 0.6.5 changes. See
-[Migrating seeded refs](#migrating-seeded-refs) for accepted spellings and
-collision handling.
+Before upgrading, check the [0.6.5 migration guide](v0-6-5-migration-guide.md)
+for the unreleased changes. See [Migrating seeded refs](#migrating-seeded-refs)
+for accepted spellings and collision handling.
 
 | Seed input                           | Earlier behaviour                   | New behaviour       |
 | ------------------------------------ | ----------------------------------- | ------------------- |

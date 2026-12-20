@@ -1,4 +1,5 @@
 /** @file Plans deterministic branches, lightweight tags and blobs. */
+import {githubCommitSchema} from '../store/entities/commit.ts';
 import {handle, type BlobHandle, type BranchHandle, type RepositoryHandle, type TagHandle} from './handles.ts';
 import type {ParsedBlobInput, ParsedBranchInput, ParsedTagInput} from './inputs.ts';
 import {findBranch, findRepository, reject, type PlanResult} from './plan-accounts.ts';
@@ -43,6 +44,8 @@ export function planBranch(state: ScenarioState, input: ParsedBranchInput): Plan
     commit: {message: input.message ?? 'Seeded commit', author: identity, committer: identity, tree: {sha}, parents},
     parents
   };
+  if (!githubCommitSchema.safeParse(commit).success)
+    return reject('branch', 'invalid-input', 'The derived commit must have a valid Git identity.');
   return {
     ok: true,
     state: advance(state, {branches: [branch], refs: [ref], commits: [commit]}),

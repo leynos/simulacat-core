@@ -1,5 +1,6 @@
 /** @file Checks composer failure atomicity and lifetime. */
 import {expect, it} from 'bun:test';
+import {runInNewContext} from 'node:vm';
 import {allocateNumber, buildFixtureScenario} from '../src/index.ts';
 
 /** Compares the same calls with and without a rejected duplicate. */
@@ -49,4 +50,42 @@ it('preserves the cause of an aborted callback', () => {
 
 it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects non-integer public requests', (value) => {
   expect(allocateNumber([], {tag: 'explicit', value})).toEqual({tag: 'error', reason: 'out-of-range'});
+});
+
+/** Retries the same branch name after an invalid Git identity. */
+function buildBranch(retry: boolean) {
+  return buildFixtureScenario((s) => {
+    const owner = s.user({login: 'alice'});
+    const author = s.user({login: 'bob', email: 'invalid'});
+    const repository = s.repository({owner, name: 'widgets'});
+    const input = {repository, name: 'topic'};
+    if (retry) {
+      expect(() => s.branch({...input, author})).toThrow(
+        expect.objectContaining({code: 'invalid-input', entity: 'branch'})
+      );
+    }
+    return s.branch({...input, author: owner});
+  });
+}
+
+it('rejects invalid commit identities before consuming branch state', () => {
+  expect(buildBranch(true)).toEqual(buildBranch(false));
+});
+
+it('rejects null-prototype thenables without invoking them', () => {
+  let invoked = false;
+  // oxlint-disable-next-line unicorn/no-thenable -- Exercise the exact asynchronous result the composer must reject.
+  const result = Object.defineProperty({__proto__: null}, 'then', {
+    value: () => {
+      invoked = true;
+    }
+  });
+  expect(() => buildFixtureScenario(() => result)).toThrow(expect.objectContaining({code: 'composition'}));
+  expect(invoked).toBe(false);
+});
+
+it('rejects promises from another realm', () => {
+  const result: unknown = runInNewContext('Promise.resolve(1)');
+  expect(result).not.toBeInstanceOf(Promise);
+  expect(() => buildFixtureScenario(() => result)).toThrow(expect.objectContaining({code: 'composition'}));
 });
