@@ -2068,14 +2068,21 @@ the zero-finding audit are still mandatory. Replacing a generated header failed
 the additions-only check, so the proof descriptions are prepended and all
 generated lines remain intact.
 
-The final cumulative count against `8966d6d` is 5,166 net code lines in 63
-files. The remaining margin is 434 lines and five files. Configuration uses 82
-net lines in seven files, and documentation uses 426 net lines in 13 files. The
+The final cumulative count against `8966d6d` is 5,178 net code lines in 63
+files. The remaining margin is 422 lines and five files. Configuration uses 82
+net lines in seven files, and documentation uses 441 net lines in 13 files. The
 largest changed code file is 362 lines. The two replay conflicts in the
 progress log kept completed results once. For the five overlapping guides and
 indexes, comparison confirmed that the earlier layers contained the fuller
 documentation. No lockfile conflicted. All four mutations failed again after
 the proof header additions.
+
+The final replay kept the seeded ref test and its measured class counts from
+the first layer. Each of seven classes contributed 40 of 280 cases (14.3%).
+Grouping the assertions reduced the test count by six without dropping cases.
+The other four seeded suites matched the second layer, which passed 619 tests.
+Keeping those tests with their implementations avoided duplicate coverage. The
+proof decision records the new evidence in a dated addendum.
 
 ### Earlier feasibility evidence
 
