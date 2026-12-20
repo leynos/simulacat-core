@@ -1,9 +1,33 @@
 /** @file Allocates issue and pull request numbers over validated integers. */
 export const MAX_ISSUE_NUMBER = 2_147_483_647;
 
-export type NumberRequest = {tag: 'auto'} | {tag: 'explicit'; value: number};
+/** Automatic allocation or an explicit repository-local number. */
+export type NumberRequest =
+  | {
+      /** Discriminant for this variant. */
+      tag: 'auto';
+    }
+  | {
+      /** Discriminant for this variant. */
+      tag: 'explicit';
+      /** Repository-local issue or pull request number. */
+      value: number;
+    };
 
-export type NumberResult = {tag: 'ok'; value: number} | {tag: 'error'; reason: 'out-of-range' | 'in-use' | 'exhausted'};
+/** A free number or the reason allocation failed. */
+export type NumberResult =
+  | {
+      /** Discriminant for this variant. */
+      tag: 'ok';
+      /** Repository-local issue or pull request number. */
+      value: number;
+    }
+  | {
+      /** Discriminant for this variant. */
+      tag: 'error';
+      /** Reason the operation failed. */
+      reason: 'out-of-range' | 'in-use' | 'exhausted';
+    };
 
 /** Checks explicit requests without scanning for a maximum. */
 function allocateExplicit(used: number[], value: number): NumberResult {

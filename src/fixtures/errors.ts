@@ -1,7 +1,9 @@
 /** @file Exposes structured failures for fixture composition and validation. */
 import {z} from 'zod';
 
+/** Structured diagnostic for one invalid input or relationship. */
 export type FixtureViolation = Readonly<{
+  /** Stable classification of this violation. */
   code:
     | 'unknown-reference'
     | 'duplicate'
@@ -10,15 +12,21 @@ export type FixtureViolation = Readonly<{
     | 'invalid-input'
     | 'schema'
     | 'composition';
+  /** Affected operation or entity. */
   entity: string;
+  /** Human-readable diagnostic. */
   message: string;
+  /** Path of the rejected input, when available. */
   path?: readonly PropertyKey[] | undefined;
 }>;
 
 /** Reports the first failure and retains the complete set of diagnostics. */
 export class FixtureScenarioError extends Error {
+  /** Category of the first validation failure. */
   readonly code: FixtureViolation['code'];
+  /** Composer operation or affected entity. */
   readonly entity: string;
+  /** All diagnostics in validation order. */
   readonly violations: readonly FixtureViolation[];
 
   constructor(first: FixtureViolation, others: readonly FixtureViolation[] = [], options?: ErrorOptions) {
@@ -38,7 +46,7 @@ export class FixtureScenarioError extends Error {
  */
 export function schemaFailure(failure: {
   entity: string;
-  code: 'schema' | 'invalid-input';
+  code: 'schema' | 'invalid-input' | 'invalid-number';
   error: z.ZodError;
 }): FixtureScenarioError {
   const {entity, code, error} = failure;
