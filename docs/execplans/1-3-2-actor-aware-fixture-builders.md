@@ -2080,13 +2080,18 @@ The launcher advanced again to `15d291c`. Both implementation diffs were
 byte-identical after replay. The inherited launcher tests added 78 net lines.
 Reusing them avoided a second shutdown harness in the fixture suite.
 
-The final count against `8966d6d` under the declared categories is 5,341 net
-code lines in 64 files, leaving 259 lines and four files. Configuration uses 82
-net lines in seven files, and documentation uses 440 net lines in 13 files. The
+After the audit prerequisite merged into main, the launcher was replayed at
+`1c7b61b`. Its Git tree matched `15d291c` exactly. The new comparison excludes
+the audit tests and the withdrawn exception document. That deletion had
+previously reduced the net documentation count.
+
+The final count against `167a0bd` under the declared categories is 5,337 net
+code lines in 63 files, leaving 263 lines and five files. Configuration uses 82
+net lines in seven files, and documentation uses 519 net lines in 12 files. The
 largest changed code file is 362 lines. For a conservative cross-check,
-including the inherited `bin/seeded.cjs` as code gives 5,394 lines in 65 files.
-Including the root package manifest, lockfile and security ledger as
-configuration gives 77 lines in ten files. Both totals remain within budget.
+including the inherited `bin/seeded.cjs` as code gives 5,390 lines in 64 files.
+Including the root package manifest as configuration gives 86 lines in eight
+files. Both totals remain within budget.
 
 The two replay conflicts in the progress log kept completed results once. For
 the five overlapping guides and indexes, comparison confirmed that the earlier
