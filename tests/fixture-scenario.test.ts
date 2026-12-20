@@ -83,14 +83,12 @@ describe('scenario branches and numbering', () => {
       builder.issue({repository, author: owner, title: 'Track work'});
       const feature = builder.branch({repository, name: 'feature'});
       builder.pullRequest({repository, author: owner, title: 'Add work', head: feature});
-    });
-    const gapped = withRepository((builder, owner, repository) => {
       builder.issue({repository, author: owner, title: 'First', number: 10});
       builder.issue({repository, author: owner, title: 'Next'});
     });
     expect(basic.initialState.issues?.[0]?.number).toBe(1);
     expect(basic.initialState.pullRequests?.[0]?.number).toBe(2);
-    expect(gapped.initialState.issues?.[1]?.number).toBe(11);
+    expect(basic.initialState.issues?.[2]?.number).toBe(11);
   });
 });
 
@@ -108,7 +106,9 @@ function forkScenario() {
 
 /** Returns the commit for one repository in the fixture input. */
 function commitIn(scenario: ReturnType<typeof forkScenario>, owner: string, repo: string) {
-  return scenario.initialState.commits?.find((commit) => commit.owner === owner && commit.repo === repo);
+  const row = scenario.initialState.commits?.find((commit) => commit.owner === owner && commit.repo === repo);
+  if (!row?.sha) throw new Error('Missing fork ancestry');
+  return row;
 }
 
 describe('fork history', () => {
@@ -117,7 +117,6 @@ describe('fork history', () => {
     const {initialState} = scenario;
     const forkCommit = commitIn(scenario, 'acme', 'widgets-fork');
     const parentCommit = commitIn(scenario, 'alice', 'widgets');
-    if (!parentCommit?.sha || !forkCommit) throw new Error('Missing fork ancestry');
     const pull = initialState.pullRequests?.[0];
     if (!pull) throw new Error('Missing pull request');
     expect(forkCommit.sha).toBe(parentCommit.sha);
