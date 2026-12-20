@@ -157,26 +157,8 @@ export function buildFixtureScenario<H>(
   const parsed = optionsSchema.safeParse(options);
   if (!parsed.success) throw schemaFailure({entity: 'scenario', code: 'invalid-input', error: parsed.error});
   const tx = {state: initialState(parsed.data.epoch), locked: false};
-  let handles: H;
-  try {
-    handles = compose(composer(tx));
-  } catch (error) {
-    if (error instanceof FixtureScenarioError) throw error;
-    throw new FixtureScenarioError({entity: 'scenario', code: 'composition', message: 'Fixture callback failed.'}, [], {
-      cause: error
-    });
-  } finally {
-    tx.locked = true;
-  }
-  if (isThenable(handles)) {
-    // A resumed callback may reject when it reaches the locked composer.
-    if (handles instanceof Promise) void handles.catch(() => null);
-    throw new FixtureScenarioError({
-      entity: 'scenario',
-      code: 'composition',
-      message: 'The fixture callback must be synchronous.'
-    });
-  }
+  const handles = invoke(tx, compose);
+  checkResult(handles);
   return Object.freeze({initialState: checkedState(tx.state), handles});
 }
 
@@ -195,4 +177,31 @@ export function scenarioBranchSha<H>(lookup: {scenario: FixtureScenario<H>; bran
   if (!row?.commit?.sha)
     throw new FixtureScenarioError({entity: 'branch', code: 'unknown-reference', message: 'Branch is not seeded.'});
   return row.commit.sha;
+}
+
+/** Locks the composer on every exit path, including exceptions. */
+function invoke<H>(tx: Transaction, compose: (scenario: FixtureScenarioComposer) => H): H {
+  try {
+    return compose(composer(tx));
+  } catch (error) {
+    if (error instanceof FixtureScenarioError) throw error;
+    throw new FixtureScenarioError({entity: 'scenario', code: 'composition', message: 'Fixture callback failed.'}, [], {
+      cause: error
+    });
+  } finally {
+    tx.locked = true;
+  }
+}
+
+/** Prevents asynchronous work escaping the synchronous composition boundary. */
+function checkResult<H>(handles: H) {
+  if (isThenable(handles)) {
+    // A resumed callback may reject when it reaches the locked composer.
+    if (handles instanceof Promise) void handles.catch(() => null);
+    throw new FixtureScenarioError({
+      entity: 'scenario',
+      code: 'composition',
+      message: 'The fixture callback must be synchronous.'
+    });
+  }
 }

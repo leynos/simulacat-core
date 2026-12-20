@@ -104,17 +104,13 @@ export function planTag(state: ScenarioState, input: ParsedTagInput): PlanResult
 export function planBlob(state: ScenarioState, input: ParsedBlobInput): PlanResult<BlobHandle> {
   const {repository, path, content, encoding = 'string'} = input;
   if (!findRepository(state, repository)) return reject('blob', 'unknown-reference', 'Seed the repository first.');
-  if (
-    state.tables.blobs.some(
-      (row) => row.owner === repository.owner && row.repo === repository.name && row.path === path
-    )
-  ) {
-    return reject('blob', 'duplicate', `Blob "${path}" already exists.`);
-  }
+  const location = {owner: repository.owner, repo: repository.name, path};
+  const exists = state.tables.blobs.some(
+    (row) => row.owner === location.owner && row.repo === location.repo && row.path === path
+  );
+  if (exists) return reject('blob', 'duplicate', `Blob "${path}" already exists.`);
   const blob = {
-    owner: repository.owner,
-    repo: repository.name,
-    path,
+    ...location,
     sha: fixtureSha(['blob', repository.owner, repository.name, path]),
     content,
     encoding
@@ -122,7 +118,7 @@ export function planBlob(state: ScenarioState, input: ParsedBlobInput): PlanResu
   return {
     ok: true,
     state: advance(state, {blobs: [blob]}),
-    handle: handle('blob', {owner: repository.owner, repo: repository.name, path})
+    handle: handle('blob', location)
   };
 }
 
