@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (revision 4, based on the issue 156 launcher)
+Status: COMPLETE (revision 4, based on the issue 156 launcher)
 
 Approval: the user authorized implementation on 2026-12-19. The four
 recommendations below stand. On 2026-12-20 the user authorized revision 3 to
@@ -438,11 +438,18 @@ postcondition, and run all four negative controls.
   limit growth. At `db909aa` all 619 tests and the full local gates passed.
   CodeRabbit CLI found no issues. The code total reached 5,092 net lines across
   63 files.
-- [ ] `EP-M5` Verification closure. All four production mutations failed.
+- [x] `EP-M5` Verification closure. All four production mutations failed.
   Five generated suites relied on fast-check defaults. Set the shared seed
   explicitly and collected classifications with scratch counters. See the
-  production verification record below. Hosted validation pending.
-- [ ] `EP-M6` Documentation and delivery closure.
+  production verification record below. At `6b73418` all 619 tests and both
+  proof kernels passed. CodeRabbit CLI found no issues. The hosted
+  [proof job](https://github.com/leynos/simulacat-core/actions/runs/50618629586)
+  passed.
+- [x] `EP-M6` Documentation and delivery closure. The API, user, contributor,
+  architecture and layout guides document the public scenario and the proof
+  boundary. The changelog and ADR record the two migration changes. The roadmap
+  links the tested example. Hosted review and landing are tracked separately
+  from implementation.
 
 ## Surprises & discoveries
 
@@ -2027,6 +2034,21 @@ Skills to load during implementation:
 - `en-gb-oxendict-style`, `commit-message`, and `pr-creation`.
 
 ## Outcomes & retrospective
+
+The three layers deliver ref normalization, composition and verification in
+that order. The public example exercises the installed package on a loopback
+server. The six existing individual builders retain their signatures. The only
+intentional changes to existing seed behaviour are ref normalization and
+coordinate trimming. The shared write test uses the existing action. No root
+dependency or lockfile change was required by the fixture work.
+
+After verification the code total was 5,101 net lines in 63 files, leaving 499
+lines and five files. Configuration used 82 lines in seven files. Reusing the
+existing ADR, docs index and installed consumer kept documentation within 12
+files. The largest changed code file was 362 lines. The final review of the
+original conformance basis included the launcher changes through `c2a24a2` and
+the merge base `8966d6d`. The earlier evidence below records feasibility. The
+production record above supersedes its verifier counts.
 
 Revision 3 replaces the 0.6.18 pin after the baseline version check. The
 120-second canary still needs `--slow`. Generation alone returned zero despite

@@ -74,10 +74,11 @@ resolving a proof failure.
 Proofs are reproducible and fail closed when a target is skipped, times out, or
 disappears. The isolated lockfile and exact pins require deliberate updates.
 LemmaScript 0.6.23 and Dafny 4.11.0 passed the false-postcondition canary.
-Feasibility checks verified the general ref laws and allocator contracts;
-concrete ref witnesses and the allocator proof required additional focused
-work, recorded in the ExecPlan. CI acceptance requires a green `prove` job on
-the final candidate.
+Short and qualified branch or tag names now resolve to the same store key.
+Repository, branch and blob schemas trim owner and repository coordinates
+before key construction. Duplicate keys fail conversion. This preserves
+agreement between seed rows and lookups. Blob paths keep their spelling. CI
+acceptance requires a green `prove` job on the final candidate.
 
 ## References
 

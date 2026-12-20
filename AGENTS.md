@@ -55,6 +55,8 @@
 - `bun` is used for JavaScript/TypeScript script invocations (including
   shebangs) unless there is a known reason not to. Any exception must be noted
   explicitly alongside the invocation or in this file.
+- LemmaScript's `lsc` uses Node for its compiler and Dafny bridge. Run
+  `make prove` to use the isolated, pinned toolchain.
 - AVA does not run reliably under Bun (missing `node:v8` coverage hooks), so
   `test:unit` and the AVA bridge test intentionally invoke `node`.
 
