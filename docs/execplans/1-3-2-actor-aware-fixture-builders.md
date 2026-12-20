@@ -358,13 +358,17 @@ postcondition, and run all four negative controls.
   for inherited properties, shared login namespaces and padded coordinates.
   Hosted proof, verification and CodeScene checks passed. CodeRabbit accepted
   L2 and L3 within the stated assumptions.[^number-review]
-- [ ] `EP-M3` Scenario builder and actor headers. Observed the missing public
+- [x] `EP-M3` Scenario builder and actor headers. Observed the missing public
   export before implementation. Connected both collaboration planners to the
   guarded allocator and verified the clock and Faker tripwires on generated
   builds. The declaration build exposed an inaccessible symbol. Named the brand
   interface and documented the emitted fields. All 579 tests then passed.
   Review prompted an integer guard at the public allocator boundary, cause
-  preservation on callback failure and handling of late rejections.
+  preservation on callback failure and handling of late rejections. The final
+  local run for `93dba8b` passed 582 tests in 72.59 seconds. Hosted CodeScene
+  identified complexity in blob lookup, callback lifetime and the fork
+  regression. Extracted callback invocation and result checks, and simplified
+  the two coordinate lookups.
 - [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
 - [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
