@@ -23,8 +23,9 @@ import {initialState, type ScenarioState} from './state.ts';
 
 /** Recognizes asynchronous results without invoking user-supplied callbacks. */
 function isThenable<T>(value: T) {
-  if (!(value instanceof Object) || !('then' in value)) return false;
-  return z.function().safeParse(value.then).success;
+  // Boxing preserves object and function identity across realms and prototypes.
+  const candidate = new Object(value);
+  return candidate === value && 'then' in candidate && z.function().safeParse(candidate.then).success;
 }
 const optionsSchema = z.strictObject({epoch: z.iso.datetime().optional()});
 /** Optional ISO clock origin for deterministic rows. */
@@ -197,7 +198,12 @@ function invoke<H>(tx: Transaction, compose: (scenario: FixtureScenarioComposer)
 function checkResult<H>(handles: H) {
   if (isThenable(handles)) {
     // A resumed callback may reject when it reaches the locked composer.
-    if (handles instanceof Promise) void handles.catch(() => null);
+    try {
+      // The native method accepts promises from any realm without invoking a custom then.
+      void Promise.prototype.then.call(handles, undefined, () => null);
+    } catch {
+      // A non-Promise thenable has no native rejection to observe.
+    }
     throw new FixtureScenarioError({
       entity: 'scenario',
       code: 'composition',
