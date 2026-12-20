@@ -1,6 +1,7 @@
 /** @file Express routes translating GitHub comment requests to domain operations. */
 import type {Request, Response, Router} from 'express';
 import {z} from 'zod';
+import type {WriteOutcome} from '../http/comment-metrics.ts';
 import {commentRoutes} from '../http/comment-routes.ts';
 import {buildBaseUrls, type BaseUrls} from '../http/request-url.ts';
 import {resolveActorContext} from '../store/actors.ts';
@@ -10,13 +11,14 @@ import {
   hasCommentTarget,
   resolveReplyRoot,
   validateComment,
-  sameDiscussion,
-  validateBearerUsers
+  sameDiscussion
 } from '../store/comment-domain.ts';
 import {selectCommentPage} from '../store/comment-query.ts';
 import {commentAccess} from '../store/comment-repository.ts';
 import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
+import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
 import {readCommentModel} from '../store/comment-model.ts';
+import {beginCommentReceipt, consumeCommentReceipt} from '../store/comment-receipts.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 import {consumeFault, copyFaults, matchFault} from './comment-faults.ts';
 import {projectComment} from './comment-projection.ts';
@@ -43,43 +45,47 @@ const discussion = (request: Request) => {
   return {owner, repo, number: num(number)};
 };
 /** Return whether a repository exists in the current domain read model. */
-const hasRepository = (store: ExtendedSimulationStore, request: Request): boolean => {
+const hasRepository = (context: ReadContext, request: Request): boolean => {
   // SAFETY: Express supplies named segments for these registered routes.
   const {owner, repo} = request.params as {owner: string; repo: string};
-  return readCommentModel(store).repositories.some((row) => row.owner === owner && row.name === repo);
+  return context.model.repositories.some((row) => row.owner === owner && row.name === repo);
 };
 
 /** Injected write clock, captured when the listener is registered. */
 type WriteClock = () => string;
 /** Dependencies shared by comment route handlers. */
-type RouteContext = {
-  store: ExtendedSimulationStore;
-  options: ParsedCommentsOptions;
+type ReadContext = {
+  model: ReturnType<typeof readCommentModel>;
+  canonicalOwnership: boolean;
   urls: BaseUrls;
   kind: CommentKind;
   route: string;
   family: ReturnType<typeof commentAccess>['family'];
+};
+type RouteContext = ReadContext & {
+  store: ExtendedSimulationStore;
   reserveId: ReturnType<typeof commentAccess>['reserveId'];
   faults: ReturnType<typeof copyFaults>;
   writeClock: WriteClock;
+  outcome: WriteOutcome;
 };
 
 /** Project a comment using current repository ownership. */
-const project = (context: RouteContext, item: Comment) => {
-  const pullRequests = readCommentModel(context.store).pullRequests;
+const project = (context: ReadContext, item: Comment) => {
+  const pullRequests = context.model.pullRequests;
   return projectComment(item, context.kind, {
     urls: context.urls,
-    canonicalOwnership: context.options.canonicalOwnership,
+    canonicalOwnership: context.canonicalOwnership,
     isPullRequest: pullRequests.some((pull) => sameDiscussion(pull, item))
   });
 };
 
 /** Validate a numbered route target without making a store mutation. */
-const validTarget = (context: RouteContext, request: Request): boolean => {
+const validTarget = (context: ReadContext, request: Request): boolean => {
   const target = discussion(request);
   return (
     target.number !== undefined &&
-    hasCommentTarget(readCommentModel(context.store), context.kind, {
+    hasCommentTarget(context.model, context.kind, {
       ...target,
       number: target.number
     })
@@ -87,7 +93,7 @@ const validTarget = (context: RouteContext, request: Request): boolean => {
 };
 
 /** List a page selected by the domain query. */
-function listComment(context: RouteContext, request: Request, response: Response) {
+function listComment(context: ReadContext, request: Request, response: Response) {
   record(response, context.route);
   if (!validTarget(context, request)) return error(response, 404, 'Not Found');
   const parsed = z
@@ -117,9 +123,9 @@ function listComment(context: RouteContext, request: Request, response: Response
 }
 
 /** Look up one comment inside an existing repository. */
-function singleComment(context: RouteContext, request: Request, response: Response) {
+function singleComment(context: ReadContext, request: Request, response: Response) {
   record(response, context.route);
-  if (!hasRepository(context.store, request)) return error(response, 404, 'Not Found');
+  if (!hasRepository(context, request)) return error(response, 404, 'Not Found');
   // SAFETY: Express supplies named segments for these registered routes.
   const {owner, repo, id} = request.params as {owner: string; repo: string; id: string};
   const item = context
@@ -142,7 +148,7 @@ const requestedRoot = (context: RouteContext, request: Request): number | false 
   // SAFETY: Express supplies the root segment for the registered reply route.
   const root = num((request.params as {root: string}).root);
   if (target.number === undefined || root === undefined) return false;
-  return resolveReplyRoot(readCommentModel(context.store), {...target, number: target.number}, root) ?? false;
+  return resolveReplyRoot(context.model, {...target, number: target.number}, root) ?? false;
 };
 
 /** Persist one validated comment through the shared store action. */
@@ -166,8 +172,10 @@ const appendComment = async (
     updatedAt: date
   };
   if (input.inReplyToId !== undefined) item.inReplyToId = input.inReplyToId;
+  beginCommentReceipt(item);
   await dispatchWrite(context.store.store, context.store.actions.createComment({kind: context.kind, comment: item}));
-  return context.family(context.kind).find((stored) => stored.id === item.id);
+  const stored = context.family(context.kind).find((row) => row.id === item.id);
+  return consumeCommentReceipt(item, stored) ? stored : undefined;
 };
 
 /** Check domain relationships before any one-shot fault is consumed. */
@@ -181,7 +189,7 @@ const validateWriteIntent = (
   // SAFETY: validTarget has checked the same numbered route segment.
   const number = target.number as number;
   try {
-    validateComment(readCommentModel(context.store), context.kind, {
+    validateComment(context.model, context.kind, {
       ...target,
       number,
       author: {...author, type: 'User'},
@@ -219,9 +227,13 @@ async function commitComment(
   const [path] = request.originalUrl.split('?', 1);
   const selected = matchFault(context.faults, request.method, path ?? '');
   consumeFault(selected);
-  if (selected?.phase === 'before') return error(response, selected.status, 'Simulated failure');
+  if (selected?.phase === 'before') {
+    context.outcome = 'before';
+    return error(response, selected.status, 'Simulated failure');
+  }
   const item = await appendComment(context, request, input);
   if (!item) return error(response, 409, 'Comment write failed');
+  context.outcome = selected ? 'after' : 'created';
   if (selected) return error(response, selected.status, 'Simulated failure');
   return response.status(201).json(project(context, item));
 }
@@ -237,23 +249,45 @@ export function registerCommentRoutes(
   router: Router,
   store: ExtendedSimulationStore,
   options: ParsedCommentsOptions,
-  runtime: {mount: string; apiUrl: string | undefined; writeClock: WriteClock}
+  runtime: {
+    mount: string;
+    apiUrl: string | undefined;
+    writeClock: WriteClock;
+    recordOutcome: (outcome: WriteOutcome) => void;
+  }
 ): void {
   const model = readCommentModel(store);
   validateBearerUsers(model, options.bearerUsers);
   const access = commentAccess(store);
   const faults = copyFaults(options.faults);
   const {mount, apiUrl, writeClock} = runtime;
-  const bind =
-    (kind: CommentKind, route: string, handler: typeof listComment | typeof writeComment) =>
-    (request: Request, response: Response) => {
-      const urls = buildBaseUrls({protocol: request.protocol, host: request.headers.host}, mount, apiUrl);
-      return handler({store, options, urls, kind, route, ...access, faults, writeClock}, request, response);
+  const readContext = (request: Request, kind: CommentKind, route: string): ReadContext => ({
+    model: readCommentModel(store),
+    canonicalOwnership: options.canonicalOwnership,
+    urls: buildBaseUrls({protocol: request.protocol, host: request.headers.host}, mount, apiUrl),
+    kind,
+    route,
+    family: access.family
+  });
+  const read =
+    (kind: CommentKind, route: string, handler: typeof listComment) => (request: Request, response: Response) =>
+      handler(readContext(request, kind, route), request, response);
+  const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
+    const context: RouteContext = {
+      ...readContext(request, kind, route),
+      store,
+      reserveId: access.reserveId,
+      faults,
+      writeClock,
+      outcome: 'refused'
     };
-  router.get(mount + commentRoutes.issueSingle, bind('issue', commentRoutes.issueSingle, singleComment));
-  router.get(mount + commentRoutes.issueList, bind('issue', commentRoutes.issueList, listComment));
-  router.post(mount + commentRoutes.issueList, bind('issue', commentRoutes.issueList, writeComment));
-  router.get(mount + commentRoutes.reviewSingle, bind('review', commentRoutes.reviewSingle, singleComment));
-  router.get(mount + commentRoutes.reviewList, bind('review', commentRoutes.reviewList, listComment));
-  router.post(mount + commentRoutes.reviewWrite, bind('review', commentRoutes.reviewWrite, writeComment));
+    response.once('finish', () => runtime.recordOutcome(context.outcome));
+    return writeComment(context, request, response);
+  };
+  router.get(mount + commentRoutes.issueSingle, read('issue', commentRoutes.issueSingle, singleComment));
+  router.get(mount + commentRoutes.issueList, read('issue', commentRoutes.issueList, listComment));
+  router.post(mount + commentRoutes.issueList, write('issue', commentRoutes.issueList));
+  router.get(mount + commentRoutes.reviewSingle, read('review', commentRoutes.reviewSingle, singleComment));
+  router.get(mount + commentRoutes.reviewList, read('review', commentRoutes.reviewList, listComment));
+  router.post(mount + commentRoutes.reviewWrite, write('review', commentRoutes.reviewWrite));
 }

@@ -117,20 +117,3 @@ export const validateCommentSeeds = (model: CommentReadModel): void => {
   for (const item of model.issueComments) validateComment(model, 'issue', item);
   for (const item of model.reviewComments) validateComment(model, 'review', item);
 };
-
-/** Validate Bearer mappings against seeded users without retaining tokens.
- * @param model Current seeded users.
- * @param mappings Synthetic token mappings.
- * @throws Error for unknown users or duplicate tokens.
- */
-export const validateBearerUsers = (
-  model: CommentReadModel,
-  mappings: readonly {token: string; login: string}[]
-): void => {
-  const seen = new Set<string>();
-  for (const mapping of mappings) {
-    if (!model.users.some((user) => user.login === mapping.login)) throw new Error('Unknown Bearer user');
-    if (seen.has(mapping.token)) throw new Error('Duplicate Bearer token');
-    seen.add(mapping.token);
-  }
-};

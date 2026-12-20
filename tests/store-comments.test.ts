@@ -208,3 +208,41 @@ it('validates comment relationships against caller replacement tables', async ()
     })
   ).toThrow('Unknown comment author');
 });
+
+it('does not acknowledge a reserved ID taken by an identical direct write', async () => {
+  const server = await simulation({
+    initialState,
+    comments: {
+      issueComments: [seeded],
+      bearerUsers: [{token: 'test', login: 'mona'}],
+      now: seeded.createdAt
+    }
+  }).listen(0);
+  const store = server.simulationStore;
+  const dispatch = store.store.dispatch.bind(store.store);
+  let intercepted = false;
+  const interception = spyOn(store.store, 'dispatch').mockImplementation(async (action) => {
+    if (intercepted || Array.isArray(action)) return dispatch(action);
+    if (action.type === 'createComment') {
+      intercepted = true;
+      await dispatch(store.actions.createComment({kind: 'issue', comment: {...seeded, id: 5002, body: 'Same'}}));
+    }
+    return dispatch(action);
+  });
+  try {
+    const response = await fetch(`http://localhost:${server.port}/repos/acme/widgets/issues/123/comments`, {
+      method: 'POST',
+      headers: {authorization: 'Bearer test', 'content-type': 'application/json'},
+      body: JSON.stringify({body: 'Same'})
+    });
+    expect(intercepted).toBe(true);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({message: 'Comment write failed'});
+    expect(store.schema.issueComments.selectTableAsList(store.store.getState()).map((row) => row.id)).toEqual([
+      5001, 5002
+    ]);
+  } finally {
+    interception.mockRestore();
+    await server.ensureClose();
+  }
+});

@@ -26,12 +26,13 @@ method, route template and response status.
 
 Run the synchronous observer after response completion. Isolate exceptions
 without reporting their contents because the observer can embed private data in
-the error. Advance the sequence even if a callback fails.
+the error. Advance the sequence even if a callback fails. Count synchronous
+failures on the listener without storing exception text or identifiers.
 
 ## Consequences
 
-Tests that need failure reporting must catch observer errors themselves and
-record a safe failure indicator. A sequence gap can reveal a missing event, but
-a final callback failure has no later event to reveal it. The bounded log
-reports eviction independently. Existing simulations without either option
-retain their diagnostics.
+The metrics endpoint reports an aggregate failure count. Tests needing a
+per-event diagnosis must catch observer errors themselves. A sequence gap can
+reveal a missing event, but a final callback failure has no later event to
+reveal it. The bounded log reports eviction independently. Existing simulations
+without either option retain their diagnostics.

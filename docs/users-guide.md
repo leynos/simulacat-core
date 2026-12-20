@@ -628,6 +628,14 @@ Use synchronous observers. Core isolates exceptions after the response has
 finished and discards the error to avoid logging private data. Record failures
 inside the callback if the test needs to distinguish them from missing events.
 
+Check `/metrics` for listener-local counters. The
+`simulacat_comment_writes_total` counter groups completed comment POST handlers
+by `outcome`. A normal creation increments `created`. A simulated fault
+increments `before` or `after` according to its storage phase. Other refusals
+increment `refused`. Parser failures before dispatch are excluded.
+`simulacat_observer_failures_total` counts synchronous callback exceptions
+without retaining messages. A scrape excludes its own completion.
+
 Supplying either `comments` or `onRequest` disables the foundation server's raw
 request log, including its display on `/simulation`. It suppresses actor debug
 output for the request and disables foundation action dumps even when

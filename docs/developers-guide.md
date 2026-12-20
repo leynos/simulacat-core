@@ -710,3 +710,17 @@ action so foundation never records the raw request.
 protected request. Both are internal to `simulation()`. Store owner projection
 types live in `src/store/owner-types.ts` and retain their exports through
 `src/store/index.ts`.
+
+## Comment dispatch and metrics
+
+GET handlers receive a read model, projection settings and a family reader.
+Only the POST adapter can reserve IDs, consume faults or dispatch an action.
+StarFX dispatch can complete when a thunk rejects a duplicate. Require a
+receipt for the specific command and reselect the stored row before sending
+201. A conflicting direct write must produce 409 even with identical content.
+
+Keep listener-local write counters on fixed outcome labels. Increment them on
+response completion. Never add paths, logins, token values, request bodies or
+exception strings as metric labels. Run
+`bun test tests/comment-boundaries.test.ts` to check read isolation and the
+metrics contract.

@@ -3,6 +3,7 @@ import {select, type AnyState, type Operation, type StoreUpdater, type TableOutp
 import type {GitHubIssue, GitHubPullRequest, GitHubRepository, GitHubUser} from '../entities.ts';
 import {CommentDomainError, validateComment, type CommentReadModel} from '../comment-domain.ts';
 import {createCommentCommandSchema, type Comment, type CommentKind} from '../comments.ts';
+import {recordCommentReceipt} from '../comment-receipts.ts';
 
 /** Input accepted by the shared comment creation action. */
 export type CreateCommentCommand = {kind: CommentKind; comment: Comment};
@@ -41,6 +42,13 @@ const commentFailure = (
   }
 };
 
+/** Complete an opted-in HTTP receipt after the store update. */
+const finishComment = (command: Comment, stored: Comment | undefined) => {
+  if (!stored) return {ok: false, error: new CommentDomainError('invalid-command', 'Comment write failed')};
+  recordCommentReceipt(command, stored);
+  return {ok: true};
+};
+
 /** Build a store action that validates and commits one comment.
  * @param args Domain tables and store primitives.
  * @returns A typed creation action for dispatch.
@@ -66,5 +74,6 @@ export const createCommentAction = <State extends AnyState>(args: CommentActionA
     if (failure) return {ok: false, error: failure};
     yield* args.update(table.add({[id]: comment}));
     yield* next();
-    return {ok: true};
+    const stored = yield* select(table.selectById, {id});
+    return finishComment(ctx.payload.comment, stored);
   });

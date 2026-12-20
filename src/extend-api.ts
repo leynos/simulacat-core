@@ -9,6 +9,7 @@ import type {createFoundationSimulationServer} from '@simulacrum/foundation-simu
 import {stringify} from 'node:querystring';
 import {z} from 'zod';
 import {createHandler} from './graphql/handler.ts';
+import {commentMetrics} from './http/comment-metrics.ts';
 import type {RequestObservation} from './http/comment-routes.ts';
 import {registerCommentRoutes} from './rest/comments.ts';
 import type {commentsSchema} from './rest/comment-options.ts';
@@ -51,9 +52,10 @@ const oauthAuthorizeQuerySchema = z.object({
 });
 
 /** Capture process settings once per listener, outside the route handlers. */
-function commentRuntime(mount: string, fixedNow: string | undefined) {
+function commentRuntime(mount: string, fixedNow: string | undefined, metrics: ReturnType<typeof commentMetrics>) {
   return {
     mount,
+    recordOutcome: metrics.record,
     apiUrl: process.env['SIMULACAT_GITHUB_API_URL'],
     writeClock: fixedNow ? () => new Date(fixedNow).toISOString() : () => new Date().toISOString()
   };
@@ -90,9 +92,12 @@ export const extendRouter =
     // Why: extension routes and built-in OpenAPI handlers must see the same request-scoped actor context.
     const mount = normalizeApiRoot(apiRoot);
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
-    if (onRequest || comments) protectRequests(router, {mount, onRequest, now: comments?.now});
+    const metrics = commentMetrics(onRequest);
+    const protectedMode = Boolean(comments || onRequest);
+    if (protectedMode) protectRequests(router, {mount, onRequest: metrics.onRequest, now: comments?.now});
     router.use(requestActorMiddleware(bearerResolver(bearerUsers)));
-    if (comments) registerCommentRoutes(router, simulationStore, comments, commentRuntime(mount, comments.now));
+    if (comments)
+      registerCommentRoutes(router, simulationStore, comments, commentRuntime(mount, comments.now, metrics));
 
     extend?.(router, simulationStore);
 
@@ -104,7 +109,7 @@ export const extendRouter =
       response
         .type('text/plain; version=0.0.4; charset=utf-8')
         .send(
-          `${getActorObservabilityMetrics()}${getUrlObservabilityMetrics()}${getRepositoryWriteObservabilityMetrics()}`
+          `${getActorObservabilityMetrics()}${getUrlObservabilityMetrics()}${getRepositoryWriteObservabilityMetrics()}${protectedMode ? metrics.render() : ''}`
         );
     });
 

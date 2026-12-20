@@ -19,3 +19,20 @@ export function bearerResolver(users: ReadonlyMap<string, string>): BearerResolv
     return token ? users.get(token) : undefined;
   };
 }
+
+/** Validate Bearer mappings against seeded users without retaining tokens.
+ * @param model Current seeded users.
+ * @param mappings Synthetic token mappings.
+ * @throws Error for unknown users or duplicate tokens.
+ */
+export const validateBearerUsers = (
+  model: {users: readonly {login: string}[]},
+  mappings: readonly {token: string; login: string}[]
+): void => {
+  const seen = new Set<string>();
+  for (const mapping of mappings) {
+    if (!model.users.some((user) => user.login === mapping.login)) throw new Error('Unknown Bearer user');
+    if (seen.has(mapping.token)) throw new Error('Duplicate Bearer token');
+    seen.add(mapping.token);
+  }
+};
