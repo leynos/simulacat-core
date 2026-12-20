@@ -29,3 +29,41 @@ describe('Dafny proof additions', () => {
     expect(() => assertAllowedAdditions('lemma A() // {}\nlemma B() {}')).toThrow('bodyless');
   });
 });
+
+it('rejects a standalone set expression as a lemma body', () => {
+  expect(() => assertAllowedAdditions('lemma Missing()\n  ensures\n    {0} == {1}')).toThrow('bodyless');
+});
+
+it('keeps generated obligations outside handwritten comments', () => {
+  const obligation = '  ensures false';
+  expect(() => assertAllowedAdditions('  ensures true', obligation)).toThrow('not additions-only');
+  expect(() => assertAllowedAdditions(['/*', obligation, '*/'].join('\n'), obligation)).toThrow('Unclosed');
+  expect(() => assertAllowedAdditions(['/* note', '*/', obligation].join('\n'), obligation)).not.toThrow();
+});
+
+it('accepts a brace-led statement body after the contract', () => {
+  expect(() => assertAllowedAdditions('lemma Added()\n  ensures true\n{ assert true; }')).not.toThrow();
+});
+
+it('preserves a balanced comment inserted before a generated blank line', () => {
+  expect(() => assertAllowedAdditions('/* note\n\n*/\n\nlemma Kept() {}', '\nlemma Kept() {}')).not.toThrow();
+});
+
+it('rejects split set comparisons after a specification keyword', () => {
+  for (const display of ['{0}', '{}', '{\n0\n}']) {
+    const lemma = `lemma Missing()\n  ensures\n    ${display}\n    == {1}`;
+    expect(() => assertAllowedAdditions(lemma)).toThrow('bodyless');
+  }
+  expect(() => assertAllowedAdditions('predicate Valid()\n{ true }')).not.toThrow();
+  expect(() => assertAllowedAdditions('lemma Empty()\n  ensures true\n{}')).not.toThrow();
+});
+
+it('separates generic return types from unfinished membership conditions', () => {
+  const identity = 'function Identity(s: set<int>): set<int>\n{\n s\n}';
+  expect(() => assertAllowedAdditions(identity)).not.toThrow();
+  for (const operator of ['in', '!in', '==', '<', '>']) {
+    const condition = `predicate Missing()\n requires 0 ${operator}\n {0}`;
+    expect(() => assertAllowedAdditions(condition)).toThrow('bodyless');
+    expect(() => assertAllowedAdditions(`${condition}\n{ true }`)).not.toThrow();
+  }
+});

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted for roadmap task 1.3.2.
+Accepted on 20 December 2026 for roadmap task 1.3.2. Use pinned LemmaScript and
+Dafny to verify the production ref and numbering kernels.
 
 ## Date
 

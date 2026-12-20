@@ -221,6 +221,18 @@ const id = repositoryNodeId({owner: 'acme', name: 'awesome-repo'});
 console.log(id);
 ```
 
+## Migrating seeded refs
+
+A short `main` and `refs/heads/main` select the same branch. A full
+`refs/tags/v1` keeps its namespace even for a commit target. An unqualified
+name uses the object type. Other namespaces such as `refs/pull/1/head` keep
+their full key. Use the same short or full name in GraphQL. REST also accepts
+`heads/main` and `tags/v1` after the `git/ref/` path segment.
+
+Remove empty names, incomplete prefixes such as `refs/tags` and repeated
+prefixes such as `refs/heads/refs/heads/main`. A branch and tag with the same
+short name collide in a repository. Rename one before seeding both.
+
 ## Fixture builders
 
 Use the fixture builders when tests need parsed repository, branch, ref,

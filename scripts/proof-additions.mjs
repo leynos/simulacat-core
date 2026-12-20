@@ -42,7 +42,14 @@ function hasDeclarationBody(lines, start) {
   const followingLines = lines.slice(start);
   const nextDeclaration = followingLines.slice(1).findIndex((line) => isDafnyDeclaration(line));
   const declaration = nextDeclaration === -1 ? followingLines : followingLines.slice(0, nextDeclaration + 1);
-  return declaration.some((line) => opensDafnyBody(line));
+  const meaningful = declaration.map((line) => line.trim()).filter(Boolean);
+  const expressionBody = /^(?:function|predicate)\b/.test(meaningful[0]);
+  const specification = meaningful.findIndex((line) => specificationKeyword.test(line));
+  return meaningful.some((line, index) => {
+    const inSpecification = specification !== -1 && index > specification;
+    if (inSpecification && needsOperand(meaningful[index - 1])) return false;
+    return opensDafnyBody(line, expressionBody);
+  });
 }
 
 /** Identifies Dafny declarations that must have bodies in additions. */
@@ -50,24 +57,54 @@ function isDafnyDeclaration(line) {
   return /^\s*(?:lemma|method|function|predicate)\b/.test(line);
 }
 
-/** Checks for a proof body. */
-function opensDafnyBody(line) {
-  const trimmed = line.trimStart();
-  if (trimmed.startsWith('{') && !trimmed.startsWith('{:')) return true;
+const specificationKeyword = /\b(?:requires|ensures|decreases|reads|modifies)\b/;
+
+/** A brace following a pending operand can introduce a set in the contract. */
+function needsOperand(line) {
+  return /(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%/-])$/.test(line);
+}
+
+/** Recognizes proof bodies in the project style before the mandatory Dafny audit. */
+function opensDafnyBody(trimmed, expressionBody) {
+  if (expressionBody && /^\{(?!:).*\}$/.test(trimmed)) return true;
+  if (/^\{(?:\s*\}?\s*$|[^{}]*;)/.test(trimmed)) return true;
   if (!isDafnyDeclaration(trimmed)) return false;
-  const signature = trimmed.split(/\b(?:requires|ensures|decreases|reads|modifies)\b/, 1)[0];
+  const signature = trimmed.split(specificationKeyword, 1)[0];
   return /\{(?!:)/.test(signature);
+}
+
+/** Rejects block comments spanning generated obligations by scanning each added run separately. */
+function addedCode(maintained, generated) {
+  const baseline = generated.split(/\r?\n/);
+  const runs = [];
+  let index = 0;
+  let pending = [];
+  for (const line of maintained.split(/\r?\n/)) {
+    if (line !== baseline[index]) {
+      pending.push(line);
+      continue;
+    }
+    index += 1;
+    // Blank lines are interchangeable and cannot carry an obligation.
+    if (!line.trim()) continue;
+    runs.push(executableText(pending.join('\n')));
+    pending = [];
+  }
+  if (index !== baseline.length) throw new Error('Maintained proof is not additions-only.');
+  runs.push(executableText(pending.join('\n')));
+  return runs.join('\n');
 }
 
 /**
  * Checks the additions to one generated Dafny companion.
  *
- * @param additions Lines introduced by the proof author.
+ * @param maintained Handwritten lines or the complete maintained companion.
+ * @param generated Optional original generated text when checking a complete companion.
  * @throws Error if declarations lack bodies or a forbidden construct appears.
  * @example assertAllowedAdditions('lemma Example() {}')
  */
-export function assertAllowedAdditions(additions) {
-  const text = executableText(additions);
+export function assertAllowedAdditions(maintained, generated) {
+  const text = generated === undefined ? executableText(maintained) : addedCode(maintained, generated);
   const forbidden = [
     /\b(?:assume|expect)\b/,
     /decreases\s+\*/,

@@ -3,10 +3,38 @@
 //@ option string-semantics javascript-utf16
 //@ option dafny-library local
 
+/** Git object kind used to qualify bare names. */
 export type RefObjectType = 'commit' | 'tag';
+/** Reason a name cannot be normalized unambiguously. */
 export type RefNameReason = 'empty' | 'empty-name' | 'nested-namespace' | 'reserved';
-export type RefNameResult = {tag: 'ok'; qualifiedName: string; ref: string} | {tag: 'error'; reason: RefNameReason};
-export type RefLookup = {tag: 'found'; qualifiedName: string} | {tag: 'missing'};
+/** Canonical key and full ref, or a normalization failure. */
+export type RefNameResult =
+  | {
+      /** Discriminant for this variant. */
+      tag: 'ok';
+      /** Canonical key used by the store. */
+      qualifiedName: string;
+      /** Full Git ref including its namespace. */
+      ref: string;
+    }
+  | {
+      /** Discriminant for this variant. */
+      tag: 'error';
+      /** Reason the operation failed. */
+      reason: RefNameReason;
+    };
+/** Lookup key for the store or a missing ref. */
+export type RefLookup =
+  | {
+      /** Discriminant for this variant. */
+      tag: 'found';
+      /** Canonical key used by the store. */
+      qualifiedName: string;
+    }
+  | {
+      /** Discriminant for this variant. */
+      tag: 'missing';
+    };
 
 /** Rejects ambiguous names after stripping exactly one branch or tag namespace. */
 function namedRef(raw: string, name: string): RefNameResult {

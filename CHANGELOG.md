@@ -8,6 +8,12 @@
 
 ## \[0.6.5]
 
+### Ref migration
+
+- A full branch or tag ref now resolves under its short key. Remove nested
+  prefixes and rename colliding branches and tags. See the
+  [migration guide](docs/users-guide.md#migrating-seeded-refs).
+
 ### Enhancements for [0.6.5]
 
 - [#19](https://github.com/leynos/simulacat-core/pull/19) Derive REST and
