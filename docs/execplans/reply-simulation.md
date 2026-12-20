@@ -40,6 +40,9 @@ resource identity. Reserve faults synchronously to prevent double consumption.
 
 ## Progress
 
+- [x] Address draft review by persisting comments through StarFX, protecting
+  foundation logs and covering parser failures and nested replies over HTTP.
+
 - [x] 2026-12-20 18:47 UTC. Inspected store, adapters and client contract.
 - [x] Logisphere review complete. Conditions incorporated below.
 - [x] Implement six routes, seed validation, authentication, paging and faults.

@@ -15,7 +15,7 @@ import type {commentsSchema} from './rest/comments.ts';
 import {buildBaseUrls, normalizeApiRoot} from './http/request-url.ts';
 import {getUrlObservabilityMetrics, makeUrlObservationContext} from './http/url-observability.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
-import {requestObservationMiddleware} from './middleware/request-observation.ts';
+import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
 import {getActorObservabilityMetrics} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
@@ -80,8 +80,8 @@ export const extendRouter =
     // Why: extension routes and built-in OpenAPI handlers must see the same request-scoped actor context.
     const mount = normalizeApiRoot(apiRoot);
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
+    if (onRequest || comments) protectRequests(router, simulationStore, {mount, onRequest, now: comments?.now});
     router.use(requestActorMiddleware(bearerUsers));
-    if (onRequest || comments?.now) router.use(requestObservationMiddleware(onRequest, comments?.now, mount));
     if (comments) {
       const commentRouter = Router();
       registerCommentRoutes(commentRouter, simulationStore, comments);

@@ -28,6 +28,7 @@ import {
   type GitHubPullRequest
 } from './entities.ts';
 import {buildDomainActions} from './actions/index.ts';
+import type {Comment, ParsedCommentsOptions} from './comments.ts';
 import {buildEarlyEntitySelectors, type EarlyEntitySelectorArgs} from './early-entity-selectors.ts';
 import {branchStoreKey, repositoryStoreKey} from './keys.ts';
 
@@ -122,7 +123,7 @@ export type GitHubRepositoryWithOrganizationOwner = Omit<GitHubRepository, 'id' 
 
 /** Creates the base store schema and seeds it from parsed initial state. */
 const inputSchema =
-  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>) =>
+  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>, comments?: ParsedCommentsOptions) =>
   ({slice}: ExtendSimulationSchema) => {
     const storeInitialState = convertInitialStateToStoreState(initialState);
     const extended = extendedSchema ? extendedSchema({slice}) : {};
@@ -137,6 +138,12 @@ const inputSchema =
       commits: slice.table<GitHubCommit>(tableOptions(storeInitialState, 'commits')),
       issues: slice.table<GitHubIssue>(tableOptions(storeInitialState, 'issues')),
       pullRequests: slice.table<GitHubPullRequest>(tableOptions(storeInitialState, 'pullRequests')),
+      issueComments: slice.table<Comment>({
+        initialState: Object.fromEntries((comments?.issueComments ?? []).map((item) => [String(item.id), item]))
+      }),
+      reviewComments: slice.table<Comment>({
+        initialState: Object.fromEntries((comments?.reviewComments ?? []).map((item) => [String(item.id), item]))
+      }),
       ...extended
     };
     return slices;
@@ -415,12 +422,13 @@ export interface ExtendedStoreConfig {
  */
 export const extendStore = (
   initialState: GitHubStore | undefined,
-  extended?: GitHubExtendStoreInput
+  extended?: GitHubExtendStoreInput,
+  comments?: ParsedCommentsOptions
 ): ExtendedStoreConfig => {
   const config: ExtendedStoreConfig = {
     actions: extendActions(extended?.actions),
     selectors: extendSelectors(extended?.selectors),
-    schema: inputSchema(initialState, extended?.schema)
+    schema: inputSchema(initialState, extended?.schema, comments)
   };
   if (extended?.logs !== undefined) return {...config, logs: extended.logs};
   return config;

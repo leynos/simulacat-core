@@ -67,6 +67,30 @@ it('reads and writes a review reply under its root', async () => {
     await server.ensureClose();
   }
 });
+it('posts to a nested review comment and stores the root relationship', async () => {
+  const child = {...seed, id: 5002, body: 'Existing reply', inReplyToId: 5001};
+  const {server, url} = await start({
+    reviewComments: [seed, child],
+    bearerUsers: [{token: 'synthetic-only', login: 'writer'}]
+  });
+  try {
+    const post = (id: number) =>
+      fetch(`${url}${base}/pulls/123/comments/${id}/replies`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({body: 'Nested response'})
+      });
+    const response = await post(child.id);
+    expect(response.status).toBe(201);
+    const posted = await response.json();
+    expect(posted.in_reply_to_id).toBe(5001);
+    expect(await payload(post(posted.id))).toMatchObject({in_reply_to_id: 5001});
+    const read = await payload(fetch(`${url}${base}/pulls/comments/${posted.id}`));
+    expect(read).toMatchObject({id: posted.id, body: 'Nested response', in_reply_to_id: 5001});
+  } finally {
+    await server.ensureClose();
+  }
+});
 it('stores after a failed acknowledgement and records redacted status', async () => {
   const events: RequestObservation[] = [];
   const path = `${base}/issues/123/comments`;
@@ -242,6 +266,7 @@ it('keeps rows and fault consumption private to one simulation', async () => {
 });
 
 const invalidCases: [string, CommentsOptions][] = [
+  ['duplicate review IDs', {reviewComments: [seed, seed]}],
   ['duplicate IDs', {issueComments: [seed, seed]}],
   ['missing parent', {reviewComments: [{...seed, inReplyToId: 999}]}],
   ['invalid issue parent', {issueComments: [{...seed, inReplyToId: 10}]}],

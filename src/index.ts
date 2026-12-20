@@ -91,7 +91,7 @@ type _GitHubSelectors =
 export const simulation = (args: GitHubSimulatorArgs = {}): FoundationSimulator<ExtendedSimulationStore> => {
   const comments = args.comments === undefined ? undefined : commentsSchema.parse(args.comments);
   const parsedInitialState = args.initialState ? githubInitialStoreSchema.parse(args.initialState) : undefined;
-  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore);
+  const extendStoreConfig = mergeStoreConfig(parsedInitialState, args.extend?.extendStore, comments);
 
   return createFoundationSimulationServer<_GitHubSchema, _GitHubActions, _GitHubSelectors>({
     port: 3300, // default port

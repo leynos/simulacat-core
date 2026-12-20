@@ -3,38 +3,16 @@ import type {Request, Response, Router} from 'express';
 import {z} from 'zod';
 import {buildBaseUrls, type BaseUrls} from '../http/request-url.ts';
 import {resolveActorContext} from '../store/actors.ts';
+import {dispatchWrite} from '../store/actions/dispatch.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 
-const positive = z.number().int().positive();
-const row = z.object({
-  owner: z.string().min(1),
-  repo: z.string().min(1),
-  number: positive,
-  id: positive,
-  body: z.string(),
-  author: z.object({id: positive, login: z.string().min(1), type: z.string().min(1)}),
-  createdAt: z.iso.datetime({offset: true}),
-  updatedAt: z.iso.datetime({offset: true}),
-  inReplyToId: positive.optional()
-});
-const rule = z.object({
-  method: z.literal('POST'),
-  path: z.string().startsWith('/'),
-  times: positive,
-  status: z.number().int().min(400).max(599),
-  phase: z.enum(['before', 'after'])
-});
-const bearerUserSchema = z.object({token: z.string().min(1), login: z.string().min(1)});
-export const commentsSchema = z.object({
-  canonicalOwnership: z.boolean().default(false),
-  issueComments: z.array(row).default([]),
-  reviewComments: z.array(row).default([]),
-  bearerUsers: z.array(bearerUserSchema).default([]),
-  faults: z.array(rule).default([]),
-  now: z.iso.datetime({offset: true}).optional()
-});
-/** Input fixtures and controls for one comment simulation. */
-export type CommentsOptions = z.input<typeof commentsSchema>;
+import {
+  commentAccess,
+  type Comment,
+  type ParsedCommentsOptions as Options,
+  type CommentKind as Kind
+} from '../store/comments.ts';
+export {commentsSchema, type CommentsOptions} from '../store/comments.ts';
 /** Allowlisted metadata for a completed simulated REST request. */
 export type RequestObservation = {
   /** One-based completion order within the current simulation. */
@@ -46,9 +24,6 @@ export type RequestObservation = {
   /** HTTP response status sent to the client. */
   readonly status: number;
 };
-type Comment = z.output<typeof row>;
-type Kind = 'issue' | 'review';
-type Options = z.output<typeof commentsSchema>;
 /** Send a GitHub-shaped error response. */
 const error = (response: Response, status: number, message: string) => response.status(status).json({message});
 /** Parse one positive, safe decimal path segment. */
@@ -118,37 +93,13 @@ const validateReviews = (
     if (item.inReplyToId && !reviews.some((root) => isParent(root, item))) throw new Error('Unknown review root');
   }
 };
-/** Reject duplicate and exhausted IDs within one comment family. */
-const validateIds = (family: Comment[]) => {
-  if (new Set(family.map((item) => item.id)).size !== family.length) throw new Error('Duplicate comment ID');
-  if (family.some((item) => item.id >= Number.MAX_SAFE_INTEGER)) throw new Error('Comment ID space exhausted');
-};
-/** Avoid spreading large fixture arrays into a single function call. */
-function nextCommentId(rows: Comment[]): number {
-  let next = 1;
-  for (const item of rows) next = Math.max(next, item.id + 1);
-  return next;
-}
-
-/** Validate fixture references and copy mutable rows for one server. */
-function validateAndCopySeed(store: ExtendedSimulationStore, options: Options) {
-  const issues = options.issueComments.map((item) => ({...item}));
-  const reviews = options.reviewComments.map((item) => ({...item}));
+/** Validate fixture relationships once before accepting any requests. */
+function validateSeed(store: ExtendedSimulationStore, options: Options) {
   const state = store.store.getState();
   const users = new Map(store.schema.users.selectTableAsList(state).map((user) => [user.login, user.id]));
   validateBearers(options, users);
-  validateIssues(store, state, issues, users);
-  validateReviews(store, state, reviews, users);
-  validateIds(issues);
-  validateIds(reviews);
-  return {
-    issues,
-    reviews,
-    nextId: {
-      issue: nextCommentId(issues),
-      review: nextCommentId(reviews)
-    }
-  };
+  validateIssues(store, state, options.issueComments, users);
+  validateReviews(store, state, options.reviewComments, users);
 }
 
 /** Keep self links local even for clients that check GitHub ownership. */
@@ -162,11 +113,10 @@ function commentBases(item: Comment, urls: BaseUrls, canonical: boolean) {
 
 /** Bind access to the validated fixture rows for a single listener. */
 function commentRepository(store: ExtendedSimulationStore, options: Options) {
-  const {issues, reviews, nextId} = validateAndCopySeed(store, options);
+  validateSeed(store, options);
+  const {family, reserveId} = commentAccess(store);
   const rules = options.faults.map((item) => ({...item}));
   const clock = options.now ? stamp(options.now) : undefined;
-
-  const family = (kind: Kind) => (kind === 'issue' ? issues : reviews);
   const hasRepository = (request: Request) => {
     // SAFETY: Express supplies named segments for these registered routes.
     const {owner, repo} = request.params as {owner: string; repo: string};
@@ -215,7 +165,7 @@ function commentRepository(store: ExtendedSimulationStore, options: Options) {
     if (item) item.times--;
     return item;
   };
-  return {family, hasRepository, target, project, fault, clock, nextId, issues, reviews};
+  return {family, hasRepository, target, project, fault, clock, reserveId};
 }
 
 type Repository = ReturnType<typeof commentRepository>;
@@ -231,8 +181,8 @@ function rootId(request: Request, reviews: Comment[]) {
 
 /** Resolve authors and roots before committing a simulated write. */
 function writeActions(store: ExtendedSimulationStore, repository: Repository) {
-  const {hasRepository, target, clock, nextId, family, reviews} = repository;
-  const append = ({
+  const {hasRepository, target, clock, reserveId, family} = repository;
+  const append = async ({
     kind,
     request,
     body,
@@ -247,20 +197,19 @@ function writeActions(store: ExtendedSimulationStore, repository: Repository) {
   }) => {
     // SAFETY: Express supplies named segments for these registered routes.
     const {owner, repo, number} = request.params as {owner: string; repo: string; number: string};
-    if (!Number.isSafeInteger(nextId[kind])) throw new Error('Comment ID space exhausted');
     const date = clock ?? new Date().toISOString();
     const item: Comment = {
       owner,
       repo,
       number: Number(number),
-      id: nextId[kind]++,
+      id: reserveId(kind),
       body,
       author: {id: author.id, login: author.login, type: 'User'},
       createdAt: date,
       updatedAt: date
     };
     if (inReplyToId) item.inReplyToId = inReplyToId;
-    family(kind).push(item);
+    await dispatchWrite(store.store, store.actions.createComment({kind, comment: item}));
     return item;
   };
   const validTarget = (request: Request, kind: Kind) => Boolean(hasRepository(request)) && target(request, kind);
@@ -271,7 +220,7 @@ function writeActions(store: ExtendedSimulationStore, repository: Repository) {
   };
   const replyRoot = (kind: Kind, request: Request): number | false | undefined => {
     if (kind === 'issue') return;
-    return rootId(request, reviews) ?? false;
+    return rootId(request, family('review')) ?? false;
   };
   return {validTarget, actorUser, replyRoot, append};
 }
@@ -325,7 +274,7 @@ function singleComment(context: RouteContext, request: Request, response: Respon
   return item ? response.status(200).json(project(item, kind, context.urls)) : error(response, 404, 'Not Found');
 }
 /** Reserve a matching fault only after the entire write has been validated. */
-function writeComment(context: RouteContext, request: Request, response: Response) {
+async function writeComment(context: RouteContext, request: Request, response: Response) {
   const {kind, route, repository, actions} = context;
   const {fault} = repository;
   const {validTarget, actorUser, replyRoot, append} = actions;
@@ -339,7 +288,7 @@ function writeComment(context: RouteContext, request: Request, response: Respons
   if (inReplyToId === false) return error(response, 404, 'Not Found');
   const selected = fault(request);
   if (selected?.phase === 'before') return error(response, selected.status, 'Simulated failure');
-  const item = append({kind, request, body: body.data.body, author: user, inReplyToId});
+  const item = await append({kind, request, body: body.data.body, author: user, inReplyToId});
   if (selected) return error(response, selected.status, 'Simulated failure');
   return response.status(201).json(repository.project(item, kind, context.urls));
 }
@@ -361,7 +310,7 @@ export function registerCommentRoutes(router: Router, store: ExtendedSimulationS
   const repository = commentRepository(store, options);
   const actions = writeActions(store, repository);
   const base = '/repos/:owner/:repo';
-  const bind = (kind: Kind, route: string, handler: typeof listComment) => {
+  const bind = (kind: Kind, route: string, handler: typeof listComment | typeof writeComment) => {
     const context = {kind, route, repository, actions};
     return (request: Request, response: Response) => {
       const urls = buildBaseUrls(
