@@ -3,7 +3,7 @@ import {expect, it} from 'bun:test';
 
 const probe = `
 if(process.env.PRELOAD) {
-  await import('express');
+  await import('@simulacrum/foundation-simulator');
   delete process.env.DEBUG;
 }
 const {simulation} = await import('./src/index.ts');
@@ -65,4 +65,15 @@ it('rejects preloaded HTTP tracing even after DEBUG is removed', async () => {
   const {output, diagnostics} = await capture('router,body-parser:json', true, true);
   expect(diagnostics).not.toContain('sentinel');
   expect(output.trim()).toBe('refused');
+});
+
+it('keeps comment handling on the inspected foundation transport', async () => {
+  // A second Express import can bind to a different, already tracing router.
+  const parser = new Bun.Transpiler({loader: 'ts'});
+  for (const file of ['src/extend-api.ts', 'src/rest/comments.ts']) {
+    const source = await Bun.file(file).text();
+    const imports = parser.scanImports(source).map((entry) => entry.path);
+    expect(imports).not.toContain('express');
+    expect(imports).not.toContain('router');
+  }
 });

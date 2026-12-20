@@ -304,9 +304,15 @@ type RouteContext = {
  * @param router Express router supplied by the simulator.
  * @param store Seeded simulator store.
  * @param options Validated comment fixtures and fault rules.
+ * @param mount Normalized API prefix on the foundation router.
  * @throws Error if fixture identities, targets or reply roots are inconsistent.
  */
-export function registerCommentRoutes(router: Router, store: ExtendedSimulationStore, options: Options): void {
+export function registerCommentRoutes(
+  router: Router,
+  store: ExtendedSimulationStore,
+  options: Options,
+  mount: string
+): void {
   const repository = commentRepository(store, options);
   const actions = writeActions(store, repository);
   const base = '/repos/:owner/:repo';
@@ -315,21 +321,21 @@ export function registerCommentRoutes(router: Router, store: ExtendedSimulationS
     return (request: Request, response: Response) => {
       const urls = buildBaseUrls(
         {protocol: request.protocol, host: request.headers.host},
-        request.baseUrl,
+        mount,
         process.env['SIMULACAT_GITHUB_API_URL']
       );
       return handler({...context, urls}, request, response);
     };
   };
   const issueSingle = `${base}/issues/comments/:id`;
-  router.get(issueSingle, bind('issue', issueSingle, singleComment));
+  router.get(mount + issueSingle, bind('issue', issueSingle, singleComment));
   const issueList = `${base}/issues/:number/comments`;
-  router.get(issueList, bind('issue', issueList, listComment));
-  router.post(issueList, bind('issue', issueList, writeComment));
+  router.get(mount + issueList, bind('issue', issueList, listComment));
+  router.post(mount + issueList, bind('issue', issueList, writeComment));
   const reviewSingle = `${base}/pulls/comments/:id`;
-  router.get(reviewSingle, bind('review', reviewSingle, singleComment));
+  router.get(mount + reviewSingle, bind('review', reviewSingle, singleComment));
   const reviewList = `${base}/pulls/:number/comments`;
-  router.get(reviewList, bind('review', reviewList, listComment));
+  router.get(mount + reviewList, bind('review', reviewList, listComment));
   const reviewWrite = `${base}/pulls/:number/comments/:root/replies`;
-  router.post(reviewWrite, bind('review', reviewWrite, writeComment));
+  router.post(mount + reviewWrite, bind('review', reviewWrite, writeComment));
 }

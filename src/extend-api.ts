@@ -6,7 +6,6 @@
  * `createHandler` and exposing the shared `ExtendedSimulationStore`.
  */
 import type {createFoundationSimulationServer} from '@simulacrum/foundation-simulator';
-import {Router} from 'express';
 import {stringify} from 'node:querystring';
 import {z} from 'zod';
 import {createHandler} from './graphql/handler.ts';
@@ -82,11 +81,7 @@ export const extendRouter =
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
     if (onRequest || comments) protectRequests(router, simulationStore, {mount, onRequest, now: comments?.now});
     router.use(requestActorMiddleware(bearerUsers));
-    if (comments) {
-      const commentRouter = Router();
-      registerCommentRoutes(commentRouter, simulationStore, comments);
-      router.use(`${mount}/`, commentRouter);
-    }
+    if (comments) registerCommentRoutes(router, simulationStore, comments, mount);
 
     extend?.(router, simulationStore);
 
