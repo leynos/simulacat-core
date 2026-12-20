@@ -3,6 +3,9 @@
 - [Documentation contents](contents.md) — Find the right guide, reference, or
   design note for the task.
 
+- [0.6.5 migration guide](v0-6-5-migration-guide.md) — Check existing
+  seed coordinates and ref keys.
+
 ## Use the simulator
 
 - [Planned v0.7.0 migration](v0-7-0-migration-guide.md) — Adopt comment
@@ -57,6 +60,7 @@
   - [1.3.1: Shared domain write actions][plan-131]
   - [1.3.2: Actor-aware fixture builders][plan-132]
     - [Ref policy and proof workflow][plan-132-ref]
+    - [Scenario composition][plan-132-composition]
   - [1.4.1: Derived REST URLs][plan-141]
 
 ## Shared standards source
@@ -79,5 +83,6 @@ corrections; the documentation style guide is an unchanged import.
 [plan-131]: execplans/1-3-1-shared-domain-actions-for-write-behaviour.md
 [plan-132]: execplans/1-3-2-actor-aware-fixture-builders.md
 [plan-132-ref]: execplans/1-3-2-ref-canonicalization.md
+[plan-132-composition]: execplans/1-3-2-scenario-composition.md
 [plan-141]: execplans/1-4-1-derive-rest-ur-ls.md
 [upstream-library]: https://github.com/leynos/agent-helper-scripts/tree/d3da862950d9169e08454fb47d55f9bb079bf6b8/documentation-library
