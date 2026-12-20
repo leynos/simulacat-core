@@ -2042,13 +2042,42 @@ intentional changes to existing seed behaviour are ref normalization and
 coordinate trimming. The shared write test uses the existing action. No root
 dependency or lockfile change was required by the fixture work.
 
-After verification the code total was 5,101 net lines in 63 files, leaving 499
-lines and five files. Configuration used 82 lines in seven files. Reusing the
-existing ADR, docs index and installed consumer kept documentation within 12
-files. The largest changed code file was 362 lines. The final review of the
-original conformance basis included the launcher changes through `c2a24a2` and
-the merge base `8966d6d`. The earlier evidence below records feasibility. The
-production record above supersedes its verifier counts.
+### Delivery review and budget reconciliation
+
+Stack 165 preserves the three approved delivery units. The independent
+[ref plan](1-3-2-ref-canonicalization.md) owns the baseline and `EP-M1`. The
+[composition plan](1-3-2-scenario-composition.md) owns `EP-M2` through `EP-M4`.
+This document retains all acceptance criteria and requires review of the
+cumulative implementation as well as `EP-M5` and `EP-M6`. The two layer plans
+duplicate no budgets and waive no obligations.
+
+The launcher advanced to `abc9e93` with maintainer documentation for both Node
+launchers. Replay preserved that guidance. The first nine patches matched
+exactly. The second layer's ref type documentation moved earlier, alongside the
+ref policy. User and developer documentation moved alongside the behaviour it
+describes. The withdrawn braces exception was already removed by prerequisite
+commit `ea2ea4b`. This work leaves it retired.
+
+Review exposed two weaknesses in the proof text check. Splitting a set
+comparison across lines could make a specification look like a proof body.
+Collecting unrelated additions into one string could hide generated lines
+inside a comment. New regressions failed before repair and distinguish generic
+return types, pending specification operands, statement and empty bodies, and
+multiline comments. This is a conservative style check. Dafny verification and
+the zero-finding audit are still mandatory. Replacing a generated header failed
+the additions-only check, so the proof descriptions are prepended and all
+generated lines remain intact.
+
+The final cumulative count against `8966d6d` is 5,166 net code lines in 63
+files. The remaining margin is 434 lines and five files. Configuration uses 82
+net lines in seven files, and documentation uses 426 net lines in 13 files. The
+largest changed code file is 362 lines. The two replay conflicts in the
+progress log kept completed results once. For the five overlapping guides and
+indexes, comparison confirmed that the earlier layers contained the fuller
+documentation. No lockfile conflicted. All four mutations failed again after
+the proof header additions.
+
+### Earlier feasibility evidence
 
 Revision 3 replaces the 0.6.18 pin after the baseline version check. The
 120-second canary still needs `--slow`. Generation alone returned zero despite
