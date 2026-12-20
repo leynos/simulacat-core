@@ -6,7 +6,7 @@
  */
 import {faker} from '@faker-js/faker';
 import {z} from 'zod';
-import {githubEntityPermissionSchema} from './shared.ts';
+import {coordinateString, githubEntityPermissionSchema} from './shared.ts';
 
 let nextGeneratedRepositoryId = 3000;
 
@@ -58,11 +58,11 @@ export const githubRepositorySchema = z
     /** The GraphQL global node identifier for the repository. */
     node_id: z.string().optional(),
     /** Repository name, without the owner prefix. */
-    name: z.string(),
+    name: coordinateString,
     /** Short description of the repository shown in listings. */
     description: z.string().optional().default('Generic repository description'),
     /** Login of the account that owns the repository. */
-    owner: z.string(),
+    owner: coordinateString,
     /** Fully qualified `owner/name` identifier; always re-derived by the transform. */
     full_name: z.string().optional().default(''),
     /** Names of packages published from the repository. */
