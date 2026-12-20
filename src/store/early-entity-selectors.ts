@@ -1,6 +1,7 @@
 /** @file Selectors for early repository-owned GitHub entities. */
 import type {AnyState, ExtendSimulationSelectors} from '@simulacrum/foundation-simulator';
 import type {GitHubCommit, GitHubIssue, GitHubPullRequest, GitHubRef} from './entities.ts';
+import {refLookupName} from './entities/ref-name.ts';
 import {
   commitStoreKey,
   issueStoreKey,
@@ -75,7 +76,9 @@ export const buildEarlyEntitySelectors = ({createSelector, schema}: EarlyEntityS
     refsIndex(state).get(`${coords.owner}/${coords.repo}`) ?? [];
 
   const getRef = (state: AnyState, coords: RefStoreKeyParts): GitHubRef | undefined => {
-    const key = refStoreKey(coords);
+    const lookup = refLookupName(coords.qualifiedName);
+    if (lookup.tag === 'missing') return undefined;
+    const key = refStoreKey({...coords, qualifiedName: lookup.qualifiedName});
     return schema.refs.selectTable(state)?.[key];
   };
 
