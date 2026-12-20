@@ -229,6 +229,14 @@ Other triggers:
   baseline: stop and tune property run counts before continuing.
 - A gate fails three times for the same root cause after fixes: escalate.
 
+### Proof attempt exception
+
+On 2026-12-20 the user authorized continued focused proof work after the
+escalation. The three-attempt stop is lifted for the open allocator and ref
+witness obligations on LemmaScript 0.6.23. Record each approach and outcome.
+All other tolerances apply. Preserve every target, precondition and
+postcondition, and run all four negative controls.
+
 ## Risks
 
 - `R1` Ref policy compatibility. Inputs whose `ref` is fully qualified move
@@ -300,8 +308,22 @@ Other triggers:
 - [x] (2026-12-20) Replayed five unchanged plan commits onto the revised
   issue 156 parent at `c2a24a2`. Confirmed the version pins and repeated
   `EP-M0` on the clean result.
-- [ ] Repeat revision 3 proof feasibility checks. The allocator and ref
-  witnesses reached the escalation threshold. Further attempts need approval.
+- [x] (2026-12-20) Completed the revision 3 feasibility checks under
+  the approved proof attempt exception. Both kernels, all named lemmas, the
+  canary, and all four mutation controls behaved as required.
+- [x] (2026-12-20) Reproduced eight schema and unit failures and the REST
+  404 before connecting the adapters. Routed schema, REST, and GraphQL lookups
+  through the verified kernel. Moved the conversion tests from the 711-line
+  entity suite to `tests/entity-conversion.test.ts` with shared helpers in
+  `tests/support/entity-store.ts`.
+- [x] (2026-12-20) Local `make prove` verified the ref kernel and rejected
+  the false canary. The audit wiring regression caught a direct CI audit
+  invocation. Run advisory reporting through the isolated workspace's
+  `report:audit` script and retain the root audit gate.
+- [x] (2026-12-20) First full local milestone run after the audit repair
+  passed all 511 tests in 128.17 seconds and verified 17 ref checks. Local
+  review identified two proof checker edge cases. Check inline Dafny bodies and
+  quoted comment delimiters with direct regressions.
 - [ ] `EP-M1` Proof toolchain, ref canonicalization, and its proof.
 - [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core.
@@ -590,10 +612,10 @@ Readers:
 - Pull request `base.ref` and `head.ref` hold branch short names, as today.
   The pull request schema is not changed; the builder emits short names.
 
-Retained REST limitation: because a bare path is read as a short name, a ref in
-another namespace is not reachable through REST `git/ref`, and a branch whose
-own name starts with `heads/` or `tags/` is reachable only through its full
-path. GraphQL lookups by full ref reach both.
+REST treats `pull/1/head` as a short name. To retrieve a ref from that
+namespace, supply `refs/pull/1/head` in full. A branch whose own name starts
+with `heads/` or `tags/` needs its full path. GraphQL lookups by full ref reach
+both.
 
 Laws, each separately stated and separately evidenced (`L1` in the
 `Verification plan`): canonical validity, exact failure characterization,
@@ -860,8 +882,8 @@ Trusted, not proven: LemmaScript's translation of these constructs (`A4`);
 Dafny and Z3; Zod's `trim` and type checks that run before the ref kernel; the
 runtime guard that establishes the allocator's numeric precondition, which is
 ordinary TypeScript covered by tests (`INV-3`). No callee contract is relied
-on: the only cross-function calls are within `ref-name.ts`, and all three
-functions there are verified from their bodies.
+on: the only cross-function calls are within `ref-name.ts`, including the two
+private namespace helpers. Dafny uses their translated bodies.
 
 Maintained proof files live at `proofs/src/store/entities/*.dfy` beside their
 generated `*.dfy.gen` companions. They change only through `lsc regen`, which
@@ -940,7 +962,10 @@ which performs, in order, and fails on the first failure:
    and additions-checked.
 5. Check drift and integrity: `git diff --exit-code -- proofs` shows no
    change to any committed `*.dfy.gen` or `*.dfy`; no `*.dfy.base` or
-   `*.dfy.merged` file exists; no proof addition contains a forbidden construct.
+   `*.dfy.merged` file exists; no proof addition contains a forbidden
+   construct. Require `dafny audit` to report zero findings for each maintained
+   companion. Its exit status alone is insufficient. Place the opening brace on
+   a separate line after specifications, or inline on a plain signature.
 6. Reconcile results: read the records this invocation appended to
    `.lemmascript/runs.jsonl` and compare them with
    `proofs/expected-targets.json`. Every listed file must have a record with
@@ -972,7 +997,7 @@ regression. For every valid ref input, parsing the schema's output again
 returns a deeply equal value; stored names follow `Settled policies` §1.
 
 - Artefacts: `tests/ref-name.test.ts`, `tests/entities.test.ts`,
-  `tests/ref-lookup-agreement.test.ts`.
+  `tests/entity-conversion.test.ts`, and `tests/ref-lookup-agreement.test.ts`.
 - Generated classes, each required above 10% of runs: short names, branch
   refs, tag refs, other namespaces, nested namespaces, reserved forms, and
   names containing astral characters or unpaired surrogates.
@@ -1636,7 +1661,7 @@ failed gate cannot appear to pass through `tee`. Gates run sequentially.
 
 ```bash
 set -o pipefail
-BRANCH=$(git branch --show-current)
+BRANCH=$(git branch --show-current | tr '/' '-')
 make check-fmt 2>&1 | tee /tmp/check-fmt-simulacat-core-$BRANCH.out
 make typecheck 2>&1 | tee /tmp/typecheck-simulacat-core-$BRANCH.out
 make lint 2>&1 | tee /tmp/lint-simulacat-core-$BRANCH.out
@@ -1731,18 +1756,27 @@ Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
   normalization contract, field comparisons, concrete prefix assertions, and a
   tag discriminator assertion did not close the proof. In particular, Dafny did
   not establish that the short tag `v1.0.0` yields `refs/tags/v1.0.0`. No
-  counterexample was reported. Neither ref mutation has run. Consider
-  separating the concrete cases into individual lemmas while retaining
-  `Witnesses` and every postcondition.
+  counterexample was reported. Under the exception, explicit prefix comparisons
+  alone still failed. Comparing the differing characters at offsets zero and
+  five proved both inequalities. All ref obligations then passed (16 verified).
+  Extracting `namedRef` and `otherRef` for complexity limits and checking empty
+  REST paths raised the total to 17 verified.
 - The allocator journal records four runs for three proof variants. The
   initial generated baseline ran twice, differing only by the UTF-16 header.
   The second variant added prefix maximum and membership invariants. The third
   added bounds and whole-sequence membership. Dafny could not preserve
   `max <= MAX_ISSUE_NUMBER` or establish that the predecessor of the result
-  occurs in `used`. No counterexample was reported. Consider making the indexed
-  bound and membership witnesses explicit before changing the production
-  representation. The distinctness proof and both allocator mutations remain
-  pending.
+  occurs in `used`. No counterexample was reported. Under the exception,
+  asserting each element's membership, indexing the non-empty sequence at zero,
+  and giving an index witness for each element established the maximum and
+  successor bounds. Adding `AppendPreservesDistinctness` and
+  `AllocateThenAppend` completed the allocator spike (6 verified, 0 errors).
+- Scratch mutations through `lsc regen` all exited 1. Adding two violated
+  range, empty input, and successor guarantees. Starting at one violated the
+  loop invariants on entry. Removing the two ref guards first exposed the
+  corresponding failure reasons. Putting canonical validity first in the
+  contract also exposed non-emptiness and forbidden-prefix violations. Repeat
+  on the shipped pair in `EP-M5`.
 
 Planning-time evidence, 2026-12-06 (scratch workspace; not committed):
 
@@ -1806,6 +1840,13 @@ Skills to load during implementation:
 Revision 3 replaces the 0.6.18 pin after the baseline version check. The
 120-second canary still needs `--slow`. Generation alone returned zero despite
 the deliberately false postcondition.
+
+The exception closed the outstanding feasibility obligations without changing
+the allocator or ref grammar. A fresh two-file batch with
+`lsc check --backend=dafny --slow` verified 17 ref and 6 allocator checks with
+zero errors. Both records were complete and included all expected targets. The
+first delivery layer ships the ref kernel. The second layer integrates the
+allocator and repeats the checks against production.
 
 ## Superseded history
 

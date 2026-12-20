@@ -32,6 +32,8 @@
   how comment simulations isolate request diagnostics.
 - [Linting strategy ADR][adr-linting] — Review the pinned Oxlint plug-ins, the
   enabled rule set, and the documented rule conflicts.
+- [Fixture proof boundary ADR][adr-proofs] — Check what the ref and
+  allocation proofs establish and how to reproduce them.
 
 ## Understand the design and API coverage
 
@@ -65,6 +67,7 @@ default branch at import time. The complexity guide has three local grammar
 corrections; the documentation style guide is an unchanged import.
 
 [complexity-guide]: complexity-antipatterns-and-refactoring-strategies.md
+[adr-proofs]: adrs/adr-0002-lemmascript-proof-boundary.md
 [adr-linting]: adrs/adr-0001-linting-strategy.md
 [actors-design]: mocking-services-with-simulacrum-actors-and-stable-keyset-connections.md
 [plan-111]: execplans/1-1-1-re-key-repositories-and-refs-by-canonical-identifiers.md
