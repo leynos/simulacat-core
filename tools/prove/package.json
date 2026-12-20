@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "report:audit": "bun audit"
+  },
+  "dependencies": {
+    "lemmascript": "0.6.23"
+  }
+}

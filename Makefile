@@ -1,5 +1,5 @@
 .PHONY: all fmt check-fmt typecheck docs-check lint biomejs oxlint test \
-	build clean generate markdownlint nixie spelling
+	build clean generate markdownlint nixie spelling prove
 
 # `make fmt` fixes Markdown in place, so the linter has to be a real
 # executable rather than a `bunx` resolution that may reach the registry.
@@ -51,6 +51,9 @@ oxlint:
 
 test:
 	bun run test
+
+prove:
+	bun scripts/prove.mjs
 
 build:
 	bun run build

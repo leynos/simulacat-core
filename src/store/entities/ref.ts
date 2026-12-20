@@ -1,5 +1,6 @@
 /** @file Git ref fixture schema and canonical ref keys. */
 import {z} from 'zod';
+import {normalizeRefName} from './ref-name.ts';
 
 type RefStoreKeyInput = {
   owner: string;
@@ -16,11 +17,6 @@ type RefStoreKeyInput = {
 export const refStoreKey = (ref: RefStoreKeyInput): string => `${ref.owner}/${ref.repo}:${ref.qualifiedName}`;
 
 const refObjectTypeSchema = z.enum(['commit', 'tag']);
-type RefObjectType = z.infer<typeof refObjectTypeSchema>;
-
-const defaultRefPrefix = (objectType: RefObjectType) => {
-  return objectType === 'tag' ? 'refs/tags/' : 'refs/heads/';
-};
 
 /**
  * Validates and normalizes a minimal Git ref fixture.
@@ -29,10 +25,8 @@ const defaultRefPrefix = (objectType: RefObjectType) => {
  * `qualifiedName`, an optional fully qualified `ref` such as
  * `refs/heads/main`, and an object link whose `object.type` defaults to
  * `'commit'`. During transformation, `ref` takes precedence over
- * `qualifiedName`, so the output `qualifiedName` and `ref` may differ from the
- * input `qualifiedName` when both are provided. The `ref` value is prefixed
- * through `defaultRefPrefix(ref.object.type)` when it is not already fully
- * qualified, `node_id` is synthesized as Base64 of
+ * `qualifiedName`, then the canonical result supplies both output names.
+ * `node_id` is synthesized as Base64 of
  * `Ref:${refStoreKey({owner, repo, qualifiedName})}`.
  *
  * @returns The normalized `GitHubRef` shape used by the store and adapters.
@@ -63,11 +57,15 @@ export const githubRefSchema = z
       url: z.string().optional()
     })
   })
-  .transform((ref) => {
-    const qualifiedName = ref.ref ?? ref.qualifiedName;
-    const fullRef = qualifiedName.startsWith('refs/')
-      ? qualifiedName
-      : `${defaultRefPrefix(ref.object.type)}${qualifiedName}`;
+  .transform((ref, context) => {
+    const raw = ref.ref ?? ref.qualifiedName;
+    const normalized = normalizeRefName(raw, ref.object.type);
+    if (normalized.tag === 'error') {
+      context.addIssue({code: 'custom', message: `Invalid ref name: ${normalized.reason}`});
+      return z.NEVER;
+    }
+
+    const {qualifiedName, ref: fullRef} = normalized;
 
     return {
       ...ref,
