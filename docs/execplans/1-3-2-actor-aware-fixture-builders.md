@@ -438,7 +438,10 @@ postcondition, and run all four negative controls.
   limit growth. At `db909aa` all 619 tests and the full local gates passed.
   CodeRabbit CLI found no issues. The code total reached 5,092 net lines across
   63 files.
-- [ ] `EP-M5` Verification closure.
+- [ ] `EP-M5` Verification closure. All four production mutations failed.
+  Five generated suites relied on fast-check defaults. Set the shared seed
+  explicitly and collected classifications with scratch counters. See the
+  production verification record below. Hosted validation pending.
 - [ ] `EP-M6` Documentation and delivery closure.
 
 ## Surprises & discoveries
@@ -1905,6 +1908,66 @@ Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
   corresponding failure reasons. Putting canonical validity first in the
   contract also exposed non-emptiness and forbidden-prefix violations. Repeat
   on the shipped pair in `EP-M5`.
+
+### Production verification on 20 December 2026
+
+Scratch copies of the shipped kernels and both companions went through
+`lsc regen --backend=dafny` with one change apiece. All four runs exited 1 at a
+postcondition. The locations below refer to regenerated scratch files.
+
+| Mutation                      | Failed obligation                                                       |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| Advance by two                | `numbering.dfy` line 29, successful allocation stays within range       |
+| Initialize the maximum to one | `numbering.dfy` line 37, automatic allocation succeeds below exhaustion |
+| Accept an empty name          | `ref-name.dfy` line 49, canonical ref prefix                            |
+| Accept a nested namespace     | `ref-name.dfy` line 50, canonical qualified name                        |
+
+The false canary with a 120-second manifest timeout printed
+`timeout 120s > 60s, gen-check only` and exited 0 without `--slow`. With
+`--slow`, Dafny rejected `canary(n) == n + 2` with zero verified and one error.
+The production gate checks this failure before running both kernels. The
+verifier inventory covers ten ref targets and five numbering targets. Dafny
+verified 17 and eight declarations respectively. The audit returned zero
+findings. Inspection of the maintained proof additions found no assumptions,
+axioms, disabled verification or bodyless declarations.
+
+Classification used the same five property suites with seed 13,101 and
+observation counters in scratch copies. All 26 tests passed.
+
+- `INV-1` runs seven classes separately, 40 each, so each accounts for
+  14.3% of the 280 runs. Both HTTP readers and GraphQL resolve the same branch
+  and tag. The two ref mutations exercise `L1`; its concrete witnesses and
+  lookup agreement also run in the proof gate.
+- `INV-2`, `INV-4` and `INV-8` exercised 2,647 generated calls across 200
+  programs, each starting with an organization, a member, a repository, a fork
+  and a cross-owner pull request. Every program includes all eight kinds. The
+  same programs compare converted coordinates, input containment and array
+  lengths, including caught failures. Both oracles reported the expected error
+  on each of 200 corruptions. Counts were 19 unknown owners, 20 unknown
+  authors, 20 unknown memberships, 21 wrong installations, 18 missing heads, 24
+  wrong head SHAs, 19 foreign bases, 20 dangling parents, 21 padded collisions
+  and 18 case-only duplicates.
+- `INV-3` exercised 249 stored issues and 251 stored pull requests across
+  all eight boundary values. The 500 mixed sequences contained 965 automatic,
+  1,150 valid explicit and 851 invalid requests. Removing integrality checks
+  shrank the stored and requested counterexamples to `[1.5,false]` and
+  `[[1.5]]`. The two allocator mutations exercise `L2`. `L3` uses that result
+  to prove distinctness after append.
+- `INV-5` replayed the 200 programs across clock and counter changes.
+  Handwritten incomplete organization and blob controls exposed generated
+  defaults, while the composed states remained identical.
+- `INV-6` generated 50 hyphenated and 50 plain logins. The grammar alone
+  admitted the 77-character control, the full schema rejected it and a
+  case-changed header resolved as anonymous.
+- `INV-7` rejected a sample forbidden import while scanning the production
+  fixture modules.
+- `INV-9` compared runs with and without caught call failures, including
+  duplicate, invalid-number, invalid-input, unknown-reference and
+  invalid-relation errors. Separate controls rejected incompatible lifecycle
+  fields, nested unknown keys, asynchronous callbacks and retained calls. Type
+  checks cover the omitted and wrongly typed handles. Schema failures at final
+  conversion and callback aborts terminate the build, so those failures are
+  outside the recoverable call model.
 
 Planning-time evidence, 2026-12-06 (scratch workspace; not committed):
 
