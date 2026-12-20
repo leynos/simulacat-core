@@ -203,7 +203,7 @@ The following ceilings apply cumulatively across all three delivery layers
 
 - Code: at most 5,600 net lines and 68 files under the revision 4 exception.
 - Configuration: at most 160 net lines and 10 files.
-- Documentation: at most 650 net lines and 12 files.
+- Documentation: at most 650 net lines and 13 files.
 
 Other triggers:
 
@@ -226,6 +226,17 @@ Other triggers:
   baseline: stop and tune property run counts before continuing.
 - A gate fails three times for the same root cause after fixes: escalate.
 
+### Documentation budget exception
+
+On 20 December 2026 the delivery review identified a required standalone
+migration guide. Under the user's budget authorization, increase the
+documentation ceiling by one file, from 12 to 13. Keep the 650 net line
+ceiling. Use the existing ADR, place all three index links in the existing
+contents file and link to the installed example instead of copying its program.
+The new guide covers only the step from 0.6.4 to the planned 0.6.5 release.
+Inherited README changes and the removal of the withdrawn braces exception
+still count.
+
 ### Code budget exception (revision 4)
 
 On 2026-12-20 the user authorized a higher ceiling after the `EP-M3`
@@ -239,8 +250,9 @@ The revised ceiling adds 700 lines and eight files. At `fdae8ed` that leaves
 710 lines and ten files. Reserve up to 450 lines and six files for the HTTP and
 packed-package examples, handler extraction and URL-test migration. Keep the
 remaining 260 lines and four files for verification and review repairs. These
-are planning estimates within a single hard code ceiling. All other ceilings,
-proof obligations, property run counts and gates stand.
+are planning estimates within a single hard code ceiling. The documentation
+file allowance above also applies. All other ceilings, proof obligations,
+property run counts and gates stand.
 
 | Area at `fdae8ed`                     | Net lines | Files |
 | ------------------------------------- | --------: | ----: |

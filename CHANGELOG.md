@@ -11,6 +11,8 @@
 
 ## \[0.6.5]
 
+See the [0.6.5 migration guide](docs/v0-6-5-migration-guide.md).
+
 ### Added
 
 - Compose seeded users, organizations, repositories and collaboration

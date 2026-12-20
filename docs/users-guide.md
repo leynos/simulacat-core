@@ -633,6 +633,9 @@ coexist safely.
 
 ## Breaking changes
 
+Read the [0.6.5 migration guide](v0-6-5-migration-guide.md) for seed coordinate
+changes, ref keys and shared numbering.
+
 ### 1.3.2 — Seeded ref keys (unreleased)
 
 Check these changes before the next pre-1.0 minor upgrade (0.7.0) or when
