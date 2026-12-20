@@ -31,6 +31,11 @@ of the individual builders.
   [ADR 0002](../adrs/adr-0002-lemmascript-proof-boundary.md).
 - [x] Document the migration and proof workflow. Keep the proof gate in CI.
 
+On 20 December 2026 the delivery review moved the shared seed into this layer.
+The seven generators each completed 40 cases with seed 13,101. The test counts
+completed runs and requires each class to exceed 10% of the measured total.
+Each contributed 40 of 280 runs (14.3%).
+
 ## Decision and recovery
 
 The REST spelling helper translates a string such as `heads/main` without
