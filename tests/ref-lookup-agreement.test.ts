@@ -26,6 +26,7 @@ const initialState: InitialState = {
   branches: [{owner: 'acme', repo: 'widgets', name: 'feature/x', commit: {sha: 'branch-sha'}}],
   blobs: [],
   refs: [
+    {owner: 'acme', repo: 'widgets', qualifiedName: 'refs/heads/topic', object: {sha: 'topic-sha'}},
     {
       owner: 'acme',
       repo: 'widgets',
@@ -39,6 +40,16 @@ const initialState: InitialState = {
       qualifiedName: 'ignored',
       ref: 'refs/tags/v1',
       object: {type: 'commit', sha: 'tag-sha'}
+    }
+  ],
+  pullRequests: [
+    {
+      owner: 'acme',
+      repo: 'widgets',
+      number: 1,
+      title: 'Update feature',
+      base: {ref: 'refs/heads/feature/x', sha: 'branch-sha'},
+      head: {ref: 'refs/heads/topic', sha: 'topic-sha'}
     }
   ],
   commits: [
@@ -62,6 +73,29 @@ const startSimulator = async () => {
 };
 
 describe('ref lookup agreement', () => {
+  it('links qualified pull request refs without changing the supplied names', async () => {
+    const origin = await startSimulator();
+    const response = await fetch(`${origin}/graphql`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        query: `query {
+          repository(owner: "acme", name: "widgets") {
+            pullRequest(number: 1) { baseRefName headRefName baseRef { name } headRef { name } }
+          }
+        }`
+      })
+    });
+    expect(response.status).toBe(200);
+    const pullRequest = {
+      baseRefName: 'refs/heads/feature/x',
+      headRefName: 'refs/heads/topic',
+      baseRef: {name: 'feature/x'},
+      headRef: {name: 'topic'}
+    };
+    expect(await response.json()).toEqual({data: {repository: {pullRequest}}});
+  });
+
   it('resolves branch and tag refs through both REST readers and GraphQL', async () => {
     const origin = await startSimulator();
     const restPaths = [
