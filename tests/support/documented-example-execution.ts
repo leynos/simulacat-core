@@ -29,6 +29,7 @@ export const DOCUMENTED_EXAMPLE_IDS = [
   'installed-seeded-server',
   'repository-node-id',
   'fixture-builders',
+  'actor-aware-fixture-scenario',
   'seed-collaboration-entities',
   'patch-repository-metadata',
   'mount-api-under-v3',

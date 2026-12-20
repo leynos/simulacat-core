@@ -294,3 +294,16 @@ const firstNode = (repository: JsonObject, field: string): JsonObject => {
 
   return asObject(first, `${field} node`);
 };
+
+/**
+ * Checks the actor and shared numbering observed over the installed server.
+ * @param value Parsed output of the actor scenario example.
+ * @throws When the author, number or head differs from the seeded scenario.
+ */
+export function assertActorScenario(value: JsonValue): void {
+  const head = z.object({ref: z.literal('feature/login')});
+  z.object({
+    user: z.object({login: z.literal('alice')}),
+    pull: z.object({number: z.literal(2), head})
+  }).parse(value);
+}

@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {
+  assertActorScenario,
   assertCollaborationEntities,
   assertSimulatedReviewReply,
   assertCurlResponses,
@@ -62,6 +63,7 @@ type TypeScriptOutputContract =
 const typeScriptOutputContracts: Partial<Record<DocumentedExampleId, TypeScriptOutputContract>> = {
   'installed-seeded-server': {kind: 'json', validate: assertQuickStartRepository},
   'repository-node-id': {kind: 'stdout', validate: assertRepositoryNodeId},
+  'actor-aware-fixture-scenario': {kind: 'json', validate: assertActorScenario},
   'fixture-builders': {kind: 'json', validate: assertFixtureBuilders},
   'seed-collaboration-entities': {kind: 'json', validate: assertCollaborationEntities},
   'simulate-review-reply': {kind: 'json', validate: assertSimulatedReviewReply},
