@@ -352,7 +352,19 @@ postcondition, and run all four negative controls.
 - [x] `EP-M2` Coordinate agreement, number allocation and its proof, and the
   pure policy core. The first run passed 550 tests in 94.85 seconds. A late
   check for an unseeded pull request endpoint required fresh validation.
-- [ ] `EP-M3` Scenario builder and actor headers.
+- [x] Published `d4134fc` in
+      [PR 163](https://github.com/leynos/simulacat-core/pull/163).
+  The final 554 tests passed in 91.96 seconds, including the review regressions
+  for inherited properties, shared login namespaces and padded coordinates.
+  Hosted proof, verification and CodeScene checks passed. CodeRabbit accepted
+  L2 and L3 within the stated assumptions.[^number-review]
+- [ ] `EP-M3` Scenario builder and actor headers. Observed the missing public
+  export before implementation. Connected both collaboration planners to the
+  guarded allocator and verified the clock and Faker tripwires on generated
+  builds. The declaration build exposed an inaccessible symbol. Named the brand
+  interface and documented the emitted fields. All 579 tests then passed.
+  Review prompted an integer guard at the public allocator boundary, cause
+  preservation on callback failure and handling of late rejections.
 - [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
 - [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
@@ -1880,6 +1892,8 @@ the allocator or ref grammar. A fresh two-file batch with
 zero errors. Both records were complete and included all expected targets. The
 first delivery layer ships the ref kernel. The second layer integrates the
 allocator and repeats the checks against production.
+
+[^number-review]: <https://github.com/leynos/simulacat-core/pull/163#issuecomment-7878467996>
 
 ## Superseded history
 
