@@ -9,8 +9,7 @@
  */
 
 import {describe, expect, it} from 'bun:test';
-import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import fc from 'fast-check';
@@ -227,18 +226,23 @@ describe('runBunAudit', () => {
 describe('scripts/run-audit.mjs (fake bun)', () => {
   /** Run the CLI with a `bun` on PATH that prints `stdout` and exits with `status`. */
   function runCli({stdout, status, referenceDate}) {
-    const directory = mkdtempSync(path.join(tmpdir(), 'run-audit-'));
+    const directory = mkdtempSync(path.join(repositoryRoot, ".run-audit's-fixture-"));
     try {
+      // Keep CLI expiry scenarios stable as production exceptions are retired.
+      mkdirSync(path.join(directory, 'scripts'));
+      mkdirSync(path.join(directory, 'security'));
+      copyFileSync(path.join(repositoryRoot, 'scripts/run-audit.mjs'), path.join(directory, 'scripts/run-audit.mjs'));
+      writeFileSync(path.join(directory, 'security/audit-exceptions.json'), JSON.stringify(LEDGER));
       const fixture = path.join(directory, 'report.json');
       writeFileSync(fixture, stdout);
       const bun = path.join(directory, 'bun');
       const argsFile = path.join(directory, 'args.txt');
-      writeFileSync(bun, `#!/bin/sh\nprintf '%s' "$*" > '${argsFile}'\ncat '${fixture}'\nexit ${status}\n`);
+      writeFileSync(bun, `#!/bin/sh\nprintf '%s' "$*" > args.txt\ncat report.json\nexit ${status}\n`);
       chmodSync(bun, 0o755);
       const env = {...process.env, PATH: `${directory}:${process.env.PATH}`};
       if (referenceDate) env.AUDIT_REFERENCE_DATE = referenceDate;
       const result = spawnSync(process.execPath, ['scripts/run-audit.mjs'], {
-        cwd: repositoryRoot,
+        cwd: directory,
         env,
         encoding: 'utf8'
       });
