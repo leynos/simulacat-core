@@ -1,8 +1,9 @@
 /**
  * @file Keep foundation request data out of opt-in simulator diagnostics.
  *
- * Install the request observer before parsing and use shared commentRoutes
- * templates to label rejected requests without leaking paths. The composition
+ * Foundation installs its body parsers first. An error handler observes
+ * parser failures and labels them with shared commentRoutes templates.
+ * Normal requests pass through the observer afterwards. The composition
  * root in src/index.ts separately registers the payload-free store action
  * that keeps raw requests out of foundation diagnostics.
  */
