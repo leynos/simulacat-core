@@ -2087,11 +2087,16 @@ previously reduced the net documentation count.
 
 The final count against `167a0bd` under the declared categories is 5,337 net
 code lines in 63 files, leaving 263 lines and five files. Configuration uses 82
-net lines in seven files, and documentation uses 519 net lines in 12 files. The
+net lines in seven files, and documentation uses 533 net lines in 12 files. The
 largest changed code file is 362 lines. For a conservative cross-check,
 including the inherited `bin/seeded.cjs` as code gives 5,390 lines in 64 files.
 Including the root package manifest as configuration gives 86 lines in eight
 files. Both totals remain within budget.
+
+The formal review added 14 net guide lines for staging the reviewed proof
+companions before drift checks. Reusing the seeded branch in the malformed
+lookup test cost no extra lines. The old test passed a double-stripping
+mutation. The strengthened test caught HTTP 200 instead of 404.
 
 The two replay conflicts in the progress log kept completed results once. For
 the five overlapping guides and indexes, comparison confirmed that the earlier
