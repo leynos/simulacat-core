@@ -707,10 +707,10 @@ update the allocator, run the following commands.
 tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/numbering.ts
 ```
 
-Review the merged proof and generated companion together. Resolve conflicts in
-the maintained proof, retain its obligations, and update
-`proofs/expected-targets.json` when targets change. Resolve recovery files,
-then stage the reviewed baseline and check for drift.
+Review the merged proof and its generated ancestor `numbering.dfy.gen`
+together. Resolve conflicts in the maintained proof, retain its obligations,
+and update `proofs/expected-targets.json` when targets change. Resolve recovery
+files, then stage the reviewed baseline and check for drift.
 
 ```bash
 git add proofs/src/store/entities/numbering.dfy{,.gen} proofs/expected-targets.json
