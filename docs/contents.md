@@ -32,8 +32,8 @@
   how comment simulations isolate request diagnostics.
 - [Linting strategy ADR][adr-linting] — Review the pinned Oxlint plug-ins, the
   enabled rule set, and the documented rule conflicts.
-- [Fixture proof boundary ADR][adr-proofs] — Check what the ref and
-  allocation proofs establish and how to reproduce them.
+- [Fixture proof boundary ADR][adr-proofs] — Check the scope of the ref proof
+  and how to reproduce it.
 
 ## Understand the design and API coverage
 
