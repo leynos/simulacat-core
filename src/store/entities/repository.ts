@@ -176,7 +176,7 @@ export const githubRepositorySchema = z
     /** Primary programming language detected in the repository, or `null` if unknown. */
     language: z.nullable(z.string()).optional().default(null),
     /** Name of the repository's default branch. */
-    default_branch: coordinateString.optional().default('main'),
+    default_branch: z.string().optional().default('main'),
     /** Repository visibility, either `public` or `private`. */
     visibility: z.enum(['public', 'private']).default('public'),
     /** Whether the repository is private. */

@@ -761,9 +761,9 @@ normalizes a coordinate, so the stored spelling is the supplied spelling.
   repository exists.
 - Branch and tag names: 1 to 255 ASCII characters; one or more components
   from `[A-Za-z0-9._-]+` joined by single `/`; no component starts with `.` or
-  ends with `.lock`; no `..`; the name does not start with `-` or `refs/` and
-  is not `HEAD`. Compared exactly, because Git ref names are case-sensitive.
-  Branch and tag names share one name space per repository (§1).
+  ends with `.lock`; no `..`; no trailing dot. The name does not start with `-`
+  or `refs/` and is not `HEAD`. Compared exactly, because Git ref names are
+  case-sensitive. Branch and tag names share one name space per repository (§1).
 - Blob path: non-empty; no leading `/`; no leading or trailing character
   that `String.prototype.trim` would remove; no characters in U+0000 to U+001F
   or U+007F. Other Unicode is allowed and is compared by UTF-16 code unit
@@ -780,7 +780,9 @@ Schema agreement. `EP-M2` introduces one `coordinateString` fragment
 (`z.string().trim().min(1)`) in `src/store/entities/shared.ts` and applies it
 to the repository schema's `owner` and `name`, the branch schema's `owner`,
 `repo`, and `name`, and the blob schema's `owner` and `repo`, matching the
-schemas that already trim. Blob `path` is not trimmed.
+schemas that already trim. Blob `path` and repository `default_branch` retain
+their input spelling. The integrity check trims the latter only when resolving
+the branch key, preserving the existing seed schema under `C9`.
 
 Actor lookup. The header value is `user:<login>` with the seeded spelling. A
 header with a different case does not resolve and the request is anonymous;
