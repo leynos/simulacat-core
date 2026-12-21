@@ -1,8 +1,10 @@
 /**
  * @file Keep foundation request data out of opt-in simulator diagnostics.
  *
- * The HTTP adapter substitutes a payload-free action for request recording and
- * handles parser errors before malformed input can reach the comment routes.
+ * Install the request observer before parsing and use shared commentRoutes
+ * templates to label rejected requests without leaking paths. The composition
+ * root in src/index.ts separately registers the payload-free store action
+ * that keeps raw requests out of foundation diagnostics.
  */
 import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';

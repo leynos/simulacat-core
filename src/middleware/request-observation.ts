@@ -1,9 +1,10 @@
 /**
  * @file Report completed responses using route templates without request data.
  *
- * The server installs this middleware before routing so parser failures and
- * successful requests share one sequence. Tests can attach a bounded log to
- * inspect retries.
+ * The protected-requests middleware installs this observer for both parser
+ * failures and successful requests. Only shared comment route templates,
+ * /health and /user receive named labels. Other paths become /unmapped so
+ * a bounded log can expose retry history without disclosing input paths.
  */
 import type {RequestHandler, Response} from 'express';
 import {z} from 'zod';

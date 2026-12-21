@@ -1,8 +1,10 @@
 /**
  * @file Stable actor contract reexports for REST, GraphQL and consumers.
  *
- * Import actor helpers here to share identity selection across transports while
- * keeping parsing, authentication and diagnostics in separate modules.
+ * Use this facade to share actor selection across transports. It re-exports
+ * contracts from actors/types.ts, parsing and resolution from
+ * actors/identity.ts, authentication from actors/context.ts and diagnostic
+ * helpers from actors/observability.ts.
  */
 export {
   requestActorHeader,

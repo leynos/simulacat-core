@@ -13,9 +13,9 @@ import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';
 /**
  * Builds middleware that attaches `req.simulacatActor` once per request.
  *
- * The returned Express `RequestHandler` mutates `request.simulacatActor` with
- * the context from `buildActorContext`, records one REST parse observation via
- * `observeParsedRequestActor`, and then calls `next()`.
+ * Use `contextFromSelection` for a mapped Bearer user and `buildActorContext`
+ * for header-based selection. Attach the result to `request.simulacatActor`,
+ * record one REST parse observation and call `next()`.
  *
  * @example
  * ```ts

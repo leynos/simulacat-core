@@ -1,9 +1,10 @@
 /**
  * @file Express routes translating GitHub comment requests to domain operations.
  *
- * The server registers these handlers when comment support is enabled. They
- * translate HTTP paging and authentication into store operations and project
- * the results for clients.
+ * When enabled, extend-api.ts registers handlers using the commentRoutes
+ * templates shared with diagnostics. readCommentModel supplies fixture data.
+ * commitComment orders writes around faults selected by createFaultTaker.
+ * Both reads and writes use projectComment to build the client response.
  */
 import type {Request, Response, Router} from 'express';
 import {z} from 'zod';
