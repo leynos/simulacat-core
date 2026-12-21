@@ -2,6 +2,7 @@
 import {describe, expect, it} from 'bun:test';
 import {findStoreIntegrityViolations} from '../src/fixtures/integrity.ts';
 import {convertInitialStateToStoreState, githubInitialStoreSchema} from '../src/store/entities.ts';
+import {githubRepositorySchema} from '../src/store/entities/repository.ts';
 import {branchStoreKey, commitStoreKey, issueStoreKey, pullRequestStoreKey, refStoreKey} from '../src/store/keys.ts';
 
 const rootSha = 'a'.repeat(40);
@@ -61,7 +62,14 @@ function validTables(branch = 'main') {
 
 describe('fixture store integrity', () => {
   it('resolves padded repository defaults against the normalized branch key', () => {
-    expect(findStoreIntegrityViolations(validTables(' main '))).toEqual([]);
+    const tables = validTables(' main ');
+    expect(Object.values(tables.repositories)[0]?.default_branch).toBe(' main ');
+    expect(findStoreIntegrityViolations(tables)).toEqual([]);
+  });
+
+  it.each(['', '   '])('preserves the raw repository default %j', (default_branch) => {
+    const seed = githubRepositorySchema.parse({owner: 'acme', name: 'widgets', default_branch});
+    expect(seed.default_branch).toBe(default_branch);
   });
 
   it('accepts a valid converted state with branch, tag, issue, and pull request links', () => {
