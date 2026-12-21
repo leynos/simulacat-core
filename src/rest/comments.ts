@@ -134,15 +134,15 @@ const requestedRoot = (context: RouteContext, request: Request): number | false 
 
 /** Translate a validated write request, including one-shot fault controls. */
 async function writeComment(context: RouteContext, request: Request): Promise<Outcome> {
-  if (!validTarget(context, request)) return {outcome: 'refused', status: 404, message: 'Not Found'};
+  if (!validTarget(context, request)) return {outcome: 'refused', reason: 'missing'};
   const user = context.resolveUser(request);
-  if (!user) return {outcome: 'refused', status: 401, message: 'Authentication required'};
+  if (!user) return {outcome: 'refused', reason: 'authentication'};
   const parsed = z.object({body: z.string().min(1)}).safeParse(request.body);
-  if (!parsed.success) return {outcome: 'refused', status: 422, message: 'Validation Failed'};
+  if (!parsed.success) return {outcome: 'refused', reason: 'validation'};
   const inReplyToId = requestedRoot(context, request);
-  if (inReplyToId === false) return {outcome: 'refused', status: 404, message: 'Not Found'};
+  if (inReplyToId === false) return {outcome: 'refused', reason: 'missing'};
   const target = discussion(request);
-  if (target.number === undefined) return {outcome: 'refused', status: 404, message: 'Not Found'};
+  if (target.number === undefined) return {outcome: 'refused', reason: 'missing'};
   const date = context.writeClock();
   return commitComment(context.writes, {
     kind: context.kind,
@@ -159,6 +159,17 @@ async function writeComment(context: RouteContext, request: Request): Promise<Ou
   });
 }
 
+/** Translate a classified failure only at the HTTP response boundary. */
+function writeError(response: Response, result: Exclude<Outcome, {outcome: 'created'}>) {
+  if (result.outcome === 'refused') {
+    if (result.reason === 'authentication') return error(response, 401, 'Authentication required');
+    if (result.reason === 'validation') return error(response, 422, 'Validation Failed');
+    return error(response, 404, 'Not Found');
+  }
+  if ('fault' in result) return error(response, result.fault.status, 'Simulated failure');
+  return error(response, result.outcome === 'conflict' ? 409 : 500, 'Comment write failed');
+}
+
 /** Observe the completed response and map one classified write to HTTP. */
 async function respondToWrite(
   context: RouteContext,
@@ -169,7 +180,7 @@ async function respondToWrite(
   recordRoute(response, context.route);
   const result = await writeComment(context, request);
   response.once('finish', () => recordOutcome(context.kind, result.outcome, response.statusCode));
-  if (result.outcome !== 'created') return error(response, result.status, result.message);
+  if (result.outcome !== 'created') return writeError(response, result);
   return response.status(201).json(project(context, result.item));
 }
 

@@ -741,11 +741,14 @@ GET handlers receive discussion queries and projection settings.
 IDs separately for issue and review comments. Each listener owns its allocator.
 
 `src/rest/comment-write.ts` orders validation, fault selection and persistence.
-The operations adapter sends writes through `src/store/comment-dispatch.ts`,
-which attaches a typed, non-enumerable result port to each StarFX action
-envelope. The command carries data only. Dispatch can complete even when a
-thunk rejects a duplicate, so the adapter requires an explicit success result
-and reselects the same stored row before the route can send HTTP 201.
+It returns a classified outcome and preserves configured fault statuses. The
+HTTP adapter in `src/rest/comments.ts` chooses the public error message and
+maps the other outcomes to status codes. The operations adapter sends writes
+through `src/store/comment-dispatch.ts`, which attaches a typed, non-enumerable
+result port to each StarFX action envelope. The command carries data only.
+Dispatch can complete even when a thunk rejects a duplicate, so the adapter
+requires an explicit success result and reselects the same stored row before
+the route can send HTTP 201.
 
 An unset port means the action supplied no result (`unset-result`). A failed
 read-back means the store could not confirm persistence (`write-failure`). The
@@ -757,7 +760,11 @@ gives no cross-process uniqueness guarantee.
 The store directory also contains adapters. Actor header parsing, environment
 settings and debug output belong to these adapters. Listener wiring injects the
 diagnostic policy. Standalone helper callers without an injected policy retain
-the original process-local counter interface for compatibility.
+the original process-local counter interface for compatibility. The default
+observer on `requireUserActor` preserves the existing resolution, selection and
+authentication counters. Callers can inject another observer. Listener debug
+policy is fixed at construction. Standalone helpers continue to read the
+environment for each event.
 
 `src/extend-api.ts` creates one recorder per listener through
 `src/http/comment-metrics.ts` and injects it into the comment handlers. The

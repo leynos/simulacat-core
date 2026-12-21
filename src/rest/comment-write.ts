@@ -20,17 +20,17 @@ type WritePort = Pick<ReturnType<typeof commentOperations>, 'validate' | 'append
 };
 export type Outcome =
   | {outcome: 'created'; item: Comment}
-  | {outcome: 'before' | 'after' | 'refused' | 'conflict' | 'write-failure'; status: number; message: string};
+  | {outcome: 'before' | 'after'; fault: {status: number}}
+  | {outcome: 'refused'; reason: 'authentication' | 'validation' | 'missing'}
+  | {outcome: 'conflict' | 'write-failure'};
 
-/** Map storage refusals without reflecting any user-supplied field. */
+/** Classify refusals without retaining any user-supplied field. */
 function rejectedWrite(error: CommentDomainError | {kind: 'write-failure' | 'unset-result'}): Outcome {
-  if (!(error instanceof CommentDomainError)) {
-    return {outcome: 'write-failure', status: 500, message: 'Comment write failed'};
-  }
-  if (error.reason === 'duplicate-id') return {outcome: 'conflict', status: 409, message: 'Comment write failed'};
-  if (error.reason === 'unknown-author') return {outcome: 'refused', status: 401, message: 'Authentication required'};
-  if (error.reason === 'invalid-command') return {outcome: 'refused', status: 422, message: 'Validation Failed'};
-  return {outcome: 'refused', status: 404, message: 'Not Found'};
+  if (!(error instanceof CommentDomainError)) return {outcome: 'write-failure'};
+  if (error.reason === 'duplicate-id') return {outcome: 'conflict'};
+  if (error.reason === 'unknown-author') return {outcome: 'refused', reason: 'authentication'};
+  if (error.reason === 'invalid-command') return {outcome: 'refused', reason: 'validation'};
+  return {outcome: 'refused', reason: 'missing'};
 }
 
 /** Keep expected relationship refusals separate from unexpected storage errors. */
@@ -54,9 +54,9 @@ export async function commitComment(port: WritePort, command: WriteCommand): Pro
   const rejected = refusal(port, command);
   if (rejected) return rejected;
   const fault = port.takeFault('POST', path);
-  if (fault?.phase === 'before') return {outcome: 'before', status: fault.status, message: 'Simulated failure'};
+  if (fault?.phase === 'before') return {outcome: 'before', fault: {status: fault.status}};
   const result = await port.append(kind, draft);
   if (!result.ok) return rejectedWrite(result.error);
-  if (fault) return {outcome: 'after', status: fault.status, message: 'Simulated failure'};
+  if (fault) return {outcome: 'after', fault: {status: fault.status}};
   return {outcome: 'created', item: result.comment};
 }

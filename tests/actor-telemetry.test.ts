@@ -153,3 +153,20 @@ it('attributes OpenAPI authentication failures only to the serving listener', as
     await Promise.all([primary.ensureClose(), other.ensureClose()]);
   }
 });
+
+it('retains the listener debug policy when the environment changes', () => {
+  const key = 'SIMULACAT_ACTOR_OBSERVABILITY';
+  const previous = process.env[key];
+  const debug = spyOn(console, 'debug').mockImplementation(() => {});
+  try {
+    process.env[key] = '1';
+    const telemetry = createActorTelemetry(false);
+    process.env[key] = '0';
+    observeResolvedRequestActor('rest', {kind: 'anonymous'}, {kind: 'anonymous'}, {telemetry});
+    expect(debug.mock.calls).toHaveLength(1);
+  } finally {
+    debug.mockRestore();
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  }
+});
