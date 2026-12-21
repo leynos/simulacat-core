@@ -99,7 +99,7 @@ const repositoryViolations: IntegrityRule = (tables) =>
     const ownerExists = accountExists(tables, repository.owner);
     const defaultBranchExists =
       tables.branches[
-        branchStoreKey({owner: repository.owner, repo: repository.name, name: repository.default_branch})
+        branchStoreKey({owner: repository.owner, repo: repository.name, name: repository.default_branch.trim()})
       ] !== undefined;
     return [
       ...(ownerExists
