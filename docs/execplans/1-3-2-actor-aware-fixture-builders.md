@@ -2085,13 +2085,16 @@ After the audit prerequisite merged into main, the launcher was replayed at
 the audit tests and the withdrawn exception document. That deletion had
 previously reduced the net documentation count.
 
-The final count against `167a0bd` under the declared categories is 5,352 net
-code lines in 63 files, leaving 248 lines and five files. Configuration uses 82
-net lines in seven files, and documentation uses 536 net lines in 12 files. The
-largest changed code file is 362 lines. For a conservative cross-check,
-including the inherited `bin/seeded.cjs` as code gives 5,405 lines in 64 files.
-Including the root package manifest as configuration gives 86 lines in eight
-files. Both totals remain within budget.
+Before the launcher merged, the comparison against `167a0bd` measured 5,352 net
+code lines in 63 files and 536 documentation lines in 12 files. Counting the
+inherited launcher executable too gave 5,405 lines in 64 files.
+
+On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
+`1c7b61b`. GitHub retargeted the stack to main. Both implementation patches
+remained byte-identical after replay. Against that new merge base the final
+count is 5,120 net code lines in 60 files, leaving 480 lines and eight files.
+Configuration uses 82 net lines in seven files, and documentation uses 439 net
+lines in 11 files. The largest changed code file is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
