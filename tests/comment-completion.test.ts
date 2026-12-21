@@ -6,6 +6,7 @@
  * cannot be confirmed.
  */
 import {expect, it, spyOn} from 'bun:test';
+import {commentResultPort, type CommentResultSlot} from '../src/store/actions/comment.ts';
 import {dispatchComment} from '../src/store/comment-dispatch.ts';
 import {CommentDomainError} from '../src/store/comment-domain.ts';
 import type {Comment} from '../src/store/comments.ts';
@@ -16,6 +17,25 @@ import {seed, start} from './reply-fixtures.ts';
 async function dispatch(store: ExtendedSimulationStore, comment: Comment) {
   return dispatchComment(store, {kind: 'issue', comment});
 }
+
+it('StarFX dispatch omits both success and rejection results from the thunk', async () => {
+  const {server} = await start({});
+  try {
+    const {store, actions, schema} = server.simulationStore;
+    const create = actions.createComment({kind: 'issue', comment: seed});
+    expect(await store.dispatch(create)).toBeUndefined();
+    expect(schema.issueComments.selectTableAsList(store.getState())).toEqual([seed]);
+    const duplicate = actions.createComment({kind: 'issue', comment: {...seed, body: 'replacement'}});
+    // Confirm the thunk actually ran even though dispatch discarded its result.
+    const slot: CommentResultSlot = {};
+    Object.defineProperty(duplicate, commentResultPort, {value: slot});
+    expect(await store.dispatch(duplicate)).toBeUndefined();
+    expect(slot.result).toMatchObject({ok: false, error: {reason: 'duplicate-id'}});
+    expect(schema.issueComments.selectTableAsList(store.getState())).toEqual([seed]);
+  } finally {
+    await server.ensureClose();
+  }
+});
 
 it('completes each command once and preserves the stored row on duplicate creation', async () => {
   const {server} = await start({});

@@ -7,7 +7,7 @@ Status: IMPLEMENTED
 A client can read seeded GitHub comments, post as a known user and discover
 whether a failed request stored a reply. Run the HTTP tests below against a
 fresh local server. A second client can read exactly one stored reply after a
-simulated lost acknowledgement. Rentaneko will exercise this with the real
+simulated lost acknowledgement. Rentaneko exercises this with the real
 `vk reply` executable independently.
 
 ## Constraints
@@ -50,6 +50,14 @@ resource identity. Reserve faults synchronously to prevent double consumption.
 - [x] Re-run all five vk cases after the router refactor.
 - [x] Exercise the published example and bounded observation history.
 
+- [x] 2026-12-21. Core `c81a7b8` passed `make all` (602 tests), Markdown
+  lint, Nixie, audit, build, CodeScene and hosted verification.
+- [x] 2026-12-21. Rentaneko `311c655` pinned that revision and passed the
+  live suite and five scenarios using the real vk binary.
+
+- [x] 2026-12-21. The review follow-up adds a 603rd test confirming that
+  raw StarFX dispatch returns no result for either creation or rejection.
+
 ## Surprises & discoveries
 
 The client sends only Bearer credentials. The default actor parser accepts
@@ -77,15 +85,12 @@ web fields against GitHub before permitting a reply.
 
 ## Outcomes & retrospective
 
-Twenty-six focused HTTP tests passed with 91 assertions on 2026-12-20. They
-cover exact reply read-back, nested roots, two concurrent writes with one
-pre-write refusal, one stored comment after HTTP 503, isolated servers, actor
-precedence, invalid fixture references, strict `since`, and pagination sizes 0,
-1, 99, 100 and 101. The local `vk` consumer passed five preliminary cases,
-including replay on page two. The Core source passed targeted TypeScript, Biome
-and Oxlint checks after the route extraction work. The executable guide tests
-also passed. The release gates in this plan apply to the exact publication
-candidate. Rentaneko repeats the consumer run against its pinned dependency.
+At `c81a7b8` the full Core suite passed 602 tests. Rentaneko passed 277 tests
+with 16 skipped by default, plus 13 live simulator cases. Its real vk consumer
+passed preview, issue replay on page two, inline reply, refusal before storage
+and recovery after storage. Diff positions, reactions, thread resolution,
+GraphQL comment operations and general fixture builders remain open. The
+corresponding broader roadmap items remain unchecked.
 
 ## Context and orientation
 
@@ -256,8 +261,14 @@ until EP-M1 passes. Omit it from the milestone commit.
 
 ## Artefacts and notes
 
-Record the failing assertion, green test counts, build result and redacted HTTP
-sequence here as work proceeds. Store large logs in `/var/tmp`.
+The
+[Core verification run](https://github.com/leynos/simulacat-core/actions/runs/50706051722)
+passed at `c81a7b8`. Local `make all` passed 602 tests and `make build`
+succeeded. The
+[Rentaneko run](https://github.com/leynos/rentaneko/actions/runs/50710764053)
+passed at `311c655`. The live ambiguous-write test retained POST 503, GET 200,
+GET 200 in that order across shutdown. The first GET found the stored reply and
+the second confirmed observation left the listener usable.
 
 ## Interfaces and dependencies
 

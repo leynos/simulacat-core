@@ -42,6 +42,7 @@ const headers = {authorization: 'Bearer synthetic-only', 'content-type': 'applic
 const base = '/repos/acme/widgets';
 /** Inspect the decoded body after awaiting transport.
  * @param pending Fetch response promise.
+ * @rejects If the request fails or its response cannot be decoded as JSON.
  * @returns Decoded JSON body.
  */
 async function payload(pending: Promise<Response>) {
@@ -52,6 +53,7 @@ async function payload(pending: Promise<Response>) {
 /** Start a new listener with isolated seed data and observations.
  * @param comments Comment configuration.
  * @param events Destination for completed responses.
+ * @rejects If fixture validation or listener startup fails.
  * @returns Running handle and local origin.
  */
 const start = async (comments: CommentsOptions, events: RequestObservation[] = []) => {

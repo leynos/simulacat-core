@@ -197,7 +197,9 @@ actors through `requireUserActor()` and GraphQL's `requireGraphQLUserActor()`
 respectively. GraphQL Yoga builds the same context from Fetch headers using
 `buildActorContext` and passes it into `createResolvers()`, so `viewer`, REST
 `/user`, caller OpenAPI handlers, and caller Express routes agree for
-equivalent user actor input.
+equivalent explicit user actor headers. The synthetic Bearer mapping applies
+only to REST. With a mapped Bearer credential alone, REST selects the seeded
+user while GraphQL sees an anonymous actor.
 
 For extension code, `getActorContext(request)` reads the middleware-attached
 context and `requireRestUserActor(request, simulationStore, surface)` applies
