@@ -64,8 +64,8 @@ afterEach(async () => {
 });
 
 /** Starts the simulator and returns its root URL. */
-const startSimulator = async () => {
-  const server = await simulation({initialState, apiUrl: '/api/v3'}).listen(0);
+const startSimulator = async (seed = initialState) => {
+  const server = await simulation({initialState: seed, apiUrl: '/api/v3'}).listen(0);
   closeServer = () => server.ensureClose();
   return `http://localhost:${server.port}`;
 };
@@ -90,6 +90,30 @@ async function checkRestRefs(origin: string) {
     expect(response.status).toBe(404);
   }
 }
+
+it.each([false, true])('prefers the exact default ref with a trimmed competitor: %j', async (competing) => {
+  const repo = {owner: 'acme', repo: 'widgets'};
+  const origin = await startSimulator({
+    ...initialState,
+    repositories: [{owner: repo.owner, name: repo.repo, default_branch: ' main'}],
+    refs: [
+      {...repo, qualifiedName: ' main', ref: 'refs/heads/ main', object: {sha: 'branch-sha'}},
+      ...(competing ? [{...repo, qualifiedName: 'main', object: {sha: 'tag-sha'}}] : [])
+    ]
+  });
+  const response = await fetch(`${origin}/graphql`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      query:
+        'query { repository(owner: "acme", name: "widgets") { defaultBranchRef { name target { ... on Commit { oid } } } } }'
+    })
+  });
+  expect(await response.json()).toEqual({
+    data: {repository: {defaultBranchRef: {name: ' main', target: {oid: 'branch-sha'}}}}
+  });
+});
+
 
 describe('ref lookup agreement', () => {
   it('links qualified pull request refs without changing the supplied names', async () => {
