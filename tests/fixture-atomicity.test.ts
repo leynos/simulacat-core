@@ -89,3 +89,17 @@ it('rejects promises from another realm', () => {
   expect(result).not.toBeInstanceOf(Promise);
   expect(() => buildFixtureScenario(() => result)).toThrow(expect.objectContaining({code: 'composition'}));
 });
+
+it('locks the composer and preserves the cause when a then getter throws', () => {
+  const cause = new Error('lookup failed');
+  const build = () =>
+    buildFixtureScenario((scenario) =>
+      runInNewContext('({get then() { return inspect(); }})', {
+        inspect(): never {
+          expect(() => scenario.user({login: 'late'})).toThrow(expect.objectContaining({code: 'composition'}));
+          throw cause;
+        }
+      })
+    );
+  expect(build).toThrow(expect.objectContaining({entity: 'scenario', code: 'composition', cause}));
+});

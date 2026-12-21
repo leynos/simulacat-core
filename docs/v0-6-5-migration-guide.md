@@ -2,7 +2,7 @@
 
 ## Who should read this
 
-Read this guide if you seed refs, repositories, branches or blobs by hand. The
+Read this guide when seeding refs, repositories, branches or blobs by hand. The
 unreleased 0.6.5 changes align store keys across seed parsing and lookup. See
 [ADR 0002](adrs/adr-0002-lemmascript-proof-boundary.md) for the rationale.
 

@@ -159,7 +159,6 @@ export function buildFixtureScenario<H>(
   if (!parsed.success) throw schemaFailure({entity: 'scenario', code: 'invalid-input', error: parsed.error});
   const tx = {state: initialState(parsed.data.epoch), locked: false};
   const handles = invoke(tx, compose);
-  checkResult(handles);
   return Object.freeze({initialState: checkedState(tx.state), handles});
 }
 
@@ -183,7 +182,11 @@ export function scenarioBranchSha<H>(lookup: {scenario: FixtureScenario<H>; bran
 /** Locks the composer on every exit path, including exceptions. */
 function invoke<H>(tx: Transaction, compose: (scenario: FixtureScenarioComposer) => H): H {
   try {
-    return compose(composer(tx));
+    const handles = compose(composer(tx));
+    // Inspecting a then getter can run caller code after composition.
+    tx.locked = true;
+    checkResult(handles);
+    return handles;
   } catch (error) {
     if (error instanceof FixtureScenarioError) throw error;
     throw new FixtureScenarioError({entity: 'scenario', code: 'composition', message: 'Fixture callback failed.'}, [], {

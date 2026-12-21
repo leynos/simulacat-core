@@ -7,7 +7,7 @@ import {branchStoreKey, commitStoreKey, issueStoreKey, pullRequestStoreKey, refS
 const rootSha = 'a'.repeat(40);
 
 /** Builds a fully linked store, including the repository's organization installation. */
-function validTables() {
+function validTables(branch = 'main') {
   const parsed = githubInitialStoreSchema.parse({
     users: [{id: 1, login: 'alice', organizations: ['acme']}],
     organizations: [{id: 2, login: 'acme'}],
@@ -21,8 +21,8 @@ function validTables() {
         updated_at: '2024-01-01T00:00:00.000Z'
       }
     ],
-    repositories: [{owner: 'acme', name: 'widgets', default_branch: 'main'}],
-    branches: [{owner: 'acme', repo: 'widgets', name: 'main', commit: {sha: rootSha}}],
+    repositories: [{owner: 'acme', name: 'widgets', default_branch: branch}],
+    branches: [{owner: 'acme', repo: 'widgets', name: branch, commit: {sha: rootSha}}],
     blobs: [{owner: 'acme', repo: 'widgets', path: 'README.md', sha: rootSha}],
     refs: [
       {
@@ -60,6 +60,10 @@ function validTables() {
 }
 
 describe('fixture store integrity', () => {
+  it('resolves padded repository defaults against the normalized branch key', () => {
+    expect(findStoreIntegrityViolations(validTables(' main '))).toEqual([]);
+  });
+
   it('accepts a valid converted state with branch, tag, issue, and pull request links', () => {
     expect(findStoreIntegrityViolations(validTables())).toEqual([]);
   });

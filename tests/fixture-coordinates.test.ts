@@ -41,6 +41,7 @@ describe('fixture coordinate policy', () => {
       '.hidden',
       'feature/.hidden',
       'main.lock',
+      'release.',
       'feature/release.lock',
       'feature//nested',
       'feature/..',
