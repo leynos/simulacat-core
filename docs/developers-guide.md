@@ -656,9 +656,12 @@ the kernel, run these commands from the repository root.
 tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/ref-name.ts
 ```
 
-Review the generated ancestor and maintained proof together. Resolve any
-recovery files before staging the reviewed pair. The gate rejects unstaged
-proof changes so that regeneration cannot silently change the baseline.
+LemmaScript generates `proofs/src/store/entities/ref-name.dfy.gen` as the merge
+ancestor. It omits the TypeScript module documentation. Keep that file
+unchanged and maintain the proof description in `ref-name.dfy`. Review the
+generated ancestor and maintained proof together. Resolve any recovery files
+before staging the reviewed pair. The gate rejects unstaged proof changes so
+that regeneration cannot silently change the baseline.
 
 ```bash
 git add proofs/src/store/entities/ref-name.dfy{,.gen}

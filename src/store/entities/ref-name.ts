@@ -1,4 +1,12 @@
-/** @file Canonicalizes Git refs for fixture validation and lookup. */
+/**
+ * @file Normalizes Git refs and resolves fixture lookup keys without I/O.
+ *
+ * The schema in ref.ts shares this policy with the REST readers via
+ * src/rest/utils.ts, the store selectors in src/store/early-entity-selectors.ts
+ * and the GraphQL reader in src/graphql/converters/repository.ts.
+ * LemmaScript reads the contract directives below. Run `make prove` to check
+ * proofs/src/store/entities/ref-name.dfy against the translated kernel.
+ */
 //@ backend dafny
 //@ option string-semantics javascript-utf16
 //@ option dafny-library local
