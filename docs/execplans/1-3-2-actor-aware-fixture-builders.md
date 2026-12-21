@@ -2093,24 +2093,30 @@ On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
 `1c7b61b`. GitHub retargeted the stack to main. Both implementation patches
 remained byte-identical after replay. That comparison gave 5,120 net code
 lines. Review repairs for trailing dots, padded default branches and throwing
-callback result getters reused existing schemas and test helpers. They added 31
-net lines without adding files. The total is now 5,151 net code lines in 60
-files, leaving 449 lines and eight files.
+callback result getters reused existing schemas and test helpers. They added 36
+net lines without adding files. The total is now 5,156 net code lines in 60
+files, leaving 444 lines and eight files.
 
 The original 174.85-second test limit was exceeded on several runs. Three
 samples with 625 tests took 176, 255 and 225 seconds. The two scenario
 properties took under two seconds combined in each sample. Cutting the 200 runs
 per property could not recover the excess.
 
-For the timing budget exception, keep the 30-second allowance and measure
-against the merged launcher. Its additional installed command checks are absent
-from the original baseline. Repeating the original baseline took 124.83
-seconds, including 47.34 for the guide examples. With identical CPU settings,
-consecutive runs of the repaired composition branch and merged main took 216.39
-seconds for 627 tests and 203.77 seconds for 499 tests. Guide examples
-accounted for 121.21 and 127.68 seconds respectively. The increase over the
-current base was 12.62 seconds against a revised ceiling of 233.77 seconds.
-This keeps the property counts and all proof controls intact.
+To isolate the timing difference, compare against the merged launcher. Its
+additional installed command checks are absent from the original baseline.
+Repeating the original baseline took 124.83 seconds, including 47.34 for the
+guide examples. With identical CPU settings, consecutive runs of the repaired
+composition branch and merged main took 216.39 seconds for 627 tests and 203.77
+seconds for 499 tests. Guide examples accounted for 121.21 and 127.68 seconds
+respectively. The increase over the current base was 12.62 seconds. This
+comparison is diagnostic only.
+
+The original 174.85-second limit remains in force. After aligning GraphQL
+default branch lookup and the independent oracle with the integrity check,
+`make test` at `9945d78` passed 627 tests in 127.47 seconds under the `EP-M0`
+CPU settings. The verification layer has identical `src` and `tests` trees.
+Both padded-default regressions failed before the lookup repair and passed
+afterwards. All property counts and proof controls remain intact.
 
 Configuration uses 82 net lines in seven files, and documentation uses 439 net
 lines in 11 files. The largest changed code file is 362 lines.
