@@ -467,14 +467,17 @@ GraphQL. The public entry point remains `src/store/actors.ts`.
 routes and before built-in local routes such as `/graphql`; it is installed by
 the API router composition and does not directly govern OpenAPI handler
 mounting. It then attaches `req.simulacatActor` with the parsed actor,
-diagnostics, and request-id observation context. Plain `extendRouter()` routes
-can read that context with `getActorContext(request)` when raw actor details
-are needed.
+diagnostics and optional request ID. Protected listeners omit that ID. Plain
+`extendRouter()` routes can read that context with `getActorContext(request)`
+when raw actor details are needed.
 
 GraphQL Yoga builds the same `SimulacatRequestActor` context shape from Fetch
 headers using `buildActorContext`, and `Query.viewer` resolves the selected
-user through `requireGraphQLUserActor()` and `requireUserActor()`, so
-expectations stay consistent.
+user through `requireGraphQLUserActor()` and `requireUserActor()`. REST and
+GraphQL agree when given equivalent explicit user actor headers. With only a
+mapped synthetic Bearer credential, REST selects the seeded user and GraphQL
+remains anonymous. The GraphQL adapter reads the original headers independently
+of the actor attached by the Express middleware.
 
 OpenAPI extension handlers should not depend on router middleware ordering.
 They should call `requireRestUserActor(request, simulationStore, surface)`,
