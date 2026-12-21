@@ -2085,13 +2085,17 @@ After the audit prerequisite merged into main, the launcher was replayed at
 the audit tests and the withdrawn exception document. That deletion had
 previously reduced the net documentation count.
 
-The final count against `167a0bd` under the declared categories is 5,337 net
-code lines in 63 files, leaving 263 lines and five files. Configuration uses 82
-net lines in seven files, and documentation uses 533 net lines in 12 files. The
+The final count against `167a0bd` under the declared categories is 5,352 net
+code lines in 63 files, leaving 248 lines and five files. Configuration uses 82
+net lines in seven files, and documentation uses 536 net lines in 12 files. The
 largest changed code file is 362 lines. For a conservative cross-check,
-including the inherited `bin/seeded.cjs` as code gives 5,390 lines in 64 files.
+including the inherited `bin/seeded.cjs` as code gives 5,405 lines in 64 files.
 Including the root package manifest as configuration gives 86 lines in eight
 files. Both totals remain within budget.
+
+The two kernel headers added 15 net code lines to explain the proof links. The
+guide identifies the generated ancestors in three further lines. Fresh
+generation reproduced both ancestors byte for byte without manual edits.
 
 The formal review added 14 net guide lines for staging the reviewed proof
 companions before drift checks. Reusing the seeded branch in the malformed
