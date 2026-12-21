@@ -1,4 +1,11 @@
-/** @file Allocates issue and pull request numbers over validated integers. */
+/**
+ * @file Allocates issue and pull request numbers over validated integers.
+ *
+ * The planners in src/fixtures/plan-collaboration.ts share a sequence through
+ * src/fixtures/numbering.ts, which validates and projects both tables.
+ * LemmaScript translates the contracts below. Run `make prove` to check
+ * freshness and distinctness in proofs/src/store/entities/numbering.dfy.
+ */
 export const MAX_ISSUE_NUMBER = 2_147_483_647;
 
 /** Automatic allocation or an explicit repository-local number. */
