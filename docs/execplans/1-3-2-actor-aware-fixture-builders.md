@@ -1194,8 +1194,9 @@ GraphQL APIs from seeded state. Files a newcomer needs:
   consumer project. This is the end-to-end harness for the published API.
 - `tests/documented-surface.test-d.ts`: pins public types through
   `make typecheck`.
-- `.github/workflows/ci.yml`: one `verify` job that runs `make spelling`,
-  `make nixie`, `make all`, the audit gate, and `make build`.
+- `.github/workflows/ci.yml`: the `verify` job runs `make spelling`,
+  `make nixie`, `make all`, the audit gate, and `make build`. The separate
+  `prove` job runs `make prove`.
 
 Changes on `main` between the first draft's base (`c2e5ddc`) and the reconciled
 revision that bear on this task:

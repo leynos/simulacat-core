@@ -124,8 +124,8 @@ describe('ref lookup agreement', () => {
     expect(restRefs[5]).toMatchObject({ref: 'refs/tags/v1', object: {sha: 'tag-sha'}});
 
     const invalidPaths = [
-      '/api/v3/repos/acme/widgets/git/ref/refs%2Fheads%2Frefs%2Fheads%2Fmain',
-      '/repos/acme/widgets/git/ref/refs/heads/refs/heads/main'
+      '/api/v3/repos/acme/widgets/git/ref/refs%2Fheads%2Frefs%2Fheads%2Ffeature%2Fx',
+      '/repos/acme/widgets/git/ref/refs/heads/refs/heads/feature/x'
     ];
     for (const path of invalidPaths) {
       const response = await fetch(`${origin}${path}`);
@@ -142,7 +142,7 @@ describe('ref lookup agreement', () => {
             fullBranch: ref(qualifiedName: "refs/heads/feature/x") { name target { ... on Commit { oid } } }
             shortTag: ref(qualifiedName: "v1") { name target { ... on Commit { oid } } }
             fullTag: ref(qualifiedName: "refs/tags/v1") { name target { ... on Commit { oid } } }
-            malformed: ref(qualifiedName: "refs/heads/refs/heads/main") { name }
+            malformed: ref(qualifiedName: "refs/heads/refs/heads/feature/x") { name }
           }
         }`
       })

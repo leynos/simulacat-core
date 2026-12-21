@@ -654,12 +654,19 @@ the kernel, run these commands from the repository root.
 ```bash
 (cd tools/prove && bun install --frozen-lockfile --ignore-scripts)
 tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/ref-name.ts
+```
+
+Review the generated ancestor and maintained proof together. Resolve any
+recovery files before staging the reviewed pair. The gate rejects unstaged
+proof changes so that regeneration cannot silently change the baseline.
+
+```bash
+git add proofs/src/store/entities/ref-name.dfy{,.gen}
 make prove
 ```
 
-Review the generated ancestor and maintained proof together. The verifier
-covers string policy under JavaScript UTF-16 semantics. Run `make test` to
-check the schema and both transports.
+The verifier covers string policy under JavaScript UTF-16 semantics. Run
+`make test` to check the schema and both transports.
 
 ## Regenerating bundled assets
 
