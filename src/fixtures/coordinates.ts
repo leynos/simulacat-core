@@ -25,6 +25,7 @@ export const repositoryNameSchema = z
 const hasValidRefComponents = (name: string) =>
   name !== 'HEAD' &&
   !name.startsWith('-') &&
+  !name.endsWith('.') &&
   !name.startsWith('refs/') &&
   name.trim() === name &&
   name.split('/').every((component) => !component.startsWith('.') && !component.endsWith('.lock')) &&
