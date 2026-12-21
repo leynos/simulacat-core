@@ -64,6 +64,19 @@ Point your GitHub client at `http://localhost:3300`, then visit
 
 ______________________________________________________________________
 
+### Launch from an installed package
+
+Use `bun run simulacat-core-seeded --seed seed.json` with a JSON `initialState`
+object. The command binds to IPv4 loopback on an OS-assigned port and prints
+one JSON line with `event` set to `listening`, `host`, `port` and `url`.
+Invalid seeds fail before binding with a diagnostic on stderr and a non-zero
+exit. Send `SIGINT` or `SIGTERM` to stop the server. The original
+`simulacat-core` command still uses `PORT` or defaults to 3300.
+
+See the
+[five-minute TypeScript harness](docs/users-guide.md#five-minute-typescript-harness)
+for a seeded read and shutdown.
+
 ## Configuration
 
 `simulation()` accepts a single `GitHubSimulatorArgs` object.

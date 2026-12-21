@@ -75,6 +75,78 @@ For a checkout of this repository, run `bun install` and `make build` before
 starting `node bin/start.cjs`. The CLI uses port `3300` by default; set `PORT`
 to choose another port. The library example above supplies its own fixtures.
 
+## Five-minute TypeScript harness
+
+After installing the archive above, save this as `installed-seeded-server.ts`
+in the consumer directory. Add
+`"seeded-demo": "bun installed-seeded-server.ts"` to the `scripts` object in
+`package.json` and run `bun run seeded-demo`. Bun adds installed commands to
+the program's search path. The example writes `seed.json` in the current
+directory.
+
+`simulacat-core-seeded --seed seed.json` accepts the same JSON object as
+`simulation({initialState})`. It ignores `PORT`, binds to `127.0.0.1` on an
+OS-assigned port and writes one newline-terminated JSON object to stdout after
+binding. The event contains `event` (`listening`), `host`, the numeric `port`
+and the HTTP `url`. A missing, unreadable or invalid seed produces a diagnostic
+on stderr and a non-zero exit before the server starts.
+
+<!-- tested-example: installed-seeded-server -->
+```typescript
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {writeFile} from 'node:fs/promises';
+import {createInterface} from 'node:readline';
+import type {InitialState} from 'simulacat-core';
+
+const seed: InitialState = {
+  users: [], organizations: [{login: 'acme'}],
+  repositories: [{owner: 'acme', name: 'awesome-repo'}],
+  branches: [], blobs: []
+};
+await writeFile('seed.json', JSON.stringify(seed));
+
+const child = spawn('simulacat-core-seeded', ['--seed', 'seed.json'], {
+  stdio: ['ignore', 'pipe', 'inherit']
+});
+const closed = once(child, 'close');
+const lines = createInterface({input: child.stdout});
+const events: string[] = [];
+lines.on('line', line => events.push(line));
+const deadline = setTimeout(() => child.kill('SIGKILL'), 20_000);
+let url = '';
+try {
+  const [line] = await Promise.race([
+    once(lines, 'line'),
+    closed.then(() => { throw new Error('Server exited before readiness'); })
+  ]);
+  const ready = JSON.parse(line);
+  assert.equal(ready.event, 'listening');
+  assert.equal(ready.host, '127.0.0.1');
+  assert.ok(Number.isInteger(ready.port) && ready.port > 0 && ready.port <= 65535);
+  url = `http://127.0.0.1:${ready.port}`;
+  assert.equal(ready.url, url);
+  const response = await fetch(`${url}/repos/acme/awesome-repo`, {signal: AbortSignal.timeout(5000)});
+  assert.equal(response.status, 200);
+  console.log(JSON.stringify(await response.json()));
+} finally {
+  child.kill(process.env['STOP_SIGNAL'] === 'SIGINT' ? 'SIGINT' : 'SIGTERM');
+  const [code, signal] = await closed.finally(() => clearTimeout(deadline));
+  assert.equal(signal, null);
+  assert.equal(code, 0);
+}
+assert.equal(events.length, 1);
+await assert.rejects(fetch(url, {signal: AbortSignal.timeout(2000)}), (error: unknown) =>
+  error instanceof Error && 'code' in error &&
+  (error.code === 'ECONNREFUSED' || error.code === 'ConnectionRefused')
+);
+```
+
+The output includes `"full_name":"acme/awesome-repo"`. Both `SIGTERM` and
+`SIGINT` close the listener. Wait for the process to exit before reusing its
+resources.
+
 ## Configuration and extensions
 
 `simulation()` accepts an `initialState` fixture and optional configuration:

@@ -37,6 +37,7 @@ export const DOCUMENTED_EXAMPLE_IDS = [
   'start-simulator-program',
   'run-simulator-command',
   'query-simulator-with-curl',
+  'installed-seeded-server',
   'repository-node-id',
   'fixture-builders',
   'seed-collaboration-entities',
@@ -380,6 +381,9 @@ const handlers: Record<DocumentedExampleId, ExampleHandler> = {
   'start-simulator-program': prepareSimulatorProgram,
   'run-simulator-command': runSimulatorCommand,
   'query-simulator-with-curl': querySimulatorWithCurl,
+  'installed-seeded-server': async (prepared, example) => {
+    assertQuickStartRepository(parseJsonOutput(await executeProgram(prepared, example)));
+  },
   'repository-node-id': checkRepositoryNodeId,
   'fixture-builders': checkFixtureBuilders,
   'seed-collaboration-entities': checkCollaborationEntities,

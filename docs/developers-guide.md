@@ -380,8 +380,8 @@ JSDoc checker suppression:
 ```
 
 The package publishes an ESM library surface, but the build intentionally keeps
-`dist/index.cjs` because `bin/start.cjs` requires that artefact to start the
-simulator under plain Node without a transpilation step.
+`dist/index.cjs` for both `bin/start.cjs` and `bin/seeded.cjs`. These launchers
+run under Node without transpilation.
 
 ### Running the simulator directly
 
@@ -401,7 +401,13 @@ The listening port defaults to `3300`. That value can be overridden with the
 PORT=8080 node bin/start.cjs
 ```
 
-`bin/start.cjs` loads `dist/index.cjs`, so `make build` must run first.
+Run `make build` first because both launchers load `dist/index.cjs`. To test
+the installed `simulacat-core-seeded --seed seed.json` command from a checkout,
+run `node bin/seeded.cjs --seed seed.json`. It ignores `PORT`, binds to
+`127.0.0.1` on an OS-assigned port and reports the URL in a JSON listening
+event. See the
+[five-minute harness](users-guide.md#five-minute-typescript-harness) for the
+seed format and shutdown sequence.
 
 ## Testing expectations
 
@@ -553,6 +559,11 @@ dependency declarations. A negative control checks that an invalid call to the
 installed public API fails compilation. The BDD setup hook has a separate build
 timeout; existing scenario timeouts remain unchanged. Run `make test` to
 validate this contract, including fixture cleanup.
+
+The consumer runs the `installed-seeded-server` example through its
+`seeded-demo` package script so the installed executable is on `PATH`.
+`tests/support/installed-launchers.ts` supplies the probes for legacy port
+selection, seed rejection, bind failure and the socket address at readiness.
 
 #### Example process lifecycle and evidence
 

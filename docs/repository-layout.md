@@ -17,7 +17,8 @@ The [architecture](architecture.md) describes runtime boundaries; the
   [README](../schema/README.md).
 - `tools/` contains the local Oxlint plugin.
 - `example/` contains the TypeScript example server.
-- `bin/` contains the package's Node CLI entry point.
+- `bin/` contains the Node CLI entry points for `simulacat-core` and
+  `simulacat-core-seeded`.
 - `scripts/` contains package scripts, including the audit runner.
 - `security/` contains audit exception data.
 - `.github/` contains repository automation configuration and workflows.
