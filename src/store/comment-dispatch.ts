@@ -21,5 +21,5 @@ export const dispatchComment = async (
   const port: CommentResultSlot = {};
   Object.defineProperty(action, commentResultPort, {value: port});
   await dispatchWrite(store.store, action);
-  return port.result ?? {ok: false, error: {kind: 'write-failure'}};
+  return port.result ?? {ok: false, error: {kind: 'unset-result'}};
 };

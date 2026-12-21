@@ -92,6 +92,17 @@ state store, then exposes that state through REST and GraphQL surfaces.
 - `src/rest/comments.ts` and `src/http/comment-routes.ts`
   Register six opt-in routes directly on the foundation server. Route templates
   also identify completed requests in the observer.
+- `src/rest/comment-projection.ts`
+  Projects stored rows into REST response fields and builds comment, parent and
+  web links using the route's ownership settings.
+- `src/store/comment-seeding.ts`
+  Validates comment relationships before table construction and after caller
+  overrides take effect.
+- `src/store/comment-repository.ts`
+  Reads current StarFX rows and reserves IDs per listener and comment family.
+- `src/store/comment-dispatch.ts`
+  Attaches a typed result port to each StarFX action. The adapter distinguishes
+  an absent result from a write that the store could not confirm.
 - `src/store/comments.ts` and `src/store/actions/comment.ts`
   Keep issue and review rows in separate tables and validate shared writes.
 - `src/middleware/protected-requests.ts` and
@@ -169,7 +180,9 @@ Repository policy settings remain a later roadmap slice.
 `x-simulacat-actor` is the preferred request actor header. The supported values
 are `anonymous`, `user:<login>`, `app:<id-or-slug>`, and `installation:<id>`.
 `x-simulacat-user` and `x-github-user` remain compatibility aliases for user
-actors.
+actors. When all three headers are absent, the Express middleware can select a
+mapped synthetic Bearer user directly as a `RequestActor`. An invalid explicit
+header still takes precedence over a mapping.
 
 `src/extend-api.ts` installs `requestActorMiddleware()` before caller
 `extendRouter()`/extension routes, and before built-in local routes such as
@@ -177,13 +190,14 @@ actors.
 attaches it to `req.simulacatActor`, and records one parse observation for the
 HTTP request. `openapi()` mounts built-in REST handlers, but the middleware
 does not directly govern OpenAPI handler mounting. The actor context includes
-parsed actor details, diagnostics, and request-id context. The REST and GraphQL
-adapters then pass that normalized context into shared helper flows, which
-resolve user actors through `requireUserActor()` and GraphQL's
-`requireGraphQLUserActor()` respectively. GraphQL Yoga builds the same context
-from Fetch headers using `buildActorContext` and passes it into
-`createResolvers()`, so `viewer`, REST `/user`, caller OpenAPI handlers, and
-caller Express routes agree for equivalent user actor input.
+parsed actor details and diagnostics. Protected listeners omit request IDs from
+that context and suppress actor debug logging. The REST and GraphQL adapters
+then pass that normalized context into shared helper flows, which resolve user
+actors through `requireUserActor()` and GraphQL's `requireGraphQLUserActor()`
+respectively. GraphQL Yoga builds the same context from Fetch headers using
+`buildActorContext` and passes it into `createResolvers()`, so `viewer`, REST
+`/user`, caller OpenAPI handlers, and caller Express routes agree for
+equivalent user actor input.
 
 For extension code, `getActorContext(request)` reads the middleware-attached
 context and `requireRestUserActor(request, simulationStore, surface)` applies

@@ -7,24 +7,37 @@ import fc from 'fast-check';
 import {createRequestLog, simulation} from '../src/index.ts';
 import {protectRequests} from '../src/middleware/protected-requests.ts';
 
-it('rejects an oversized request log', () => {
-  expect(() => createRequestLog(10_001)).toThrow();
+it.each([0, -1, 1.5, 10_001, Number.NaN, Infinity])('rejects invalid log capacity %s', (capacity) => {
+  expect(() => createRequestLog(capacity)).toThrow();
 });
 
-it('retains the ordered tail and reports exactly when eviction occurs', () => {
-  fc.assert(
-    fc.property(fc.integer({min: 1, max: 20}), fc.integer({min: 0, max: 50}), (capacity, count) => {
-      const log = createRequestLog(capacity);
-      const events = Array.from({length: count}, (_, i) => ({
-        sequence: i + 1,
-        method: 'GET',
-        route: '/health',
-        status: 200
-      }));
-      for (const event of events) log.onRequest(event);
-      expect(log.snapshot()).toEqual({requests: events.slice(-capacity), lost: count > capacity});
-    })
-  );
+/** Verify that eviction preserves earlier snapshots. */
+function checkRetention(capacity: number | undefined, overflow: number) {
+  const log = createRequestLog(capacity);
+  const limit = capacity ?? 1024;
+  const events = Array.from({length: limit + overflow}, (_, i) => ({
+    sequence: i + 1,
+    method: 'GET',
+    route: '/health',
+    status: 200
+  }));
+  const initial = events.slice(0, limit);
+  for (const event of initial) log.onRequest(event);
+  const full = log.snapshot();
+  for (const event of events.slice(limit)) log.onRequest(event);
+  expect(full).toEqual({requests: initial, lost: false});
+  expect(log.snapshot()).toEqual({requests: events.slice(-limit), lost: overflow > 0});
+}
+
+it('retains independent ordered snapshots before and after eviction', () => {
+  checkRetention(undefined, 1);
+  fc.assert(fc.property(fc.integer({min: 1, max: 10_000}), fc.integer({min: 0, max: 50}), checkRetention), {
+    examples: [
+      [1, 50],
+      [10_000, 1],
+      [1024, 0]
+    ]
+  });
 });
 
 it('continues sequencing after a synchronous observer failure', async () => {

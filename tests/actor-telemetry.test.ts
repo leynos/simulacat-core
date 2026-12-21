@@ -110,7 +110,7 @@ it('uses the injected middleware observer without double-counting', async () => 
         router.get(
           '/parse-actor',
           requestActorMiddleware(
-            () => 'dev',
+            () => ({kind: 'user', login: 'dev'}),
             telemetry,
             (transport, result) => {
               parsed.push(`${transport}:${result.actor.kind}`);

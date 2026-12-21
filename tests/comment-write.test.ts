@@ -33,7 +33,8 @@ for (const [error, outcome, status] of [
   [new CommentDomainError('unknown-target', 'sensitive'), 'refused', 404],
   [new CommentDomainError('invalid-root', 'sensitive'), 'refused', 404],
   [new CommentDomainError('unknown-root', 'sensitive'), 'refused', 404],
-  [{kind: 'write-failure'}, 'write-failure', 500]
+  [{kind: 'write-failure'}, 'write-failure', 500],
+  [{kind: 'unset-result'}, 'write-failure', 500]
 ] as const) {
   const reason = error instanceof CommentDomainError ? error.reason : error.kind;
   it(`reports ${reason} before considering an after fault`, async () => {

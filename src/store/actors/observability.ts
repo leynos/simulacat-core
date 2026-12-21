@@ -3,8 +3,15 @@ import type {ActorTelemetry} from './types.ts';
 import {actorResolutionOutcome} from './resolution-outcome.ts';
 import type {RequestActor, ResolvedRequestActor, ActorObservationContext, RequestActorParseResult} from './types.ts';
 
-// Compatibility sink for standalone callers without a listener.
-const standaloneCounters: Record<string, number> = {};
+/** Explicit compatibility sink for standalone actor helper callers. */
+type ActorSink = {counters: Record<string, number>; shouldDebug: () => boolean};
+const standaloneSink: ActorSink = {counters: {}, shouldDebug: () => isActorObservationEnabled()};
+
+/** Select a listener sink or the process-local compatibility sink. */
+const actorSink = (context?: ActorObservationContext): ActorSink => {
+  const telemetry = context?.telemetry;
+  return telemetry ? {counters: telemetry.counters, shouldDebug: () => telemetry.debug} : standaloneSink;
+};
 
 /**
  * Structured payload recorded for actor parsing and resolution diagnostics.
@@ -71,8 +78,7 @@ export function createActorTelemetry(protectedMode: boolean, enabled = isActorOb
 
 /** Counts an actor event and logs it when enabled. */
 const recordActorObservation = (observation: ActorObservation, context?: ActorObservationContext): void => {
-  const telemetry = context?.telemetry;
-  const counters = telemetry?.counters ?? standaloneCounters;
+  const counters = actorSink(context).counters;
   const key = [
     observation.event,
     observation.actorKind,
@@ -89,7 +95,7 @@ const recordActorObservation = (observation: ActorObservation, context?: ActorOb
 
 /** Keep listener policy independent of subsequent environment changes. */
 function debugActorObservation(observation: ActorObservation, context?: ActorObservationContext) {
-  if (context?.telemetry?.debug ?? isActorObservationEnabled()) {
+  if (actorSink(context).shouldDebug()) {
     const correlation = context?.requestId ? {requestId: context.requestId} : {};
     console.debug(JSON.stringify({component: 'simulacat.actor', ...observation, ...correlation}));
   }
@@ -108,7 +114,7 @@ function debugActorObservation(observation: ActorObservation, context?: ActorObs
  */
 export const getActorObservabilityCounters = (telemetry?: ActorTelemetry): Readonly<Record<string, number>> => {
   return Object.fromEntries(
-    Object.entries(telemetry?.counters ?? standaloneCounters).map(([key, value]) => {
+    Object.entries(telemetry?.counters ?? standaloneSink.counters).map(([key, value]) => {
       const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
       const publicKey = [event, actorKind, outcome, source || undefined, ...reasonParts]
         .filter((part) => part !== undefined)
@@ -137,8 +143,8 @@ export const getActorObservabilityMetrics = (telemetry?: ActorTelemetry): string
     '# HELP simulacat_actor_observations_total Actor authentication observations.',
     '# TYPE simulacat_actor_observations_total counter'
   ];
-  for (const [key, value] of Object.entries(telemetry?.counters ?? standaloneCounters).toSorted(([left], [right]) =>
-    left.localeCompare(right)
+  for (const [key, value] of Object.entries(telemetry?.counters ?? standaloneSink.counters).toSorted(
+    ([left], [right]) => left.localeCompare(right)
   )) {
     const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
     const reason = reasonParts.join('.');
@@ -161,8 +167,8 @@ export const getActorObservabilityMetrics = (telemetry?: ActorTelemetry): string
  * empty observation state.
  */
 export const resetActorObservationCounters = (): void => {
-  for (const key of Object.keys(standaloneCounters)) {
-    delete standaloneCounters[key];
+  for (const key of Object.keys(standaloneSink.counters)) {
+    delete standaloneSink.counters[key];
   }
 };
 

@@ -1,9 +1,10 @@
 /** @file Resolve explicitly seeded Bearer users after actor-header precedence. */
 import type {Request} from 'express';
+import type {UserActor} from '../store/actors/types.ts';
 import {requestActorHeader, legacyGitHubUserHeader, legacySimulacatUserHeader} from '../store/actors.ts';
 
 /** Synthetic identity lookup for one inbound request. */
-export type BearerResolver = (request: Request) => string | undefined;
+export type BearerResolver = (request: Request) => UserActor | undefined;
 
 const overrides = [requestActorHeader, legacyGitHubUserHeader, legacySimulacatUserHeader];
 
@@ -16,7 +17,8 @@ export function bearerResolver(users: ReadonlyMap<string, string>): BearerResolv
   return (request) => {
     if (overrides.some((name) => request.get(name) !== undefined)) return;
     const token = /^Bearer (.+)$/i.exec(request.get('authorization') ?? '')?.[1];
-    return token ? users.get(token) : undefined;
+    const login = token ? users.get(token) : undefined;
+    return login ? {kind: 'user', login} : undefined;
   };
 }
 

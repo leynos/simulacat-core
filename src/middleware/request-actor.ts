@@ -5,7 +5,6 @@
  * the same actor context to built-in handlers and caller-provided routes.
  */
 import type {ActorTelemetry} from '../store/actors/types.ts';
-import {requestActorHeader} from '../store/actors.ts';
 import type {BearerResolver} from './bearer-resolver.ts';
 import type {RequestHandler} from 'express';
 import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';
@@ -34,16 +33,12 @@ export const requestActorMiddleware = (
   observe = observeParsedRequestActor
 ): RequestHandler => {
   return (request, _response, next) => {
-    const login = resolveBearer?.(request);
-    const context = buildActorContext(
-      {
-        get: (name) => {
-          if (name === requestActorHeader && login) return `user:${login}`;
-          return request.get(name);
-        }
-      },
-      telemetry
-    );
+    const bearer = resolveBearer?.(request);
+    const context = buildActorContext({get: (name) => request.get(name)}, telemetry);
+    if (bearer) {
+      context.actor = bearer;
+      context.parseResult = {actor: bearer, source: 'preferred', outcome: 'parsed'};
+    }
     request.simulacatActor = context;
     observe('rest', context.parseResult, context.observationContext);
     next();

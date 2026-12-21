@@ -9,7 +9,7 @@ export const commentResultPort: unique symbol = Symbol('commentResultPort');
 /** Result of a shared comment creation attempt. */
 export type CreateCommentResult =
   | {ok: true; comment: Comment}
-  | {ok: false; error: CommentDomainError | {kind: 'write-failure'}};
+  | {ok: false; error: CommentDomainError | {kind: 'write-failure' | 'unset-result'}};
 /** Input accepted by the shared comment creation action. */
 export type CreateCommentCommand = {kind: CommentKind; comment: Comment};
 /** Internal per-dispatch result slot. */
@@ -63,6 +63,9 @@ const finishComment = (envelope: CommentResultEnvelope, stored: Comment | undefi
   completeComment(envelope, stored ? {ok: true, comment: stored} : {ok: false, error: {kind: 'write-failure'}});
 
 /** Build a store action that validates and commits one comment.
+ *
+ * The action revalidates against current store tables because direct dispatch
+ * bypasses the REST adapter and the target may change after adapter checks.
  * @param args Domain tables and store primitives.
  * @returns A typed creation action for dispatch.
  */

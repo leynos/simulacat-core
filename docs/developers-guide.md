@@ -497,17 +497,21 @@ Actor observability uses listener-local counters in
 parse outcome per inbound HTTP request. REST and GraphQL handlers record
 store-resolution outcomes, resolved actor selections, and authentication
 failures at their transport boundaries when they opt into actor-aware
-behaviour. The parser and resolver helpers remain pure and do not log directly.
+behaviour. The observability adapter calls
+`src/store/actors/resolution-outcome.ts` to classify the parsed actor against
+the resolved fixture. For example, an app with no matching installation yields
+`unresolved` with reason `unmatched-app`. The classifier has no logging or
+counter side effects.
 
 The built-in `GET /metrics` route exports those counters in Prometheus text
 format as `simulacat_actor_observations_total`. Metric labels are bounded to
-event, actor kind, outcome, and reason. Request identifiers and concrete actor
-labels are deliberately excluded from metrics to avoid high-cardinality series.
-Production monitors should alert on sustained increases in
-`event="rest-authentication"` or `event="graphql-authentication"` with
-`outcome="failure"` compared with the local request baseline. Treat spikes as
-authentication-contract regressions or caller misconfiguration until the
-corresponding structured logs show an expected rollout or test workload.
+event, actor kind, outcome, source, and reason. Request IDs and actor names
+stay out of metrics to avoid high-cardinality series. Production monitors
+should alert on sustained increases in `event="rest-authentication"` or
+`event="graphql-authentication"` with `outcome="failure"` compared with the
+local request baseline. Treat spikes as authentication-contract regressions or
+caller misconfiguration until the corresponding structured logs show an
+expected rollout or test workload.
 
 Set `SIMULACAT_ACTOR_OBSERVABILITY=1` or `SIMULACAT_ACTOR_OBSERVABILITY=true`
 to emit the same actor observations as structured JSON debug lines on stderr.
@@ -681,22 +685,35 @@ configured API root.
 
 ### Persistence and fault ordering
 
+`src/store/index.ts` calls `src/store/comment-seeding.ts` before constructing
+the tables and again after applying caller extensions. The second check catches
+references invalidated by replacement tables, such as a comment whose author no
+longer exists.
+
 `src/store/comments.ts` defines separate issue and review ID spaces. The domain
 rules in `src/store/comment-domain.ts` check the author, repository and
 discussion against the model from `src/store/comment-model.ts`. Review replies
 reference a top-level comment on the same pull request. The shared creation
-action in `src/store/actions/comment.ts` validates writes independently of the
-HTTP caller. `src/store/comment-query.ts` filters strictly after `since`,
-orders by update time and then ID, and selects a zero-based window using epoch
-milliseconds. The REST adapter maps one-based pages to offsets and limits,
-adding a next link only when another row exists.
+action in `src/store/actions/comment.ts` revalidates against the current store
+because direct commands bypass HTTP validation and the tables can change
+between request validation and dispatch.
+
+`src/store/comment-query.ts` filters strictly after `since`, orders by update
+time and then ID, and selects a zero-based window using epoch milliseconds. The
+REST adapter maps one-based pages to offsets and limits, adding a next link
+only when another row exists. The route handlers in `src/rest/comments.ts` call
+`src/rest/comment-projection.ts` to turn stored rows into GitHub response
+fields. Canonical ownership changes the parent and web links while the
+comment's own API URL stays local.
 
 Writes require an authenticated user. `src/middleware/bearer-resolver.ts`
 checks the synthetic mapping only when no explicit actor header is present.
-After request validation, `src/rest/comment-faults.ts` reserves the first
-matching rule before the write can yield. A before fault skips persistence. An
-after fault returns its error after `dispatchWrite` commits the row. The
-fixture clock controls both write timestamps and the HTTP Date header.
+Even an invalid explicit header takes precedence. The middleware accepts a
+mapped user as a `RequestActor` directly, without synthesizing a header. After
+request validation, `src/rest/comment-faults.ts` reserves the first matching
+rule before the write can yield. A before fault skips persistence. An after
+fault returns its error after `dispatchWrite` commits the row. The fixture
+clock controls both write timestamps and the HTTP Date header.
 
 ### Diagnostics and public entry points
 
@@ -716,26 +733,33 @@ in `src/store/owner-types.ts` and retain their exports through
 ## Comment dispatch and metrics
 
 GET handlers receive discussion queries and projection settings.
-`src/store/comment-operations.ts` binds those queries to a snapshot. The write
-port reserves IDs inside the store adapter. Each listener owns its allocator.
-`src/rest/comment-write.ts` orders validation, fault selection and persistence,
-returning an explicit outcome to the route handler. StarFX dispatch can
-complete when a thunk rejects a duplicate. Require an explicit success result
-from the dispatch adapter and reselect the stored row before sending HTTP 201.
-The command carries data only. The adapter attaches a non-enumerable result
-port to the StarFX action envelope. Missing results and unconfirmed storage
-return HTTP 500 without exposing the command. A conflicting direct write must
-produce 409 even with identical content. The duplicate check assumes a single
-StarFX task owns the check and update. It gives no cross-process uniqueness
-guarantee.
+`src/store/comment-operations.ts` binds those queries to a snapshot. It uses
+`src/store/comment-repository.ts` to read the live StarFX tables and reserve
+IDs separately for issue and review comments. Each listener owns its allocator.
+
+`src/rest/comment-write.ts` orders validation, fault selection and persistence.
+The operations adapter sends writes through `src/store/comment-dispatch.ts`,
+which attaches a typed, non-enumerable result port to each StarFX action
+envelope. The command carries data only. Dispatch can complete even when a
+thunk rejects a duplicate, so the adapter requires an explicit success result
+and reselects the same stored row before the route can send HTTP 201.
+
+An unset port means the action supplied no result (`unset-result`). A failed
+read-back means the store could not confirm persistence (`write-failure`). The
+REST adapter returns HTTP 500 for both without exposing the command. A
+conflicting direct write must produce HTTP 409 even with identical content. The
+duplicate check assumes a single StarFX task owns the check and update. It
+gives no cross-process uniqueness guarantee.
 
 The store directory also contains adapters. Actor header parsing, environment
 settings and debug output belong to these adapters. Listener wiring injects the
 diagnostic policy. Standalone helper callers without an injected policy retain
 the original process-local counter interface for compatibility.
 
-Keep listener-local write counters on fixed outcome labels. Increment them on
-response completion. Never add paths, logins, token values, request bodies or
-exception strings as metric labels. Run
-`bun test tests/comment-boundaries.test.ts` to check read isolation and the
-metrics contract.
+`src/extend-api.ts` creates one recorder per listener through
+`src/http/comment-metrics.ts` and injects it into the comment handlers. The
+recorder counts completed writes by family and outcome, isolates failures in
+synchronous observation callbacks and renders both counters for `GET /metrics`.
+Never add paths, logins, token values, request bodies or exception strings as
+metric labels. Run `bun test tests/comment-boundaries.test.ts` to check read
+isolation and the metrics contract.

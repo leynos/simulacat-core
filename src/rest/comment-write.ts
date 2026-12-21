@@ -17,7 +17,7 @@ export type Outcome =
   | {outcome: 'before' | 'after' | 'refused' | 'conflict' | 'write-failure'; status: number; message: string};
 
 /** Map storage refusals without reflecting any user-supplied field. */
-function rejectedWrite(error: CommentDomainError | {kind: 'write-failure'}): Outcome {
+function rejectedWrite(error: CommentDomainError | {kind: 'write-failure' | 'unset-result'}): Outcome {
   if (!(error instanceof CommentDomainError)) {
     return {outcome: 'write-failure', status: 500, message: 'Comment write failed'};
   }

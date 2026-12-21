@@ -49,13 +49,13 @@ it('reports write failure when the table updater leaves no persisted row', async
   }
 });
 
-it('reports write failure when StarFX returns without publishing an outcome', async () => {
+it('reports an unset result when StarFX returns without publishing an outcome', async () => {
   const {server} = await start({});
   const store = server.simulationStore;
   const dispatch = spyOn(store.store, 'dispatch').mockImplementation(async () => {});
   try {
     const result = await dispatchComment(store, {kind: 'issue', comment: seed});
-    expect(result).toEqual({ok: false, error: {kind: 'write-failure'}});
+    expect(result).toEqual({ok: false, error: {kind: 'unset-result'}});
     expect(store.schema.issueComments.selectTableAsList(store.store.getState())).toEqual([]);
   } finally {
     dispatch.mockRestore();
