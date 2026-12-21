@@ -705,15 +705,22 @@ update the allocator, run the following commands.
 ```bash
 (cd tools/prove && bun install --frozen-lockfile --ignore-scripts)
 tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/numbering.ts
-make prove
 ```
 
 Review the merged proof and generated companion together. Resolve conflicts in
 the maintained proof, retain its obligations, and update
-`proofs/expected-targets.json` when targets change. Repeat the mutation
-controls in the [ExecPlan](execplans/1-3-2-actor-aware-fixture-builders.md) on
-scratch copies. See [ADR 0002](adrs/adr-0002-lemmascript-proof-boundary.md) for
-the trust boundary.
+`proofs/expected-targets.json` when targets change. Resolve recovery files,
+then stage the reviewed baseline and check for drift.
+
+```bash
+git add proofs/src/store/entities/numbering.dfy{,.gen} proofs/expected-targets.json
+make prove
+```
+
+Repeat the mutation controls in the
+[ExecPlan](execplans/1-3-2-actor-aware-fixture-builders.md) on scratch copies.
+See [ADR 0002](adrs/adr-0002-lemmascript-proof-boundary.md) for the trust
+boundary.
 
 ## Regenerating bundled assets
 
