@@ -1,4 +1,9 @@
-/** @file Listener-local counters for comment outcomes and observer isolation. */
+/**
+ * @file Listener-local counters for comment outcomes and observer isolation.
+ *
+ * The REST adapter records fixed outcome labels on response completion so the
+ * metrics endpoint never needs comment text or request paths.
+ */
 import type {CommentKind} from '../store/comments.ts';
 import type {RequestObservation} from './comment-routes.ts';
 

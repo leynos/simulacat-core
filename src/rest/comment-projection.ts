@@ -1,4 +1,9 @@
-/** @file Project stored comments into GitHub-shaped HTTP responses. */
+/**
+ * @file Project stored comments into GitHub-shaped HTTP responses.
+ *
+ * The REST handlers use the same projection for reads and writes so a newly
+ * created row has consistent links when a client fetches it again.
+ */
 import type {BaseUrls} from '../http/request-url.ts';
 import type {Comment, CommentKind} from '../store/comments.ts';
 

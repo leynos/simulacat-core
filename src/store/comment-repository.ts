@@ -1,4 +1,9 @@
-/** @file Store-backed comment reads and per-family ID reservations. */
+/**
+ * @file Store-backed comment reads and per-family ID reservations.
+ *
+ * The operations adapter reserves identifiers before dispatch so concurrent
+ * requests on a listener cannot select the same next identifier.
+ */
 import type {ExtendedSimulationStore} from './index.ts';
 import type {Comment, CommentKind} from './comments.ts';
 

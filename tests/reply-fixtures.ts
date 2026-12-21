@@ -1,4 +1,10 @@
-/** @file Shared HTTP fixtures for simulator comment tests. */
+/**
+ * @file Shared HTTP fixtures for simulator comment tests.
+ *
+ * Import the seeded discussion, synthetic credentials and listener helper from
+ * HTTP tests to exercise the same conversation in independent simulator
+ * instances.
+ */
 import {simulation, type CommentsOptions, type RequestObservation} from '../src/index.ts';
 const initialState = {
   users: [

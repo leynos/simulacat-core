@@ -1,4 +1,9 @@
-/** @file Integration tests for top-level router extension hooks. */
+/**
+ * @file Integration tests for top-level router extension hooks.
+ *
+ * Start the public simulator with custom Express routes to check route
+ * ordering, OAuth redirects and the metrics exposed by each listener.
+ */
 import {afterEach, afterAll, beforeAll, beforeEach, describe, expect, it} from 'bun:test';
 import {simulation} from '../src/index.ts';
 import {resetUrlObservabilityCounters} from '../src/http/url-observability.ts';

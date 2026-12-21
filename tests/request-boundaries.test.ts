@@ -1,4 +1,10 @@
-/** @file Check observer isolation, bounded retention and parser error routing. */
+/**
+ * @file Check observer isolation, bounded retention and parser error routing.
+ *
+ * Exercise createRequestLog and protected Express middleware with generated
+ * histories and parser failures. Verify that eviction leaves earlier snapshots
+ * intact.
+ */
 import {z} from 'zod';
 import {once} from 'node:events';
 import {expect, it} from 'bun:test';

@@ -1,4 +1,10 @@
-/** @file Checks observable results produced by users-guide examples. */
+/**
+ * @file Checks observable results produced by users-guide examples.
+ *
+ * The guide runner passes captured output to these assertions. Use them to
+ * compare each published example with the response shape and values promised to
+ * readers.
+ */
 import assert from 'node:assert/strict';
 import {z} from 'zod';
 

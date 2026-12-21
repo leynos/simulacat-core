@@ -1,4 +1,10 @@
-/** @file Shared store action for validated issue and review comment creation. */
+/**
+ * @file Shared store action for validated issue and review comment creation.
+ *
+ * Both REST and direct dispatch reach this action. It checks current tables
+ * before updating them so callers cannot bypass relationship checks with a
+ * stale command.
+ */
 import {select, type AnyState, type Operation, type StoreUpdater, type TableOutput, type createThunks} from 'starfx';
 import type {GitHubIssue, GitHubPullRequest, GitHubRepository, GitHubUser} from '../entities.ts';
 import {CommentDomainError, validateComment, type CommentReadModel} from '../comment-domain.ts';

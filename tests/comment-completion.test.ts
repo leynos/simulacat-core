@@ -1,4 +1,10 @@
-/** @file Check command-local completion against actual StarFX dispatch and storage. */
+/**
+ * @file Check command completion against StarFX dispatch and storage.
+ *
+ * Dispatch through the comment adapter and inspect the stored row. A simulated
+ * table failure checks that the caller receives a failure when persistence
+ * cannot be confirmed.
+ */
 import {expect, it, spyOn} from 'bun:test';
 import {dispatchComment} from '../src/store/comment-dispatch.ts';
 import {CommentDomainError} from '../src/store/comment-domain.ts';

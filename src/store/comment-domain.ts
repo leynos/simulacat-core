@@ -1,4 +1,9 @@
-/** @file Domain rules for seeded and newly created GitHub comments. */
+/**
+ * @file Domain rules for seeded and newly created GitHub comments.
+ *
+ * Seeding and creation share these checks so both paths reject inconsistent
+ * ownership and invalid reply targets before they enter the tables.
+ */
 import type {GitHubIssue, GitHubPullRequest, GitHubRepository, GitHubUser} from './entities.ts';
 import type {Comment, CommentKind} from './comments.ts';
 

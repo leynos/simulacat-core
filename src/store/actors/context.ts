@@ -1,10 +1,16 @@
-/** @file Request-scoped actor selection and authentication. */
+/**
+ * @file Request-scoped actor selection and authentication.
+ *
+ * Transport adapters use the parsed context to enforce user requirements
+ * without reinterpreting headers each time a handler needs the caller.
+ */
 import type {GitHubUser} from '../entities.ts';
 import type {ExtendedSimulationStore} from '../index.ts';
 import {
   requestIdHeader,
   correlationIdHeader,
   type HeaderReader,
+  type RequestActorParseResult,
   type ActorTelemetry,
   type SimulacatRequestActor,
   type ActorContextCarrier,
@@ -59,8 +65,21 @@ export const selectAuthenticatedUser = (actor: ResolvedRequestActor): GitHubUser
  * @returns `SimulacatRequestActor` with parsed actor diagnostics and optional
  * request correlation details.
  */
-export const buildActorContext = (headers: HeaderReader, telemetry?: ActorTelemetry): SimulacatRequestActor => {
-  const parseResult = parseRequestActorWithDiagnostics(headers);
+export const buildActorContext = (headers: HeaderReader, telemetry?: ActorTelemetry): SimulacatRequestActor =>
+  contextFromSelection(parseRequestActorWithDiagnostics(headers), headers, telemetry);
+
+/**
+ * Attach correlation details without parsing a selected actor again.
+ * @param parseResult Principal and diagnostics supplied by the adapter.
+ * @param headers Original request headers for correlation only.
+ * @param telemetry Optional listener policy controlling metadata exposure.
+ * @returns Context retaining the selected actor by identity.
+ */
+export const contextFromSelection = (
+  parseResult: RequestActorParseResult,
+  headers: HeaderReader,
+  telemetry?: ActorTelemetry
+): SimulacatRequestActor => {
   const requestId = telemetry?.protectedMode ? undefined : requestIdFromHeaders(headers);
   if (telemetry)
     return {

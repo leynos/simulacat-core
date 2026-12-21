@@ -1,4 +1,10 @@
-/** @file HTTP contract tests for isolated comment fixtures. */
+/**
+ * @file HTTP contract tests for isolated comment fixtures.
+ *
+ * Use the shared reply fixtures to exercise issue and review endpoints through
+ * the public simulator. Read back writes to check thread ownership, pagination
+ * and fault recovery.
+ */
 import {expect, it} from 'bun:test';
 import {createRequestLog, simulation, type CommentsOptions, type RequestObservation} from '../src/index.ts';
 import {initialState, now, seed, headers, base, payload, start, bearerUsers} from './reply-fixtures.ts';

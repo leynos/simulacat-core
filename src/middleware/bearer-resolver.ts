@@ -1,4 +1,10 @@
-/** @file Resolve explicitly seeded Bearer users after actor-header precedence. */
+/**
+ * @file Resolve explicitly seeded Bearer users after actor-header precedence.
+ *
+ * The request actor middleware uses this lookup to select a fixture user
+ * without forwarding a credential to the store. Explicit actor headers always
+ * take precedence.
+ */
 import type {Request} from 'express';
 import type {UserActor} from '../store/actors/types.ts';
 import {requestActorHeader, legacyGitHubUserHeader, legacySimulacatUserHeader} from '../store/actors.ts';

@@ -1,4 +1,10 @@
-/** @file Transport and test-control options for opt-in comment routes. */
+/**
+ * @file Transport and test-control options for opt-in comment routes.
+ *
+ * The simulation entry point accepts these settings to configure the REST
+ * adapter. Keeping clock and fault controls here leaves stored comment rows
+ * independent of test policy.
+ */
 import {z} from 'zod';
 import {commentSeedFamily, commentTimestamp} from '../store/comments.ts';
 

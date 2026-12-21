@@ -1,4 +1,10 @@
-/** @file Report completed responses using route templates without request data. */
+/**
+ * @file Report completed responses using route templates without request data.
+ *
+ * The server installs this middleware before routing so parser failures and
+ * successful requests share one sequence. Tests can attach a bounded log to
+ * inspect retries.
+ */
 import type {RequestHandler, Response} from 'express';
 import {z} from 'zod';
 import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';

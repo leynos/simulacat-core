@@ -1,4 +1,10 @@
-/** @file Check command outcomes and fault budgets independently of HTTP routing. */
+/**
+ * @file Check command outcomes and fault budgets independently of HTTP routing.
+ *
+ * Exercise the REST write coordinator with a controlled persistence port and
+ * the fault selector. These cases distinguish rejection before storage from a
+ * lost acknowledgement.
+ */
 import {expect, it, mock} from 'bun:test';
 import {createFaultTaker} from '../src/rest/comment-faults.ts';
 import {commitComment} from '../src/rest/comment-write.ts';

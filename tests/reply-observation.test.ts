@@ -1,4 +1,10 @@
-/** @file Verify privacy at the foundation server boundary. */
+/**
+ * @file Verify privacy at the foundation server boundary.
+ *
+ * Send valid and malformed requests through the public simulator. Compare the
+ * request log with foundation diagnostics to catch disclosure and missed parser
+ * failures.
+ */
 import {expect, it, spyOn} from 'bun:test';
 import {createRequestLog, simulation} from '../src/index.ts';
 

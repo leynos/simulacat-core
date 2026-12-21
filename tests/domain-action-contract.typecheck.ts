@@ -1,4 +1,10 @@
-/** @file Compile-time regression checks for repository-only action builders. */
+/**
+ * @file Compile-time regression checks for repository-only action builders.
+ *
+ * TypeScript checks that buildDomainActions still accepts legacy callers while
+ * the full store also exposes createComment. Run the type check to detect
+ * changes to either contract.
+ */
 import {buildDomainActions, type DomainActionArgs} from '../src/store/actions/index.ts';
 import type {GitHubActions} from '../src/store/index.ts';
 

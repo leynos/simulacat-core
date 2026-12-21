@@ -1,4 +1,9 @@
-/** @file Public repository owner projections and fixture-backed owner resolution. */
+/**
+ * @file Public repository owner projections and fixture-backed owner resolution.
+ *
+ * The store entry point exposes these projections to callers that need owner
+ * details without coupling their code to the underlying table layout.
+ */
 import type {GitHubAppInstallation, GitHubOrganization, GitHubRepository, GitHubUser} from './entities.ts';
 
 export type GitHubOrganizationWithRepositories = GitHubOrganization & {

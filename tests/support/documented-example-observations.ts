@@ -1,4 +1,10 @@
-/** @file Collects independent evidence for source-driven guide examples. */
+/**
+ * @file Collects independent evidence for source-driven guide examples.
+ *
+ * The guide runner reports execution to this observer. Tests use the captured
+ * evidence to check what each example actually ran and which results it
+ * produced.
+ */
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {

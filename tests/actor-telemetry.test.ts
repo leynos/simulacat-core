@@ -1,4 +1,9 @@
-/** @file Verify seeded actor outcomes, listener isolation and protected metadata. */
+/**
+ * @file Verify actor outcomes, listener isolation and protected metadata.
+ *
+ * The actor helpers and Express middleware share a listener policy. Run these
+ * cases to check exact metric labels and detect leaked correlation data.
+ */
 import {initialState} from './reply-fixtures.ts';
 import {requestActorMiddleware} from '../src/middleware/request-actor.ts';
 import {expect, it, spyOn} from 'bun:test';

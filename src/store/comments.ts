@@ -1,4 +1,9 @@
-/** @file Comment fixtures and shared store entity types. */
+/**
+ * @file Comment fixtures and shared store entity types.
+ *
+ * Store construction and the creation action use these schemas to reject
+ * malformed rows before checking relationships against other entities.
+ */
 import {z} from 'zod';
 const positive = z.number().int().positive();
 /** Comment instants have millisecond precision for ordering and strict since filters. */

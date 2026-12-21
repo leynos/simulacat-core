@@ -1,4 +1,9 @@
-/** @file Read current comment-related entities from one simulation store. */
+/**
+ * @file Read current comment-related entities from one simulation store.
+ *
+ * Domain validation uses this view to check references against a consistent set
+ * of fixtures without depending on HTTP request objects.
+ */
 import type {ExtendedSimulationStore} from './index.ts';
 import type {CommentReadModel} from './comment-domain.ts';
 

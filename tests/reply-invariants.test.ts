@@ -1,4 +1,10 @@
-/** @file Exercise validation, fixed clocks and generated comment histories over HTTP. */
+/**
+ * @file Exercise validation, fixed clocks and generated HTTP histories.
+ *
+ * Use fast-check and the shared reply fixtures to compare observable REST
+ * behaviour across generated histories and catch ordering or timestamp
+ * regressions.
+ */
 import {expect, it} from 'bun:test';
 import fc from 'fast-check';
 import {simulation} from '../src/index.ts';

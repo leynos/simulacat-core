@@ -1,4 +1,10 @@
-/** @file Express routes translating GitHub comment requests to domain operations. */
+/**
+ * @file Express routes translating GitHub comment requests to domain operations.
+ *
+ * The server registers these handlers when comment support is enabled. They
+ * translate HTTP paging and authentication into store operations and project
+ * the results for clients.
+ */
 import type {Request, Response, Router} from 'express';
 import {z} from 'zod';
 import type {WriteOutcome} from '../http/comment-metrics.ts';

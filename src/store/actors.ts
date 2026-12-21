@@ -1,4 +1,9 @@
-/** @file Stable actor contract reexports for REST, GraphQL and consumers. */
+/**
+ * @file Stable actor contract reexports for REST, GraphQL and consumers.
+ *
+ * Import actor helpers here to share identity selection across transports while
+ * keeping parsing, authentication and diagnostics in separate modules.
+ */
 export {
   requestActorHeader,
   legacySimulacatUserHeader,

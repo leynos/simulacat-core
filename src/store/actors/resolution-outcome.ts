@@ -1,4 +1,10 @@
-/** @file Classify fixture-backed actor resolution for bounded diagnostics. */
+/**
+ * @file Classify fixture-backed actor resolution for bounded diagnostics.
+ *
+ * The observability adapter uses this pure classifier to distinguish missing
+ * fixtures from successful matches without logging raw credentials or changing
+ * counters.
+ */
 import type {RequestActor, ResolvedRequestActor} from './types.ts';
 
 /** Outcome and optional reason returned by actor resolution classifiers. */

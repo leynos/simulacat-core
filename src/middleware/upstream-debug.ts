@@ -1,4 +1,9 @@
-/** @file Check the active HTTP loggers before exposing a protected listener. */
+/**
+ * @file Check the active HTTP loggers before exposing a protected listener.
+ *
+ * Server startup uses this guard to reject tracing settings that could expose
+ * sensitive headers before the request observer can redact them.
+ */
 import {createRequire} from 'node:module';
 import {z} from 'zod';
 

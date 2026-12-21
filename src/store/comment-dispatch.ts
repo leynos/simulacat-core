@@ -1,4 +1,9 @@
-/** @file Dispatch shared comment commands through a typed per-action result port. */
+/**
+ * @file Dispatch shared comment commands through a typed per-action result port.
+ *
+ * The write adapter waits for the action to report its own outcome. A completed
+ * dispatch alone cannot establish that this command stored a new row.
+ */
 import {
   commentResultPort,
   type CreateCommentCommand,

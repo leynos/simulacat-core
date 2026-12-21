@@ -1,4 +1,9 @@
-/** @file Keep foundation request data out of opt-in simulator diagnostics. */
+/**
+ * @file Keep foundation request data out of opt-in simulator diagnostics.
+ *
+ * The HTTP adapter substitutes a payload-free action for request recording and
+ * handles parser errors before malformed input can reach the comment routes.
+ */
 import type {ErrorRequestHandler, Router} from 'express';
 import {z} from 'zod';
 import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';

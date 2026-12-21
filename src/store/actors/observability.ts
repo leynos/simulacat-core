@@ -1,4 +1,9 @@
-/** @file Bounded actor metrics and protected diagnostic records. */
+/**
+ * @file Bounded actor metrics and protected diagnostic records.
+ *
+ * REST and GraphQL adapters record outcomes here. The metrics exporter reads
+ * the same listener counters without including caller identifiers in labels.
+ */
 import type {ActorTelemetry} from './types.ts';
 import {actorResolutionOutcome} from './resolution-outcome.ts';
 import type {RequestActor, ResolvedRequestActor, ActorObservationContext, RequestActorParseResult} from './types.ts';

@@ -1,4 +1,9 @@
-/** @file Validate comment relationships at the store seeding boundary. */
+/**
+ * @file Validate comment relationships at the store seeding boundary.
+ *
+ * Store construction checks the effective fixture tables after overrides to
+ * catch dangling references before the server accepts requests.
+ */
 import type {ExtendedSimulationStore} from './index.ts';
 import type {GitHubStore} from './entities.ts';
 import {validateCommentSeeds} from './comment-domain.ts';

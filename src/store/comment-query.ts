@@ -1,4 +1,9 @@
-/** @file Pure eligibility, ordering and pagination query for comments. */
+/**
+ * @file Pure eligibility, ordering and pagination query for comments.
+ *
+ * The read adapter passes a snapshot and page window to this query so clients
+ * get stable results even when several updates share a timestamp.
+ */
 import type {Comment} from './comments.ts';
 import {sameDiscussion} from './comment-domain.ts';
 

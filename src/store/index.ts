@@ -1,4 +1,10 @@
-/** @file Store schema, selectors, and extension wiring for GitHub fixtures. */
+/**
+ * @file Store schema, selectors, and extension wiring for GitHub fixtures.
+ *
+ * The simulation entry point builds one store per listener here. Fixture tables
+ * and caller extensions share a schema so handlers can query the effective
+ * state.
+ */
 import type {
   SimulationStore,
   ExtendSimulationSchema,

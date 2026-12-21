@@ -1,4 +1,9 @@
-/** @file Shared store action adapters for domain write behaviour. */
+/**
+ * @file Shared store action adapters for domain write behaviour.
+ *
+ * The store uses this registry to bind write operations to its tables.
+ * Extensions can reuse the same actions as the built-in routes.
+ */
 import {
   each,
   select,

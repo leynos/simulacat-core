@@ -1,4 +1,10 @@
-/** @file Parse actor headers and resolve identities against seeded fixtures. */
+/**
+ * @file Parse actor headers and resolve identities against seeded fixtures.
+ *
+ * The context builder uses these rules to interpret preferred and legacy
+ * headers consistently. Resolution connects the selected principal to users and
+ * installations in the simulation.
+ */
 import type {GitHubAppInstallation, GitHubUser} from '../entities.ts';
 import {
   requestActorHeader,

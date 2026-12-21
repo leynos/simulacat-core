@@ -1,4 +1,10 @@
-/** @file Validate one comment write and order injected faults around persistence. */
+/**
+ * @file Validate one comment write and order injected faults around persistence.
+ *
+ * The route handler supplies a write port and fault selector. Keeping their
+ * order explicit lets callers distinguish a refused write from a lost response
+ * after storage.
+ */
 import type {Comment, CommentKind} from '../store/comments.ts';
 import {CommentDomainError} from '../store/comment-domain.ts';
 import type {commentOperations} from '../store/comment-operations.ts';

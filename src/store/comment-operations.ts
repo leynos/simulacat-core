@@ -1,4 +1,9 @@
-/** @file Adapt StarFX tables and completion events to comment operations. */
+/**
+ * @file Adapt StarFX tables and completion events to comment operations.
+ *
+ * REST handlers use these operations to query and append rows. The adapter
+ * confirms persistence before reporting success to a client.
+ */
 import type {CreateCommentResult} from './actions/comment.ts';
 import {dispatchComment} from './comment-dispatch.ts';
 import {hasCommentTarget, sameDiscussion, resolveReplyRoot, validateComment} from './comment-domain.ts';

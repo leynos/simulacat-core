@@ -1,4 +1,10 @@
-/** @file Explicit one-shot fault selection and consumption for comment writes. */
+/**
+ * @file Explicit one-shot fault selection and consumption for comment writes.
+ *
+ * The write handler consumes a matching rule before yielding to the store. This
+ * lets tests simulate an ambiguous response without applying the same fault to
+ * a concurrent retry.
+ */
 import type {ParsedCommentsOptions} from './comment-options.ts';
 
 type Fault = ParsedCommentsOptions['faults'][number];

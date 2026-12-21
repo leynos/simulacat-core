@@ -1,4 +1,10 @@
-/** @file Store-level tests for shared comment creation actions. */
+/**
+ * @file Store-level tests for shared comment creation actions.
+ *
+ * Dispatch creation commands against a seeded simulation and inspect the StarFX
+ * tables. Compare direct writes with HTTP requests to catch ID conflicts and
+ * invalid relationships.
+ */
 import {describe, expect, it, spyOn} from 'bun:test';
 import type {CreateCommentCommand} from '../src/store/actions/comment.ts';
 import {dispatchComment} from '../src/store/comment-dispatch.ts';

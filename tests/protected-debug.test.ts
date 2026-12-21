@@ -1,4 +1,10 @@
-/** @file Capture upstream diagnostics in a fresh process before debug loads. */
+/**
+ * @file Capture upstream diagnostics in a fresh process before debug loads.
+ *
+ * Start the simulator in a subprocess for each tracing configuration. Inspect
+ * its output to detect upstream loggers that could expose protected requests
+ * before Core handles them.
+ */
 import {expect, it} from 'bun:test';
 
 const probe = `

@@ -1,4 +1,10 @@
-/** @file Public entry point for building and seeding a Simulacat Core server. */
+/**
+ * @file Public entry point for building and seeding a Simulacat Core server.
+ *
+ * Call simulation with fixture options to compose the store and HTTP adapters.
+ * Consumers can opt into discussion routes and observe requests without
+ * importing internal modules.
+ */
 import {
   createFoundationSimulationServer,
   type SimulationHandlers,

@@ -1,4 +1,9 @@
-/** @file Share canonical route templates between registration and safe diagnostics. */
+/**
+ * @file Share canonical route templates between registration and safe diagnostics.
+ *
+ * REST handlers and the request observer use the same templates to label events
+ * without exposing repository names or numeric identifiers.
+ */
 
 /** REST paths relative to the simulator's API root. */
 export const commentRoutes = {

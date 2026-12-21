@@ -1,4 +1,10 @@
-/** @file Verify read-only comment routes and listener-local write counters. */
+/**
+ * @file Verify read-only comment routes and listener-local write counters.
+ *
+ * Use the shared reply fixtures to compare HTTP responses with store activity
+ * and metrics. These checks catch accidental writes during reads and counters
+ * shared across listeners.
+ */
 import {expect, it, spyOn} from 'bun:test';
 import {simulation} from '../src/index.ts';
 import {base, bearerUsers, headers, initialState, seed, start} from './reply-fixtures.ts';

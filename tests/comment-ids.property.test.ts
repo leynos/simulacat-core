@@ -1,4 +1,9 @@
-/** @file Generated properties for listener-local comment ID reservation. */
+/**
+ * @file Generated properties for listener-local comment ID reservation.
+ *
+ * Use fast-check to interleave reservations and direct writes against the
+ * comment repository. Check each family independently to catch reused IDs.
+ */
 import {expect, it} from 'bun:test';
 import fc from 'fast-check';
 import {commentAccessFromRows} from '../src/store/comment-repository.ts';

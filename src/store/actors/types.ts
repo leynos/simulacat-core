@@ -1,4 +1,9 @@
-/** @file Request actor headers, principals and result contracts. */
+/**
+ * @file Request actor headers, principals and result contracts.
+ *
+ * Header parsers and transport adapters share these types so an unresolved
+ * selection remains distinguishable from an authenticated fixture identity.
+ */
 import type {GitHubAppInstallation, GitHubUser} from '../entities.ts';
 
 /** Header used to select the request actor for REST and GraphQL calls. */
