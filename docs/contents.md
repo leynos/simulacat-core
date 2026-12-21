@@ -41,6 +41,10 @@
 ## Follow planned work
 
 - [Roadmap](roadmap.md) — See the project's planned delivery slices.
+- [Simulation controls](rfcs/rfc-0001-simulation-controls.md) — Review proposed
+  controls for test harnesses.
+- [Repository history](rfcs/rfc-0002-repository-history.md) — Review proposed
+  shared revision and event semantics.
 - [ExecPlans](execplans/) — Read implementation plans for roadmap slices:
   - [1.1.1: Canonical repository and ref identifiers][plan-111]
   - [1.1.2: First-class early entities][plan-112]
