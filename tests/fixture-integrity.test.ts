@@ -1,5 +1,6 @@
 /** @file Checks referential integrity on the converted fixture tables. */
 import {describe, expect, it} from 'bun:test';
+import {fixtureIntegrityOracle} from './support/fixture-integrity-oracle.ts';
 import {findStoreIntegrityViolations} from '../src/fixtures/integrity.ts';
 import {convertInitialStateToStoreState, githubInitialStoreSchema} from '../src/store/entities.ts';
 import {githubRepositorySchema} from '../src/store/entities/repository.ts';
@@ -64,6 +65,7 @@ describe('fixture store integrity', () => {
   it('resolves padded repository defaults against the normalized branch key', () => {
     const tables = validTables(' main ');
     expect(Object.values(tables.repositories)[0]?.default_branch).toBe(' main ');
+    expect(fixtureIntegrityOracle(tables)).toEqual([]);
     expect(findStoreIntegrityViolations(tables)).toEqual([]);
   });
 
