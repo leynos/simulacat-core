@@ -8,6 +8,7 @@ const restRefSchema = z.object({ref: z.string(), object: z.object({sha: z.string
 const graphQlRefSchema = z.object({name: z.string(), target: z.object({oid: z.string()})});
 const graphQlErrorSchema = z.object({message: z.string()});
 const graphQlRepositorySchema = z.object({
+  defaultBranchRef: graphQlRefSchema,
   shortBranch: graphQlRefSchema,
   fullBranch: graphQlRefSchema,
   shortTag: graphQlRefSchema,
@@ -31,7 +32,7 @@ const seededRef = (ref: string, sha: string) => ({
 const initialState: InitialState = {
   users: [{login: 'dev', organizations: ['acme']}],
   organizations: [{login: 'acme'}],
-  repositories: [{owner: 'acme', name: 'widgets', default_branch: 'feature/x'}],
+  repositories: [{owner: 'acme', name: 'widgets', default_branch: ' feature/x '}],
   branches: [{owner: 'acme', repo: 'widgets', name: 'feature/x', commit: {sha: 'branch-sha'}}],
   blobs: [],
   refs: [
@@ -123,6 +124,7 @@ describe('ref lookup agreement', () => {
       body: JSON.stringify({
         query: `query {
           repository(owner: "acme", name: "widgets") {
+            defaultBranchRef { name target { ... on Commit { oid } } }
             shortBranch: ref(qualifiedName: "feature/x") { name target { ... on Commit { oid } } }
             fullBranch: ref(qualifiedName: "refs/heads/feature/x") { name target { ... on Commit { oid } } }
             shortTag: ref(qualifiedName: "v1") { name target { ... on Commit { oid } } }
@@ -137,6 +139,7 @@ describe('ref lookup agreement', () => {
 
     expect(payload.errors).toBeUndefined();
     expect(payload.data.repository).toEqual({
+      defaultBranchRef: {name: 'feature/x', target: {oid: 'branch-sha'}},
       shortBranch: {name: 'feature/x', target: {oid: 'branch-sha'}},
       fullBranch: {name: 'feature/x', target: {oid: 'branch-sha'}},
       shortTag: {name: 'v1', target: {oid: 'tag-sha'}},

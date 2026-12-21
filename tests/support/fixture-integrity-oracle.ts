@@ -81,7 +81,7 @@ const hasRepository = (tables: Tables, owner: string, repo: string): boolean =>
 const repositoryChecks: Check = (tables) =>
   Object.values(tables.repositories).flatMap((row) => [
     ...(hasAccount(tables, row.owner) ? [] : [violation('unknown-reference', 'repository')]),
-    ...(hasDefaultBranch(tables, row.owner, row.name, row.default_branch)
+    ...(hasDefaultBranch(tables, row.owner, row.name, row.default_branch.trim())
       ? []
       : [violation('unknown-reference', 'repository')])
   ]);

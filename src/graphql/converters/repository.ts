@@ -100,7 +100,7 @@ export function convertRepositoryToGraphql(
   const seededDefaultRef = simulationStore.selectors.getRef(state, {
     owner: repo.owner,
     repo: repo.name,
-    qualifiedName: defaultBranchName
+    qualifiedName: defaultBranchName.trim()
   });
   const defaultBranchId =
     seededDefaultRef?.node_id ??
