@@ -632,8 +632,9 @@ Check `/metrics` for listener-local counters. The
 `simulacat_comment_writes_total` counter groups completed comment POST handlers
 by `family` (issue or review) and `outcome`. A normal creation increments
 `created`. A simulated fault increments `before` or `after` according to its
-storage phase. A conflicting write increments `conflict` and returns 409. The
-other categories are `unauthenticated`, `not-found`, `validation` and a fallback
+storage phase. A conflicting write increments `conflict` and returns 409.
+Unconfirmed storage increments `write-failure` and returns 500. The other
+categories are `unauthenticated`, `not-found`, `validation` and a fallback
 `refused`. Parser failures before dispatch are excluded.
 `simulacat_observer_failures_total` counts synchronous callback exceptions
 without retaining messages. A scrape excludes its own completion.

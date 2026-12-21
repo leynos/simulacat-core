@@ -12,9 +12,20 @@ type WriteCommand = {
 type WritePort = Pick<ReturnType<typeof commentOperations>, 'validate' | 'append'> & {
   takeFault: ReturnType<typeof createFaultTaker>;
 };
-type Outcome =
+export type Outcome =
   | {outcome: 'created'; item: Comment}
-  | {outcome: 'before' | 'after' | 'refused' | 'conflict'; status: number; message: string};
+  | {outcome: 'before' | 'after' | 'refused' | 'conflict' | 'write-failure'; status: number; message: string};
+
+/** Map storage refusals without reflecting any user-supplied field. */
+function rejectedWrite(error: CommentDomainError | {kind: 'write-failure'}): Outcome {
+  if (!(error instanceof CommentDomainError)) {
+    return {outcome: 'write-failure', status: 500, message: 'Comment write failed'};
+  }
+  if (error.reason === 'duplicate-id') return {outcome: 'conflict', status: 409, message: 'Comment write failed'};
+  if (error.reason === 'unknown-author') return {outcome: 'refused', status: 401, message: 'Authentication required'};
+  if (error.reason === 'invalid-command') return {outcome: 'refused', status: 422, message: 'Validation Failed'};
+  return {outcome: 'refused', status: 404, message: 'Not Found'};
+}
 
 /** Keep expected relationship refusals separate from unexpected storage errors. */
 function refusal(port: WritePort, {kind, draft}: WriteCommand): Outcome | undefined {
@@ -22,7 +33,7 @@ function refusal(port: WritePort, {kind, draft}: WriteCommand): Outcome | undefi
     port.validate(kind, draft);
   } catch (error) {
     if (!(error instanceof CommentDomainError)) throw error;
-    return {outcome: 'refused', status: error.reason === 'unknown-author' ? 401 : 404, message: 'Not Found'};
+    return rejectedWrite(error);
   }
 }
 
@@ -38,8 +49,8 @@ export async function commitComment(port: WritePort, command: WriteCommand): Pro
   if (rejected) return rejected;
   const fault = port.takeFault('POST', path);
   if (fault?.phase === 'before') return {outcome: 'before', status: fault.status, message: 'Simulated failure'};
-  const item = await port.append(kind, draft);
-  if (!item) return {outcome: 'conflict', status: 409, message: 'Comment write failed'};
+  const result = await port.append(kind, draft);
+  if (!result.ok) return rejectedWrite(result.error);
   if (fault) return {outcome: 'after', status: fault.status, message: 'Simulated failure'};
-  return {outcome: 'created', item};
+  return {outcome: 'created', item: result.comment};
 }

@@ -93,3 +93,22 @@ it('matches faults without spending a rule until the write port selects it', asy
   expect(take('POST', path)).toBeUndefined();
   expect(rule.times).toBe(1);
 });
+
+it('distinguishes an unpersisted update from a duplicate on the wire', async () => {
+  const {server, url} = await start({bearerUsers});
+  const table = server.simulationStore.schema.issueComments;
+  const add = spyOn(table, 'add').mockImplementation(() => () => {});
+  try {
+    const response = await fetch(url + path, post);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({message: 'Comment write failed'});
+    const scrape = await fetch(url + '/metrics');
+    const body = await scrape.text();
+    const lines = body.split('\n');
+    expect(lines).toContain('simulacat_comment_writes_total{family="issue",outcome="write-failure"} 1');
+    expect(lines).toContain('simulacat_comment_writes_total{family="issue",outcome="conflict"} 0');
+  } finally {
+    add.mockRestore();
+    await server.ensureClose();
+  }
+});

@@ -6,7 +6,7 @@ import {commentRoutes} from '../http/comment-routes.ts';
 import {buildBaseUrls, type BaseUrls} from '../http/request-url.ts';
 import {resolveActorContext} from '../store/actors.ts';
 import {commentOperations} from '../store/comment-operations.ts';
-import {commitComment} from './comment-write.ts';
+import {commitComment, type Outcome} from './comment-write.ts';
 import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
 import {recordRoute} from '../middleware/request-observation.ts';
 import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
@@ -43,10 +43,9 @@ type ReadContext = {
   route: string;
 };
 type RouteContext = ReadContext & {
-  store: ExtendedSimulationStore;
+  resolveUser: (request: Request) => ReturnType<typeof actorUser>;
   writes: Parameters<typeof commitComment>[0];
   writeClock: WriteClock;
-  recordOutcome: (outcome: WriteOutcome) => void;
 };
 
 /** Project a comment using current repository ownership. */
@@ -127,19 +126,18 @@ const requestedRoot = (context: RouteContext, request: Request): number | false 
 };
 
 /** Translate a validated write request, including one-shot fault controls. */
-async function writeComment(context: RouteContext, request: Request, response: Response) {
-  recordRoute(response, context.route);
-  if (!validTarget(context, request)) return error(response, 404, 'Not Found');
-  const user = actorUser(context.store, request);
-  if (!user) return error(response, 401, 'Authentication required');
+async function writeComment(context: RouteContext, request: Request): Promise<Outcome> {
+  if (!validTarget(context, request)) return {outcome: 'refused', status: 404, message: 'Not Found'};
+  const user = context.resolveUser(request);
+  if (!user) return {outcome: 'refused', status: 401, message: 'Authentication required'};
   const parsed = z.object({body: z.string().min(1)}).safeParse(request.body);
-  if (!parsed.success) return error(response, 422, 'Validation Failed');
+  if (!parsed.success) return {outcome: 'refused', status: 422, message: 'Validation Failed'};
   const inReplyToId = requestedRoot(context, request);
-  if (inReplyToId === false) return error(response, 404, 'Not Found');
+  if (inReplyToId === false) return {outcome: 'refused', status: 404, message: 'Not Found'};
   const target = discussion(request);
-  if (target.number === undefined) return error(response, 404, 'Not Found');
+  if (target.number === undefined) return {outcome: 'refused', status: 404, message: 'Not Found'};
   const date = context.writeClock();
-  const result = await commitComment(context.writes, {
+  return commitComment(context.writes, {
     kind: context.kind,
     path: request.originalUrl.split('?', 1)[0] ?? '',
     draft: {
@@ -152,7 +150,18 @@ async function writeComment(context: RouteContext, request: Request, response: R
       inReplyToId
     }
   });
-  context.recordOutcome(result.outcome);
+}
+
+/** Observe the completed response and map one classified write to HTTP. */
+async function respondToWrite(
+  context: RouteContext,
+  request: Request,
+  response: Response,
+  recordOutcome: (kind: CommentKind, outcome: WriteOutcome, status: number) => void
+) {
+  recordRoute(response, context.route);
+  const result = await writeComment(context, request);
+  response.once('finish', () => recordOutcome(context.kind, result.outcome, response.statusCode));
   if (result.outcome !== 'created') return error(response, result.status, result.message);
   return response.status(201).json(project(context, result.item));
 }
@@ -191,18 +200,13 @@ export function registerCommentRoutes(
     (kind: CommentKind, route: string, handler: typeof listComment) => (request: Request, response: Response) =>
       handler(readContext(request, kind, route), request, response);
   const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
-    let outcome: WriteOutcome = 'refused';
     const context: RouteContext = {
       ...readContext(request, kind, route),
-      store,
+      resolveUser: (incoming) => actorUser(store, incoming),
       writeClock,
-      writes: {takeFault, validate: access.validate, append: access.append},
-      recordOutcome: (value) => {
-        outcome = value;
-      }
+      writes: {takeFault, validate: access.validate, append: access.append}
     };
-    response.once('finish', () => runtime.recordOutcome(kind, outcome, response.statusCode));
-    return writeComment(context, request, response);
+    return respondToWrite(context, request, response, runtime.recordOutcome);
   };
   router.get(mount + commentRoutes.issueSingle, read('issue', commentRoutes.issueSingle, singleComment));
   router.get(mount + commentRoutes.issueList, read('issue', commentRoutes.issueList, listComment));

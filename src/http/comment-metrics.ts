@@ -3,7 +3,7 @@ import type {CommentKind} from '../store/comments.ts';
 import type {RequestObservation} from './comment-routes.ts';
 
 /** Only fixed outcomes may reach the metrics endpoint. */
-export type WriteOutcome = 'created' | 'refused' | 'before' | 'after' | 'conflict';
+export type WriteOutcome = 'created' | 'refused' | 'before' | 'after' | 'conflict' | 'write-failure';
 
 /** Keep injected statuses distinct from validation failures. */
 function category(outcome: WriteOutcome, status: number) {
@@ -31,6 +31,7 @@ const emptyCounts = () => ({
   before: 0,
   after: 0,
   conflict: 0,
+  'write-failure': 0,
   unauthenticated: 0,
   'not-found': 0,
   validation: 0

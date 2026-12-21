@@ -1,6 +1,6 @@
 /** @file Adapt StarFX tables and completion events to comment operations. */
-import {commentCompletion, type CreateCommentResult} from './actions/comment.ts';
-import {dispatchWrite} from './actions/dispatch.ts';
+import type {CreateCommentResult} from './actions/comment.ts';
+import {dispatchComment} from './comment-dispatch.ts';
 import {hasCommentTarget, sameDiscussion, resolveReplyRoot, validateComment} from './comment-domain.ts';
 import {selectCommentPage, type CommentPageQuery} from './comment-query.ts';
 import {commentAccess} from './comment-repository.ts';
@@ -44,22 +44,16 @@ function queries(store: ExtendedSimulationStore, kind: CommentKind) {
   };
 }
 
-/** Dispatch does not return thunk results. Keep the callback inside this adapter. */
-async function persist(store: ExtendedSimulationStore, kind: CommentKind, comment: Comment) {
-  let result: CreateCommentResult | undefined;
-  await dispatchWrite(
-    store.store,
-    store.actions.createComment({
-      kind,
-      comment,
-      [commentCompletion]: (value) => {
-        result = value;
-      }
-    })
-  );
-  if (!result?.ok) return;
+/** Verify a dispatched result against the current row identity. */
+async function persist(
+  store: ExtendedSimulationStore,
+  kind: CommentKind,
+  comment: Comment
+): Promise<CreateCommentResult> {
+  const result = await dispatchComment(store, {kind, comment});
+  if (!result.ok) return result;
   const saved = queries(store, kind).single(comment.owner, comment.repo, comment.id);
-  return saved === result.comment ? saved : undefined;
+  return saved === result.comment ? result : {ok: false, error: {kind: 'write-failure'}};
 }
 
 /** Build independent query and command capabilities for one simulation.

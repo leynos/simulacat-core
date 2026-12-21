@@ -1,7 +1,7 @@
 /** @file Comment fixtures and shared store entity types. */
 import {z} from 'zod';
 const positive = z.number().int().positive();
-/** ISO timestamp restricted to precision supported by JavaScript Date. */
+/** Comment instants have millisecond precision for ordering and strict since filters. */
 export const commentTimestamp = z.iso
   .datetime({offset: true})
   .refine((value) => !/\.\d{4}/.test(value), 'Comment timestamps support millisecond precision');

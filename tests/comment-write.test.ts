@@ -11,7 +11,7 @@ const command = {kind: 'issue', path, draft: seed} as const;
 for (const phase of ['before', 'after'] as const) {
   it(`takes the ${phase} fault only after validation and spends it once`, async () => {
     const takeFault = createFaultTaker([{phase, path, times: 1, method: 'POST', status: 503}]);
-    const append = mock(() => Promise.resolve(seed));
+    const append = mock(() => Promise.resolve({ok: true as const, comment: seed}));
     const validate = mock(() => {});
     validate.mockImplementationOnce(() => {
       throw new CommentDomainError('unknown-target', 'Missing discussion');
@@ -26,15 +26,24 @@ for (const phase of ['before', 'after'] as const) {
   });
 }
 
-it('reports a rejected persistence operation instead of an after fault', async () => {
-  const port = {
-    takeFault: createFaultTaker([{phase: 'after', path, times: 1, method: 'POST', status: 503}]),
-    append: async (): Promise<undefined> => {},
-    validate: () => {}
-  };
-  expect(await commitComment(port, command)).toEqual({
-    outcome: 'conflict',
-    status: 409,
-    message: 'Comment write failed'
+for (const [error, outcome, status] of [
+  [new CommentDomainError('duplicate-id', 'sensitive'), 'conflict', 409],
+  [new CommentDomainError('unknown-author', 'sensitive'), 'refused', 401],
+  [new CommentDomainError('invalid-command', 'sensitive'), 'refused', 422],
+  [new CommentDomainError('unknown-target', 'sensitive'), 'refused', 404],
+  [new CommentDomainError('invalid-root', 'sensitive'), 'refused', 404],
+  [new CommentDomainError('unknown-root', 'sensitive'), 'refused', 404],
+  [{kind: 'write-failure'}, 'write-failure', 500]
+] as const) {
+  const reason = error instanceof CommentDomainError ? error.reason : error.kind;
+  it(`reports ${reason} before considering an after fault`, async () => {
+    const port = {
+      takeFault: createFaultTaker([{phase: 'after', path, times: 1, method: 'POST', status: 503}]),
+      append: () => Promise.resolve({ok: false as const, error}),
+      validate: () => {}
+    };
+    const result = await commitComment(port, command);
+    expect(result).toMatchObject({outcome, status});
+    expect(JSON.stringify(result)).not.toContain('sensitive');
   });
-});
+}

@@ -721,10 +721,13 @@ port reserves IDs inside the store adapter. Each listener owns its allocator.
 `src/rest/comment-write.ts` orders validation, fault selection and persistence,
 returning an explicit outcome to the route handler. StarFX dispatch can
 complete when a thunk rejects a duplicate. Require an explicit success result
-from the command callback and reselect the stored row before sending HTTP 201.
-A conflicting direct write must produce 409 even with identical content. The
-duplicate check assumes a single StarFX task owns the check and update. It
-gives no cross-process uniqueness guarantee.
+from the dispatch adapter and reselect the stored row before sending HTTP 201.
+The command carries data only. The adapter attaches a non-enumerable result
+port to the StarFX action envelope. Missing results and unconfirmed storage
+return HTTP 500 without exposing the command. A conflicting direct write must
+produce 409 even with identical content. The duplicate check assumes a single
+StarFX task owns the check and update. It gives no cross-process uniqueness
+guarantee.
 
 The store directory also contains adapters. Actor header parsing, environment
 settings and debug output belong to these adapters. Listener wiring injects the

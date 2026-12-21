@@ -1,6 +1,7 @@
 /** @file Store-level tests for shared comment creation actions. */
 import {describe, expect, it, spyOn} from 'bun:test';
-import {commentCompletion, type CreateCommentCommand, type CreateCommentResult} from '../src/store/actions/comment.ts';
+import type {CreateCommentCommand} from '../src/store/actions/comment.ts';
+import {dispatchComment} from '../src/store/comment-dispatch.ts';
 import {CommentDomainError} from '../src/store/comment-domain.ts';
 import type {ExtendedSimulationStore} from '../src/store/index.ts';
 import {simulation} from '../src/index.ts';
@@ -82,13 +83,8 @@ async function expectRejection(
   command: CreateCommentCommand,
   reason: CommentDomainError['reason']
 ) {
-  const results: CreateCommentResult[] = [];
-  await store.store.dispatch(
-    store.actions.createComment({...command, [commentCompletion]: (result) => results.push(result)})
-  );
-  expect(results).toHaveLength(1);
-  const [result] = results;
-  if (!result || result.ok) throw new Error(`Expected rejection for ${reason}`);
+  const result = await dispatchComment(store, command);
+  if (result.ok) throw new Error(`Expected rejection for ${reason}`);
   expect(result.error).toBeInstanceOf(CommentDomainError);
   expect(result.error).toMatchObject({reason});
 }
