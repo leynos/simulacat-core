@@ -2093,9 +2093,9 @@ On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
 `1c7b61b`. GitHub retargeted the stack to main. Both implementation patches
 remained byte-identical after replay. That comparison gave 5,120 net code
 lines. Review repairs for trailing dots, padded default branches and throwing
-callback result getters reused existing schemas and test helpers. They added 36
-net lines without adding files. The total is now 5,156 net code lines in 60
-files, leaving 444 lines and eight files.
+callback result getters reused existing schemas and test helpers. They added 60
+net lines without adding files. The total is now 5,180 net code lines in 60
+files, leaving 420 lines and eight files.
 
 The original 174.85-second test limit was exceeded on several runs. Three
 samples with 625 tests took 176, 255 and 225 seconds. The two scenario
@@ -2117,6 +2117,10 @@ default branch lookup and the independent oracle with the integrity check,
 CPU settings. The verification layer has identical `src` and `tests` trees.
 Both padded-default regressions failed before the lookup repair and passed
 afterwards. All property counts and proof controls remain intact.
+
+At `ff64fbc`, exact legacy ref matches take priority over the trimmed fallback.
+Both new regressions failed before this change. All 629 tests passed in 114.60
+seconds after it.
 
 Configuration uses 82 net lines in seven files, and documentation uses 439 net
 lines in 11 files. The largest changed code file is 362 lines.
