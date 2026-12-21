@@ -26,6 +26,8 @@
   conventions for project documentation.
 - [Complexity and refactoring guide][complexity-guide] — Recognize costly
   code patterns and choose refactoring approaches.
+- [Comment write outcomes](adrs/adr-0003-comment-write-outcomes.md) explains
+  how a listener distinguishes conflicts from unconfirmed writes.
 - [Protected logging decision](adrs/adr-0002-protected-logging.md) explains
   how comment simulations isolate request diagnostics.
 - [Linting strategy ADR][adr-linting] — Review the pinned Oxlint plug-ins, the

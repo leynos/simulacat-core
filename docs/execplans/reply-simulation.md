@@ -58,6 +58,12 @@ three simulator headers and otherwise selects anonymous. The existing
 
 ## Decision log
 
+On 2026-12-21, require command confirmation and a stored-row identity check
+before HTTP 201. A competing identifier returns HTTP 409. Missing results
+(`unset-result`) and unconfirmed persistence (`write-failure`) return HTTP 500.
+The [write decision](../adrs/adr-0003-comment-write-outcomes.md) records why
+StarFX dispatch completion alone cannot establish success.
+
 On 2026-12-20, leave issue 156 to PR 161 and general fixture builders to the
 parallel 1.3.2 work. Use raw validated rows and focused comment fixtures. Adopt
 bounded recording and ordered reservations from draft PR 159, RFC 0001 at
