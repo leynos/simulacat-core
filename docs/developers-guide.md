@@ -745,16 +745,17 @@ GET handlers receive discussion queries and projection settings.
 IDs separately for issue and review comments. Each listener owns its allocator.
 
 `src/rest/comment-write.ts` orders validation, fault selection and persistence.
-If validation or persistence throws, Express handles the exception and the
-finish listener counts one `write-failure`. Otherwise the write operation
-returns a classified outcome and preserves configured fault statuses. The HTTP
-adapter in `src/rest/comments.ts` chooses the public error message and maps the
-other outcomes to status codes. The operations adapter sends writes through
-`src/store/comment-dispatch.ts`, which attaches a typed, non-enumerable result
-port to each StarFX action envelope. The command carries data only. Dispatch
-can complete even when a thunk rejects a duplicate, so the adapter requires an
-explicit success result and reselects the same stored row before the route can
-send HTTP 201.
+The comment routes return a fixed JSON error for unexpected exceptions so that
+Express cannot include private exception text in responses or logs. If
+validation or persistence throws, the finish listener counts one
+`write-failure`. Otherwise the write operation returns a classified outcome and
+preserves configured fault statuses. The HTTP adapter in `src/rest/comments.ts`
+chooses the public error message and maps the other outcomes to status codes.
+The operations adapter sends writes through `src/store/comment-dispatch.ts`,
+which attaches a typed, non-enumerable result port to each StarFX action
+envelope. The command carries data only. Dispatch can complete even when a
+thunk rejects a duplicate, so the adapter requires an explicit success result
+and reselects the same stored row before the route can send HTTP 201.
 
 An unset port means the action supplied no result (`unset-result`). A failed
 read-back means the store could not confirm persistence (`write-failure`). The

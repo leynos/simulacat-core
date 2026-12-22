@@ -39,26 +39,32 @@ function writeError(response: Response, result: Exclude<Outcome, {outcome: 'crea
   return error(response, result.outcome === 'conflict' ? 409 : 500, 'Comment write failed');
 }
 
-/** Observe the completed response and map one classified write to HTTP. */
+/** Keep unexpected route errors out of Express's stack-printing fallback. */
+async function protectedRoute(response: Response, message: string, run: () => Response | Promise<Response>) {
+  try {
+    return await run();
+  } catch {
+    if (response.headersSent) return response.end();
+    return error(response, 500, message);
+  }
+}
+
+/** Translate one classified write to HTTP while retaining storage outcome. */
 async function respondToWrite(
   context: WriteContext,
   request: Request,
   response: Response,
   observation: {
     observe: typeof observeAuthenticationFailure;
-    recordOutcome: (kind: CommentKind, outcome: WriteOutcome, status: number) => void;
+    setOutcome: (outcome: WriteOutcome) => void;
   }
 ) {
-  recordRoute(response, context.route);
-  // Express completes the response even if preparation or persistence throws.
-  let outcome: WriteOutcome = 'write-failure';
-  response.once('finish', () => observation.recordOutcome(context.kind, outcome, response.statusCode));
   const prepared = prepareWrite(context, request);
   if (prepared.kind === 'authentication') {
     observation.observe('rest', prepared.actor, context.route, prepared.observationContext);
   }
   const result = prepared.kind === 'command' ? await commitComment(context.writes, prepared.command) : prepared.result;
-  outcome = result.outcome;
+  observation.setOutcome(result.outcome);
   if (result.outcome !== 'created') return writeError(response, result);
   return response.status(201).json(project(context, result.item));
 }
@@ -95,18 +101,29 @@ export function registerCommentRoutes(
     route
   });
   const read =
-    (kind: CommentKind, route: string, handler: typeof listComment) => (request: Request, response: Response) =>
-      handler(readContext(request, kind, route), request, response);
-  const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
-    const context: WriteContext = {
-      ...readContext(request, kind, route),
-      resolveActor: (actor) => actor && resolveActorContext(store, actor),
-      writeClock,
-      writes: {takeFault, validate: access.validate, append: access.append}
+    (kind: CommentKind, route: string, handler: typeof listComment) => (request: Request, response: Response) => {
+      recordRoute(response, route);
+      return protectedRoute(response, 'Comment read failed', () =>
+        handler(readContext(request, kind, route), request, response)
+      );
     };
-    return respondToWrite(context, request, response, {
-      observe: runtime.observeAuthenticationFailure,
-      recordOutcome: runtime.recordOutcome
+  const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
+    recordRoute(response, route);
+    let outcome: WriteOutcome = 'write-failure';
+    response.once('finish', () => runtime.recordOutcome(kind, outcome, response.statusCode));
+    return protectedRoute(response, 'Comment write failed', () => {
+      const context: WriteContext = {
+        ...readContext(request, kind, route),
+        resolveActor: (actor) => actor && resolveActorContext(store, actor),
+        writeClock,
+        writes: {takeFault, validate: access.validate, append: access.append}
+      };
+      return respondToWrite(context, request, response, {
+        observe: runtime.observeAuthenticationFailure,
+        setOutcome(value) {
+          outcome = value;
+        }
+      });
     });
   };
   router.get(mount + commentRoutes.issueSingle, read('issue', commentRoutes.issueSingle, singleComment));

@@ -6,7 +6,6 @@
  */
 import type {Request, Response} from 'express';
 import {z} from 'zod';
-import {recordRoute} from '../middleware/request-observation.ts';
 import {commentTimestamp} from '../store/comments.ts';
 import {discussion, num, project, validTarget, type ReadContext} from './comment-route-context.ts';
 
@@ -20,7 +19,6 @@ const error = (response: Response, status: number, message: string) => response.
  * @returns The populated response.
  */
 export function listComment(context: ReadContext, request: Request, response: Response) {
-  recordRoute(response, context.route);
   if (!validTarget(context, request)) return error(response, 404, 'Not Found');
   const parsed = z
     .object({
@@ -55,7 +53,6 @@ export function listComment(context: ReadContext, request: Request, response: Re
  * @returns The populated response.
  */
 export function singleComment(context: ReadContext, request: Request, response: Response) {
-  recordRoute(response, context.route);
   // SAFETY: Express supplies named segments for these registered routes.
   const {owner, repo, id} = request.params as {owner: string; repo: string; id: string};
   const item = context.queries.single(owner, repo, num(id));

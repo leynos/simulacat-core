@@ -78,10 +78,14 @@ resource identity. Reserve faults synchronously to prevent double consumption.
   and the CLI review passed. Repeat the consumer checks against this pin.
 - [x] 2026-12-22. Rentaneko passed all 14 live simulator tests and the
   five real vk scenarios with Core `c0d4f8a` after a frozen install.
-
 - [x] 2026-12-22. Separate read handlers from write preparation and move
   actor adapters under `src/http/actors/`. Preserve the public re-exports.
   Verify listener telemetry with a controlled environment read.
+
+- [x] 2026-12-22. Reproduce the missing failure count when validation
+  throws. Core `b90fd5e` records one failure. All 612 tests, Markdown, Nixie,
+  audit, build, CodeScene, CLI review and hosted verification passed. Rentaneko
+  `e4e3470` passed 14 live cases and all five real vk scenarios.
 
 ## Surprises & discoveries
 
@@ -399,3 +403,7 @@ on the two pull requests.
 
 The subsequent refactor separates HTTP concerns from storage and isolates GET
 handling from POST preparation without changing the public API.
+
+The assessment of `b90fd5e` identified a remaining risk in the default Express
+exception response. Check both the response and logs for a private sentinel
+alongside the failure count.

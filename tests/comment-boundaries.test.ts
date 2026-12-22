@@ -13,6 +13,18 @@ import {base, bearerUsers, headers, initialState, seed, start} from './reply-fix
 const path = `${base}/issues/123/comments`;
 const post = {method: 'POST', headers, body: JSON.stringify({body: 'private-sentinel'})};
 
+/** Build a listener while Express's default handler would expose stacks. */
+async function developmentServer() {
+  const previousEnvironment = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'development';
+  try {
+    return await start({bearerUsers});
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+  }
+}
+
 it('lists and reads individual rows without dispatching a creation or reserving IDs', async () => {
   const {server, url} = await start({issueComments: [seed], reviewComments: [seed], bearerUsers});
   const {actions, schema, store} = server.simulationStore;
@@ -74,7 +86,7 @@ for (const [family, target] of [
         const response = await fetch(url + target, post);
         expect(response.status).toBe(expected);
       }
-      const response = await fetch(url + '/metrics');
+      const response = await fetch(`${url}/metrics`);
       const metrics = await response.text();
       const lines = metrics.split('\n');
       const surface = family === 'issue' ? commentRoutes.issueList : commentRoutes.reviewWrite;
@@ -113,7 +125,7 @@ it('distinguishes an unpersisted update from a duplicate on the wire', async () 
     const response = await fetch(url + path, post);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({message: 'Comment write failed'});
-    const scrape = await fetch(url + '/metrics');
+    const scrape = await fetch(`${url}/metrics`);
     const body = await scrape.text();
     const lines = body.split('\n');
     expect(lines).toContain('simulacat_comment_writes_total{family="issue",outcome="write-failure"} 1');
@@ -124,25 +136,60 @@ it('distinguishes an unpersisted update from a duplicate on the wire', async () 
   }
 });
 
-it('counts one failed write when validation throws before dispatch', async () => {
-  const {server, url} = await start({bearerUsers});
+it('redacts an unexpected validation exception in the response, logs and metrics', async () => {
+  const {server, url} = await developmentServer();
   const table = server.simulationStore.schema.pullRequests;
+  const sentinel = 'private-validation-sentinel';
+  const errors = spyOn(console, 'error').mockImplementation(() => {});
   // Allow the route target lookup, then fail the domain validation read.
   const original = table.selectTableAsList.bind(table);
   const select = spyOn(table, 'selectTableAsList')
     .mockImplementationOnce(original)
     .mockImplementationOnce(() => {
-      throw new Error('unexpected validation failure');
+      throw new Error(sentinel);
     });
   try {
     const response = await fetch(url + path, post);
     expect(response.status).toBe(500);
-    await response.text();
-    const scrape = await fetch(url + '/metrics');
+    expect(response.headers.get('content-type')).toContain('application/json');
+    const responseBody = await response.text();
+    expect(responseBody).toBe('{"message":"Comment write failed"}');
+    expect(responseBody).not.toContain(sentinel);
+    const scrape = await fetch(`${url}/metrics`);
     const body = await scrape.text();
     expect(body.split('\n')).toContain('simulacat_comment_writes_total{family="issue",outcome="write-failure"} 1');
+    expect(body).not.toContain(sentinel);
+    expect(errors.mock.calls.flat().join('\n')).not.toContain(sentinel);
   } finally {
     select.mockRestore();
+    errors.mockRestore();
+    await server.ensureClose();
+  }
+});
+
+it('redacts query initialization exceptions before GET and POST handlers run', async () => {
+  const {server, url} = await developmentServer();
+  const sentinel = 'private-query-sentinel';
+  const errors = spyOn(console, 'error').mockImplementation(() => {});
+  const table = server.simulationStore.schema.repositories;
+  const select = spyOn(table, 'selectTableAsList').mockImplementation(() => {
+    throw new Error(sentinel);
+  });
+  try {
+    for (const options of [undefined, post]) {
+      const response = await fetch(url + path, options);
+      expect(response.status).toBe(500);
+      expect(response.headers.get('content-type')).toContain('application/json');
+      expect(await response.json()).toEqual({message: options ? 'Comment write failed' : 'Comment read failed'});
+    }
+    const scrape = await fetch(`${url}/metrics`);
+    const metrics = await scrape.text();
+    expect(metrics).toContain('simulacat_comment_writes_total{family="issue",outcome="write-failure"} 1');
+    expect(metrics).not.toContain(sentinel);
+    expect(errors.mock.calls.flat().join('\n')).not.toContain(sentinel);
+  } finally {
+    select.mockRestore();
+    errors.mockRestore();
     await server.ensureClose();
   }
 });
