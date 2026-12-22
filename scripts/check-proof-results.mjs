@@ -1,5 +1,10 @@
 #!/usr/bin/env bun
-/** @file Validates LemmaScript verification records against expected targets. */
+/**
+ * @file Validates the verification records appended by scripts/prove.mjs.
+ * Arguments are the run-log path, expected-target inventory path, number of earlier
+ * lines to skip and manifest path. Invalid arguments produce usage and exit status 2.
+ * The runner also imports readInventory before it lets LemmaScript generate files.
+ */
 
 import {readFileSync} from 'node:fs';
 import {z} from 'zod';
@@ -32,7 +37,7 @@ const verificationRecordSchema = z.looseObject({
   exit: z.literal(0),
   partial: z.literal(false),
   failed: z.array(z.string()).length(0),
-  passed: z.array(z.string()),
+  passed: targetListSchema,
   lsc: z.literal('0.6.23')
 });
 
@@ -42,18 +47,35 @@ const argumentsSchema = z.tuple([
   z.coerce.number().int().nonnegative(),
   z.string().min(1)
 ]);
-const parsedArguments = argumentsSchema.safeParse(process.argv.slice(2));
-if (!parsedArguments.success) {
-  console.error('Usage: check-proof-results.mjs RUNS_JSONL EXPECTED_TARGETS_JSON START_LINE MANIFEST');
-  process.exit(2);
+if (import.meta.main) {
+  const parsedArguments = argumentsSchema.safeParse(process.argv.slice(2));
+  if (!parsedArguments.success) {
+    console.error('Usage: check-proof-results.mjs RUNS_JSONL EXPECTED_TARGETS_JSON START_LINE MANIFEST');
+    process.exit(2);
+  }
+  const [recordsPath, targetsPath, startLine, manifestPath] = parsedArguments.data;
+  const expectedTargets = readInventory(targetsPath, manifestPath);
+  const records = readAppendedRecords(recordsPath, startLine);
+  assertSuccessfulChecks(records, expectedTargets);
+  console.log(
+    `Verified ${Object.keys(expectedTargets).length} files and all expected targets with LemmaScript 0.6.23.`
+  );
 }
-const [recordsPath, targetsPath, startLine, manifestPath] = parsedArguments.data;
-const expectedTargets = parseJson(readFileSync(targetsPath, 'utf8'), expectedTargetsSchema, 'target inventory');
-const manifestFiles = readManifest(manifestPath);
-assertInventoriesAgree(manifestFiles, Object.keys(expectedTargets));
-const records = readAppendedRecords(recordsPath, startLine);
-assertSuccessfulChecks(records, expectedTargets);
-console.log(`Verified ${Object.keys(expectedTargets).length} files and all expected targets with LemmaScript 0.6.23.`);
+
+/**
+ * Requires a nonempty target list for every manifest source and vice versa.
+ * @param targetsPath JSON inventory path.
+ * @param manifestPath LemmaScript source manifest path.
+ * @returns Targets indexed by source path.
+ * @throws If either file is malformed or the source sets differ.
+ * @example readInventory('proofs/expected-targets.json', 'LemmaScript-files.txt')
+ */
+export function readInventory(targetsPath, manifestPath) {
+  const expectedTargets = parseJson(readFileSync(targetsPath, 'utf8'), expectedTargetsSchema, 'target inventory');
+  const manifestFiles = readManifest(manifestPath);
+  assertInventoriesAgree(manifestFiles, Object.keys(expectedTargets));
+  return expectedTargets;
+}
 
 /** Parses JSON text with its schema and adds a useful source label to failures. */
 function parseJson(contents, schema, label) {
@@ -106,7 +128,14 @@ function assertSuccessfulChecks(records, targets) {
     const parsed = verificationRecordSchema.safeParse(entry);
     if (!parsed.success)
       throw new Error(`Verification did not complete successfully for ${file}: ${parsed.error.message}`);
-    const missing = expected.filter((target) => !parsed.data.passed.includes(target));
-    if (missing.length > 0) throw new Error(`Missing proof targets for ${file}: ${missing.join(', ')}`);
+    assertTargets(file, expected, parsed.data.passed);
   }
+}
+
+/** Detects unexpected as well as missing targets so inventory drift cannot hide new proofs. */
+function assertTargets(file, expected, passed) {
+  const unexpected = passed.filter((target) => !expected.includes(target));
+  if (unexpected.length > 0) throw new Error(`Unexpected proof targets for ${file}: ${unexpected.join(', ')}`);
+  const missing = expected.filter((target) => !passed.includes(target));
+  if (missing.length > 0) throw new Error(`Missing proof targets for ${file}: ${missing.join(', ')}`);
 }
