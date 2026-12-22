@@ -4,7 +4,7 @@ import {describe, expect, it} from 'bun:test';
 import fc from 'fast-check';
 import {propertyTestSeed} from './support/property-test-seed.ts';
 import {githubRefSchema} from '../src/store/entities.ts';
-import {normalizeRefName} from '../src/store/entities/ref-name.ts';
+import {normalizeRefName, refLookupNameFromRestPath} from '../src/store/entities/ref-name.ts';
 
 const refName = fc.stringMatching(/^[a-z][a-z0-9_-]{0,20}$/);
 
@@ -146,6 +146,9 @@ describe('ref name validation', () => {
     expect(normalizeRefName('', 'commit')).toEqual({tag: 'error', reason: 'empty'});
     expect(normalizeRefName('refs/heads/', 'commit')).toEqual({tag: 'error', reason: 'empty-name'});
     expect(githubRefSchema.safeParse(refFixture('')).success).toBe(false);
+    expect(normalizeRefName('refs/tags/', 'commit')).toEqual({tag: 'error', reason: 'empty-name'});
+    expect(refLookupNameFromRestPath('heads/')).toEqual({tag: 'missing'});
+    expect(refLookupNameFromRestPath('tags/')).toEqual({tag: 'missing'});
     expect(githubRefSchema.safeParse(refFixture('refs/heads/')).success).toBe(false);
 
     const parsed = githubRefSchema.parse(refFixture('refs/heads/main'));
