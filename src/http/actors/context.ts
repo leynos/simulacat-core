@@ -4,8 +4,8 @@
  * Transport adapters use the parsed context to enforce user requirements
  * without reinterpreting headers each time a handler needs the caller.
  */
-import type {GitHubUser} from '../entities.ts';
-import type {ExtendedSimulationStore} from '../index.ts';
+import type {GitHubUser} from '../../store/entities.ts';
+import type {ExtendedSimulationStore} from '../../store/index.ts';
 import {
   requestIdHeader,
   correlationIdHeader,

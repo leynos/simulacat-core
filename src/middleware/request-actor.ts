@@ -4,8 +4,8 @@
  * The middleware keeps HTTP header parsing at the adapter boundary and exposes
  * the same actor context to built-in handlers and caller-provided routes.
  */
-import type {ActorTelemetry} from '../store/actors/types.ts';
-import {contextFromSelection} from '../store/actors/context.ts';
+import type {ActorTelemetry} from '../http/actors/types.ts';
+import {contextFromSelection} from '../http/actors/context.ts';
 import type {BearerResolver} from './bearer-resolver.ts';
 import type {RequestHandler} from 'express';
 import {buildActorContext, observeParsedRequestActor} from '../store/actors.ts';

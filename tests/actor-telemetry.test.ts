@@ -17,7 +17,7 @@ import {
   requireUserActor,
   resolveRequestActor
 } from '../src/store/actors.ts';
-import {createActorTelemetry} from '../src/store/actors/observability.ts';
+import {createActorTelemetry} from '../src/http/actors/observability.ts';
 const logger = {debug: (line: string) => console.debug(line)};
 
 const installation = githubAppInstallationSchema.parse({
@@ -200,5 +200,29 @@ it('writes listener diagnostics only through the injected logger', () => {
     expect(consoleDebug).not.toHaveBeenCalled();
   } finally {
     consoleDebug.mockRestore();
+  }
+});
+
+it('never consults ambient debug settings with explicit listener telemetry', () => {
+  const original = process.env;
+  const key = 'SIMULACAT_ACTOR_OBSERVABILITY';
+  let reads = 0;
+  try {
+    process.env = new Proxy(original, {
+      get(target, property: string) {
+        if (property === key) reads += 1;
+        return target[property];
+      }
+    });
+    const lines: string[] = [];
+    const telemetry = createActorTelemetry(false, true, {debug: (line) => lines.push(line)});
+    observeResolvedRequestActor('rest', {kind: 'anonymous'}, {kind: 'anonymous'}, {telemetry});
+    expect(lines).toHaveLength(1);
+    expect(reads).toBe(0);
+    // Verify the trap would catch a regression on this runtime.
+    expect(process.env[key]).toBe(original[key]);
+    expect(reads).toBe(1);
+  } finally {
+    process.env = original;
   }
 });

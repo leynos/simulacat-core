@@ -6,7 +6,7 @@
  * take precedence.
  */
 import type {Request} from 'express';
-import type {UserActor} from '../store/actors/types.ts';
+import type {UserActor} from '../http/actors/types.ts';
 import {requestActorHeader, legacyGitHubUserHeader, legacySimulacatUserHeader} from '../store/actors.ts';
 
 /** Synthetic identity lookup for one inbound request. */

@@ -4,7 +4,7 @@
  * Header parsers and transport adapters share these types so an unresolved
  * selection remains distinguishable from an authenticated fixture identity.
  */
-import type {GitHubAppInstallation, GitHubUser} from '../entities.ts';
+import type {GitHubAppInstallation, GitHubUser} from '../../store/entities.ts';
 
 /** Header used to select the request actor for REST and GraphQL calls. */
 export const requestActorHeader = 'x-simulacat-actor';

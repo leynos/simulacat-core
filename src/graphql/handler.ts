@@ -12,7 +12,7 @@ import {createResolvers, type GraphQLContext} from './resolvers.ts';
 import {graphqlProjectionObserver} from './projection-observer.ts';
 import {buildBaseUrls} from '../http/request-url.ts';
 import {makeUrlObservationContext} from '../http/url-observability.ts';
-import type {ActorTelemetry} from '../store/actors/types.ts';
+import type {ActorTelemetry} from '../http/actors/types.ts';
 import {buildActorContext} from '../store/actors.ts';
 import {getSchema} from '../utils.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';

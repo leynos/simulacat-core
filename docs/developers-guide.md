@@ -461,7 +461,7 @@ another shared-memory primitive, as tracked by
 
 ### Request actors
 
-The modules under `src/store/actors/` share actor parsing across REST and
+The modules under `src/http/actors/` share actor parsing across REST and
 GraphQL. The public entry point remains `src/store/actors.ts`.
 `requestActorMiddleware()` runs before caller `extendRouter()` /extension
 routes and before built-in local routes such as `/graphql`; it is installed by
@@ -496,12 +496,12 @@ yet, so GraphQL extension should remain future roadmap work rather than being
 hidden inside the request actor helpers.
 
 Actor observability uses listener-local counters in
-`src/store/actors/observability.ts`. The request actor middleware records one
+`src/http/actors/observability.ts`. The request actor middleware records one
 parse outcome per inbound HTTP request. REST and GraphQL handlers record
 store-resolution outcomes, resolved actor selections, and authentication
 failures at their transport boundaries when they opt into actor-aware
 behaviour. The observability adapter calls
-`src/store/actors/resolution-outcome.ts` to classify the parsed actor against
+`src/http/actors/resolution-outcome.ts` to classify the parsed actor against
 the resolved fixture. For example, an app with no matching installation yields
 `unresolved` with reason `unmatched-app`. The classifier has no logging or
 counter side effects.
@@ -704,7 +704,11 @@ between request validation and dispatch.
 `src/store/comment-query.ts` filters strictly after `since`, orders by update
 time and then ID, and selects a zero-based window using epoch milliseconds. The
 REST adapter maps one-based pages to offsets and limits, adding a next link
-only when another row exists. The route handlers in `src/rest/comments.ts` call
+only when another row exists. The router in `src/rest/comments.ts` delegates
+GET requests to `src/rest/comment-read-handlers.ts` and POST preparation to
+`src/rest/comment-write-request.ts`. This keeps authentication and draft
+validation out of the read path. Both paths use the same target checks in
+`src/rest/comment-route-context.ts`, whose projection helper calls
 `src/rest/comment-projection.ts` to turn stored rows into GitHub response
 fields. Canonical ownership changes the parent and web links while the
 comment's own API URL stays local.
@@ -757,19 +761,19 @@ conflicting direct write must produce HTTP 409 even with identical content. The
 duplicate check assumes a single StarFX task owns the check and update. It
 gives no cross-process uniqueness guarantee.
 
-The store directory also contains adapters. Actor header parsing, environment
-settings and debug output belong to these adapters. Listener wiring injects the
-diagnostic policy. Standalone helper callers without an injected policy retain
-the original process-local counter interface for compatibility. The default
-observer on `requireUserActor` preserves the existing resolution, selection and
-authentication counters. Callers can inject another observer. Listener debug
-policy is fixed at construction. Standalone helpers continue to read the
-environment for each event.
+The HTTP adapters under `src/http/actors/` own header parsing, environment
+settings and debug output. `src/store/actors.ts` preserves existing imports.
+Listener wiring injects the diagnostic policy. Standalone helper callers
+without an injected policy retain the original process-local counter interface
+for compatibility. The default observer on `requireUserActor` preserves the
+existing resolution, selection and authentication counters. Callers can inject
+another observer. Listener debug policy is fixed at construction. Standalone
+helpers continue to read the environment for each event.
 
 The composition root in `src/extend-api.ts` captures the debug flag and passes
 it and a logger to `createActorTelemetry`. The compatibility adapter in
-`src/store/actors/legacy-telemetry.ts` serves only callers without listener
-telemetry. The formatter in `src/store/actors/metrics.ts` renders either set of
+`src/http/actors/legacy-telemetry.ts` serves only callers without listener
+telemetry. The formatter in `src/http/actors/metrics.ts` renders either set of
 counters. A rejected comment author triggers `observeAuthenticationFailure`
 with a fixed route template. This keeps identifiers out of Prometheus labels.
 

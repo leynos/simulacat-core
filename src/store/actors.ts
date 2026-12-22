@@ -2,9 +2,9 @@
  * @file Stable actor contract reexports for REST, GraphQL and consumers.
  *
  * Use this facade to share actor selection across transports. It re-exports
- * contracts from actors/types.ts, parsing and resolution from
- * actors/identity.ts, authentication from actors/context.ts and diagnostic
- * helpers from actors/observability.ts.
+ * contracts from http/actors/types.ts, parsing and resolution from
+ * http/actors/identity.ts, authentication from http/actors/context.ts and diagnostic
+ * helpers from http/actors/observability.ts.
  */
 export {
   requestActorHeader,
@@ -12,7 +12,7 @@ export {
   legacyGitHubUserHeader,
   requestIdHeader,
   correlationIdHeader
-} from './actors/types.ts';
+} from '../http/actors/types.ts';
 export type {
   HeaderReader,
   AnonymousActor,
@@ -30,7 +30,7 @@ export type {
   RequiredUserActor,
   RequiredUserActorFailure,
   RequireUserActorResult
-} from './actors/types.ts';
+} from '../http/actors/types.ts';
 export {
   getActorObservabilityCounters,
   getActorObservabilityMetrics,
@@ -39,13 +39,13 @@ export {
   observeParsedRequestActor,
   observeResolvedRequestActor,
   observeAuthenticationFailure
-} from './actors/observability.ts';
+} from '../http/actors/observability.ts';
 export {
   parseActorHeaderValue,
   parseRequestActor,
   parseRequestActorWithDiagnostics,
   resolveRequestActor
-} from './actors/identity.ts';
+} from '../http/actors/identity.ts';
 
 export {
   requestIdFromHeaders,
@@ -54,4 +54,4 @@ export {
   resolveActorContext,
   getActorContext,
   requireUserActor
-} from './actors/context.ts';
+} from '../http/actors/context.ts';

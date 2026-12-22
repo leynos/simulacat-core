@@ -79,6 +79,10 @@ resource identity. Reserve faults synchronously to prevent double consumption.
 - [x] 2026-12-22. Rentaneko passed all 14 live simulator tests and the
   five real vk scenarios with Core `c0d4f8a` after a frozen install.
 
+- [x] 2026-12-22. Separate read handlers from write preparation and move
+  actor adapters under `src/http/actors/`. Preserve the public re-exports.
+  Verify listener telemetry with a controlled environment read.
+
 ## Surprises & discoveries
 
 The client sends only Bearer credentials. The default actor parser accepts
@@ -113,6 +117,9 @@ The first CLI review identified public API links in local fixtures. Ensure
 web fields against GitHub before permitting a reply.
 
 ## Outcomes & retrospective
+
+The listener telemetry test observed no environment reads during creation or
+use and detected the deliberate control read.
 
 Core `c0d4f8a` passed 610 tests on 2026-12-22. The corrected body schema
 rejects empty comments at all three boundaries. Both comment families record
@@ -389,3 +396,6 @@ plan for actor telemetry, HTTP 401 diagnostics and shared body validation.
 The 2026-12-22 follow-up at `c0d4f8a` completes the implementation and local
 verification of these changes. The remote review and merge sequence is tracked
 on the two pull requests.
+
+The subsequent refactor separates HTTP concerns from storage and isolates GET
+handling from POST preparation without changing the public API.

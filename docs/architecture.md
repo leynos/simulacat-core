@@ -63,7 +63,7 @@ state store, then exposes that state through REST and GraphQL surfaces.
   requests. REST and GraphQL adapters consume these selectors instead of
   deriving keys locally.
 - `src/store/actors.ts`
-  Re-exports the `src/store/actors/` modules for parsing, context construction,
+  Re-exports the `src/http/actors/` modules for parsing, context construction,
   resolution, selection, and observability for anonymous, user, app, and
   installation actors. REST, GraphQL, and caller extensions use these helpers
   instead of selecting a user locally.
@@ -92,6 +92,11 @@ state store, then exposes that state through REST and GraphQL surfaces.
 - `src/rest/comments.ts` and `src/http/comment-routes.ts`
   Register six opt-in routes directly on the foundation server. Route templates
   also identify completed requests in the observer.
+- `src/rest/comment-read-handlers.ts` and `src/rest/comment-write-request.ts`
+  Handle GET queries and prepare POST drafts separately so that reads need no
+  write dependencies.
+- `src/rest/comment-route-context.ts`
+  Shares target validation and response projection between reads and writes.
 - `src/rest/comment-projection.ts`
   Projects stored rows into REST response fields and builds comment, parent and
   web links using the route's ownership settings.

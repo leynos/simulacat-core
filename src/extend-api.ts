@@ -19,7 +19,7 @@ import {bearerResolver} from './middleware/bearer-resolver.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
 import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
-import {createActorTelemetry} from './store/actors/observability.ts';
+import {createActorTelemetry} from './http/actors/observability.ts';
 import {getActorObservabilityMetrics, observeAuthenticationFailure} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
 import {getRepositoryWriteObservabilityMetrics} from './store/repository-observability.ts';

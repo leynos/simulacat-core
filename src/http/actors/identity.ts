@@ -5,7 +5,7 @@
  * headers consistently. Resolution connects the selected principal to users and
  * installations in the simulation.
  */
-import type {GitHubAppInstallation, GitHubUser} from '../entities.ts';
+import type {GitHubAppInstallation, GitHubUser} from '../../store/entities.ts';
 import {
   requestActorHeader,
   legacySimulacatUserHeader,
