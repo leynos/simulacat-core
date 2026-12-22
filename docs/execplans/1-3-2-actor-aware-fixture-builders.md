@@ -2094,8 +2094,8 @@ On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
 remained byte-identical after replay. That comparison gave 5,120 net code
 lines. Review repairs for trailing dots, padded default branches and throwing
 callback result getters reused existing schemas and test helpers. They added 86
-net lines without adding files. The total is now 5,206 net code lines in 60
-files, leaving 394 lines and eight files.
+net lines without adding files. The subtotal was 5,206 net code lines in 60
+files.
 
 The original 174.85-second test limit was exceeded on several runs. Three
 samples with 625 tests took 176, 255 and 225 seconds. The two scenario
@@ -2127,6 +2127,16 @@ unknown-member and duplicate-blob guards separately failed the corresponding
 new tests. After restoration, all 631 tests passed in 108.16 seconds at
 `2f3675f`. Reusing the scenario helpers cost 26 lines. Linking the helper
 signatures and explaining default ref precedence added 14 guide lines.
+
+On 22 December the stack moved to `fc06658`, which added only the Concordat
+enrolment file. The proof runner now shares inventory validation with its
+result checker. One new test file covers CLI failures and a disposable Git
+index. Removing or weakening 18 acceptance checks separately produced 18
+expected test failures. Checking the actual companion path avoided a false
+positive from a source excerpt in the error report. At `866f8ed`, 644 tests
+passed in 114.81 seconds with the original CPU settings. The added coverage,
+module documentation and shared validation cost 146 net code lines. The total
+is 5,352 net code lines in 61 files, leaving 248 lines and seven files.
 
 Configuration uses 82 net lines in seven files, and documentation uses 453 net
 lines in 11 files. The largest changed code file is 362 lines.
