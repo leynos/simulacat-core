@@ -48,6 +48,52 @@ void validIssue;
 void incompleteBlob;
 void initialStateForSimulation;
 
+// TypeScript only checks excess keys on literals. Spreads and untyped callers
+// exercise the same ownership boundary in fixture-attributes.test.ts.
+type OwnedField =
+  | 'id'
+  | 'node_id'
+  | 'created_at'
+  | 'updated_at'
+  | 'pushed_at'
+  | 'date'
+  | 'url'
+  | `${string}_url`
+  | 'permissions'
+  | 'private'
+  | 'fork'
+  | 'default_branch'
+  | 'full_name'
+  | 'issue_number'
+  | 'protection'
+  | 'pull_request'
+  | 'sha'
+  | 'commit'
+  | 'ref'
+  | 'qualifiedName'
+  | 'user'
+  | 'actor'
+  | 'forks'
+  | 'watchers'
+  | 'stargazers'
+  | 'open_issues';
+type ForbiddenKeys<Input> =
+  | Extract<keyof Input, OwnedField>
+  | (Input extends {attributes?: infer A}
+      ? Extract<keyof NonNullable<A>, OwnedField | 'author' | 'owner' | 'name' | 'login'>
+      : never);
+type LeakedFields = {
+  [K in keyof FixtureScenarioComposer]: ForbiddenKeys<Parameters<FixtureScenarioComposer[K]>[0]>;
+}[keyof FixtureScenarioComposer];
+const noOwnedFields: [LeakedFields] extends [never] ? true : false = true;
+void noOwnedFields;
+scenario.repository({
+  owner: user,
+  name: 'widgets',
+  // @ts-expect-error Repository security features only accept a status.
+  attributes: {security_and_analysis: {advanced_security: {status: 'enabled', extra: true}}}
+});
+
 // @ts-expect-error A successful lookup always carries its store key.
 const incompleteLookup: RefLookup = {tag: 'found'};
 // @ts-expect-error A normalization error requires a specific reason.
