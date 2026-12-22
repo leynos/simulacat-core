@@ -197,3 +197,29 @@ it('rejects calls after lock and thenable results', () => {
   expectFailure(() => handles.user({login: 'late'}), 'composition', 'scenario');
   expectFailure(() => buildFixtureScenario(() => Promise.resolve(null)), 'composition', 'scenario');
 });
+
+it('rejects unknown members without reserving the organization or consuming IDs', () => {
+  const foreign = buildFixtureScenario((builder) => builder.user({login: 'bob'})).handles;
+  const compose = (retry: boolean) =>
+    buildFixtureScenario((builder) => {
+      const alice = builder.user({login: 'alice'});
+      if (retry) {
+        expectFailure(
+          () => builder.organization({login: 'acme', members: [foreign]}),
+          'unknown-reference',
+          'organization'
+        );
+      }
+      return builder.organization({login: 'acme', members: [alice]});
+    });
+  expect(compose(true)).toEqual(compose(false));
+});
+
+it('rejects a second blob at the same repository path without replacing the first', () => {
+  const scenario = withRepository((builder, _owner, repository) => {
+    const location = {repository, path: 'README.md'};
+    builder.blob({...location, content: 'original'});
+    expectFailure(() => builder.blob({...location, content: 'replacement'}), 'duplicate', 'blob');
+  });
+  expect(scenario.initialState.blobs.map((row) => row.content)).toEqual(['original']);
+});

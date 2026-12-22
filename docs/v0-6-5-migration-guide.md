@@ -40,7 +40,9 @@ refs/heads/main
 Owner and repository coordinates on repository, branch and blob rows and branch
 names lose surrounding whitespace. Merge rows that now have the same key or
 give each a distinct name. Keep the matching coordinates on dependent rows.
-Leave blob paths unchanged.
+Leave blob paths unchanged. GraphQL tries the exact `default_branch` value
+first for `defaultBranchRef`. Only on a miss does it try a different, trimmed
+key. Remove accidental padding explicitly if both keys exist.
 
 Before:
 

@@ -233,9 +233,11 @@ migration guide. Under the user's budget authorization, increase the
 documentation ceiling by one file, from 12 to 13. Keep the 650 net line
 ceiling. Use the existing ADR, place all three index links in the existing
 contents file and link to the installed example instead of copying its program.
-The new guide covers only the step from 0.6.4 to the planned 0.6.5 release.
-Inherited README changes and the removal of the withdrawn braces exception
-still count.
+The new guide covers only the step from 0.6.4 to the planned 0.6.5 release. The
+unreleased changelog already schedules the seed changes under 0.6.5. Keep the
+guide with that entry so consumers see migration advice at the first affected
+upgrade. A later 0.7.0 guide would miss that step. Inherited README changes and
+the removal of the withdrawn braces exception still count.
 
 ### Code budget exception (revision 4)
 

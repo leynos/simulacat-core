@@ -325,6 +325,18 @@ try {
 }
 ```
 
+Use [`scenarioBranchSha`](api-reference.md#actor-aware-scenarios) to read the
+commit SHA at a seeded branch tip. For hand-built rows,
+[`allocateNumber`](api-reference.md#actor-aware-scenarios) checks an explicit
+number or selects the next one from the combined issue and pull request numbers.
+
+[`normalizeRefName`](api-reference.md#actor-aware-scenarios) validates a seed
+ref and derives its short key. For lookups, use
+[`refLookupName`](api-reference.md#actor-aware-scenarios) for a ref name or
+[`refLookupNameFromRestPath`](api-reference.md#actor-aware-scenarios) for a
+REST path. GraphQL resolves `defaultBranchRef` by exact name first. On a miss,
+it retries with the trimmed name only if removing whitespace changes the key.
+
 Use unpadded coordinates. Logins contain up to 39 ASCII letters or digits with
 single interior hyphens. Repository names allow letters, digits, dots,
 underscores and hyphens. Supply short branch and tag names such as
