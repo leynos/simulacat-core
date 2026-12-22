@@ -1,11 +1,17 @@
 #!/usr/bin/env bun
-/** @file Runs the pinned LemmaScript proof acceptance sequence. */
+/**
+ * @file Runs the make prove acceptance sequence with LemmaScript 0.6.23 from tools/prove.
+ * The pinned CLI reads lemmascript.json. This runner checks the canary, tracks companions
+ * for proofs/expected-targets.json, calls assertAllowedAdditions from proof-additions.mjs,
+ * audits Dafny files and invokes check-proof-results.mjs on the appended records.
+ */
 
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {z} from 'zod';
+import {readInventory} from './check-proof-results.mjs';
 import {assertAllowedAdditions} from './proof-additions.mjs';
 
 const root = process.cwd();
@@ -30,18 +36,6 @@ const runLogEntrySchema = z.looseObject({
   cmd: z.string(),
   file: z.string()
 });
-const sourcePathSchema = z
-  .string()
-  .regex(/^src\/.+\.ts$/)
-  .refine((file) => !file.split('/').includes('..'));
-const expectedTargetsSchema = z
-  .record(sourcePathSchema, z.array(z.string().min(1)).min(1))
-  .refine((inventory) => Object.keys(inventory).length > 0);
-const manifestFilesSchema = z
-  .array(sourcePathSchema)
-  .min(1)
-  .refine((files) => new Set(files).size === files.length);
-
 /** Runs a child process with the pinned LemmaScript workspace on PATH. */
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {cwd: root, env, encoding: 'utf8', ...options});
@@ -88,23 +82,7 @@ function assertCleanProofTree() {
 /** Checks required proof companions are present and indexed before lsc can create them. */
 function assertTrackedProofCompanions() {
   const targetsPath = path.resolve(root, 'proofs/expected-targets.json');
-  const targets = expectedTargetsSchema.parse(JSON.parse(readFileSync(targetsPath, 'utf8')));
-  const manifestPath = path.resolve(root, 'LemmaScript-files.txt');
-  const manifestFiles = manifestFilesSchema.parse(
-    readFileSync(manifestPath, 'utf8')
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('#'))
-      .map((line) => line.split(/\s+/, 1)[0])
-  );
-  const missingInventory = manifestFiles.filter((file) => !Object.hasOwn(targets, file));
-  if (missingInventory.length > 0) {
-    throw new Error(`Manifest files missing from expected-target inventory: ${missingInventory.join(', ')}`);
-  }
-  const missingManifest = Object.keys(targets).filter((file) => !manifestFiles.includes(file));
-  if (missingManifest.length > 0) {
-    throw new Error(`Expected-target files missing from manifest: ${missingManifest.join(', ')}`);
-  }
+  const targets = readInventory(targetsPath, path.resolve(root, 'LemmaScript-files.txt'));
   Object.keys(targets).forEach((source) => assertSourceCompanionsTracked(source));
 }
 
@@ -184,23 +162,35 @@ export function canary(n: number): number {
   }
 }
 
-requireSuccess('bun', ['install', '--frozen-lockfile', '--ignore-scripts'], {cwd: toolDirectory});
-const version = requireSuccess('lsc', ['version']).trim();
-if (version !== '0.6.23') throw new Error(`Expected LemmaScript 0.6.23, found ${version}`);
-const dafnyVersion = requireSuccess('dafny', ['--version']).trim();
-if (!dafnyVersion.startsWith('4.11.0')) throw new Error(`Expected Dafny 4.11.0, found ${dafnyVersion}`);
-runCanary();
+/**
+ * Checks tracked companions and drift without starting the prover.
+ * @throws If a companion is absent, untracked, changed or awaiting recovery.
+ * @example assertProofTree()
+ */
+export function assertProofTree() {
+  assertTrackedProofCompanions();
+  assertCleanProofTree();
+}
 
-assertTrackedProofCompanions();
-const priorLineCount = existingRunCount(runLog);
-requireSuccess('lsc', ['check', '--backend=dafny', '--slow']);
-assertCleanProofTree();
-checkProofAdditions();
-requireSuccess('bun', [
-  path.resolve(root, 'scripts/check-proof-results.mjs'),
-  runLog,
-  path.resolve(root, 'proofs/expected-targets.json'),
-  String(priorLineCount),
-  path.resolve(root, 'LemmaScript-files.txt')
-]);
-console.log('LemmaScript proof acceptance passed.');
+if (import.meta.main) {
+  requireSuccess('bun', ['install', '--frozen-lockfile', '--ignore-scripts'], {cwd: toolDirectory});
+  const version = requireSuccess('lsc', ['version']).trim();
+  if (version !== '0.6.23') throw new Error(`Expected LemmaScript 0.6.23, found ${version}`);
+  const dafnyVersion = requireSuccess('dafny', ['--version']).trim();
+  if (!dafnyVersion.startsWith('4.11.0')) throw new Error(`Expected Dafny 4.11.0, found ${dafnyVersion}`);
+  runCanary();
+
+  assertProofTree();
+  const priorLineCount = existingRunCount(runLog);
+  requireSuccess('lsc', ['check', '--backend=dafny', '--slow']);
+  assertCleanProofTree();
+  checkProofAdditions();
+  requireSuccess('bun', [
+    path.resolve(root, 'scripts/check-proof-results.mjs'),
+    runLog,
+    path.resolve(root, 'proofs/expected-targets.json'),
+    String(priorLineCount),
+    path.resolve(root, 'LemmaScript-files.txt')
+  ]);
+  console.log('LemmaScript proof acceptance passed.');
+}

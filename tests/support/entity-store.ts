@@ -1,4 +1,8 @@
-/** @file Shared inputs and assertions for entity and store conversion tests. */
+/**
+ * @file Shares fixtures and assertions between entities.test.ts and entity-conversion.test.ts.
+ * buildGithubInitialStore and parseGithubInitialStore prepare seeds. expectFieldsAbsent
+ * and requireStoreState check omissions and successful conversion.
+ */
 import {expect} from 'bun:test';
 import {
   type convertInitialStateToStoreState,
