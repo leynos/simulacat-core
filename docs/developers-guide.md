@@ -645,6 +645,9 @@ decoded string to `refLookupNameFromRestPath`. The kernel has no transport
 dependencies. Its REST spelling rule is part of the lookup agreement theorem.
 Keep HTTP decoding and status mapping in the readers.
 
+The CI `prove` job runs `make prove` and reports isolated tool advisories with
+`bun run report:audit` in `tools/prove`. The advisory report is non-blocking.
+
 Use Node, .NET 8 and Dafny 4.11.0 for `make prove`. This gate installs
 LemmaScript 0.6.23 in `tools/prove` from its frozen lockfile. It rejects a
 false postcondition, invokes slow verification and checks fresh results against

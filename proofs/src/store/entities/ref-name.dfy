@@ -132,7 +132,7 @@ function refLookupNameFromRestPath(path: string): RefLookup
 }
 
 lemma refLookupNameFromRestPath_ensures(path: string)
-  ensures (((|path| >= |"heads/"| && path[..|"heads/"|] == "heads/") || (|path| >= |"tags/"| && path[..|"tags/"|] == "tags/")) ==> (refLookupNameFromRestPath(path).found? || refLookupNameFromRestPath(path).missing?))
+  ensures (refLookupNameFromRestPath(path).found? ==> (|refLookupNameFromRestPath(path).qualifiedName| > 0))
   ensures (((path == "heads/") || (path == "tags/")) ==> refLookupNameFromRestPath(path).missing?)
 {
 }

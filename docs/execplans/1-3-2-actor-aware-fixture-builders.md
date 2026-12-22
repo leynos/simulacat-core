@@ -355,18 +355,20 @@ on the rebased tree with `zod` 4.6.7.
   under Zod 3; confirmed 2026-12-06 under Zod 4. Every other entity schema, and
   the aggregate schema, was reparse-stable under deep equality when given
   explicit values for randomized fields.
-- Ref readers disagree. `src/rest/utils.ts` line 5 (`normalizeGitRefPath`)
-  strips a leading `heads/` or `tags/`; `src/graphql/converters/repository.ts`
-  line 38 (`normalizeRefLookup`) strips a leading `refs/heads/` or
-  `refs/tags/`; the schema strips nothing. The REST helper has two callers:
-  `src/rest/index.ts` line 293 and `src/extend-api.ts` line 97. Existing tests
-  rely on bare REST paths such as `git/ref/main` (`tests/repositories.test.ts`
-  lines 231 and 251, `tests/rest-request-urls.test.ts` lines 133 and 166).
-- Coordinate handling is inconsistent across schemas. The ref, commit,
-  issue, pull request, user, organization, and installation schemas trim their
-  coordinates; the repository, branch, and blob schemas do not. Probe: a
-  repository `{owner: ' acme ', name: ' w'}` keeps `full_name` `' acme / w'`,
-  while an issue with the same coordinates is stored under `acme`.
+- On 2026-12-06, ref readers disagreed. EP-M1 resolved this discrepancy.
+  `src/rest/utils.ts` line 5 (`normalizeGitRefPath`) stripped a leading
+  `heads/` or `tags/`; `src/graphql/converters/repository.ts` line 38
+  (`normalizeRefLookup`) stripped a leading `refs/heads/` or `refs/tags/`; the
+  schema stripped nothing. The REST helper had two callers: `src/rest/index.ts`
+  line 293 and `src/extend-api.ts` line 97. Existing tests rely on bare REST
+  paths such as `git/ref/main` (`tests/repositories.test.ts` lines 231 and 251,
+  `tests/rest-request-urls.test.ts` lines 133 and 166).
+- Coordinate handling was inconsistent across schemas on 2026-12-06. The ref,
+  commit, issue, pull request, user, organization, and installation schemas
+  trimmed their coordinates; the repository, branch, and blob schemas did not.
+  Probe: a repository `{owner: ' acme ', name: ' w'}` keeps `full_name`
+  `' acme / w'`, while an issue with the same coordinates is stored under
+  `acme`.
 - Case handling differs between readers. GraphQL `repository(owner, name)`
   compares case-insensitively (`src/graphql/resolvers.ts` lines 160-161); REST
   repository lookup and request-actor resolution (`src/store/actors.ts`,
