@@ -2161,7 +2161,13 @@ production manifest, regeneration and verification rejected three independent
 mutations that removed the empty-name guard, removed the nested-prefix guard,
 or returned an empty qualified name on success.
 
-The total is 5,566 net code lines in 62 files, leaving 34 lines and six files
+The testing follow-up reused the forbidden-construct matrix to check each
+spelling as both executable code and a comment. Removing each of the five
+patterns independently failed the focused suite. Direct empty tag and REST
+examples shared the existing empty-name test. These changes cost nine net lines
+and no new files.
+
+The total is 5,575 net code lines in 62 files, leaving 25 lines and six files
 under the approved exception. Configuration uses 82 net lines in seven files,
 and documentation uses 456 net lines in 11 files. The largest changed code file
 is 362 lines.
