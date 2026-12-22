@@ -63,11 +63,11 @@ it('replays the same calls independently of clock, counters and unrelated builds
 
 it('detects unseeded organization and blob defaults', () => {
   const state = {...buildFixtureScenario(() => null).initialState, organizations: [{login: 'acme'}]};
-  const email = spyOn(faker.internet, 'email');
+  const email = spyOn(faker.internet, 'email').mockReturnValue('default@example.org');
   try {
     const first = githubInitialStoreSchema.parse(state);
     expect(first).not.toEqual(githubInitialStoreSchema.parse(state));
-    expect(email).toHaveBeenCalled();
+    expect(first.organizations[0]?.email).toBe('default@example.org');
   } finally {
     email.mockRestore();
   }
