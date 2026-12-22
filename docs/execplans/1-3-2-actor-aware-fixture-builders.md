@@ -2093,9 +2093,9 @@ On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
 `1c7b61b`. GitHub retargeted the stack to main. Both implementation patches
 remained byte-identical after replay. That comparison gave 5,120 net code
 lines. Review repairs for trailing dots, padded default branches and throwing
-callback result getters reused existing schemas and test helpers. They added 60
-net lines without adding files. The total is now 5,180 net code lines in 60
-files, leaving 420 lines and eight files.
+callback result getters reused existing schemas and test helpers. They added 86
+net lines without adding files. The total is now 5,206 net code lines in 60
+files, leaving 394 lines and eight files.
 
 The original 174.85-second test limit was exceeded on several runs. Three
 samples with 625 tests took 176, 255 and 225 seconds. The two scenario
@@ -2122,7 +2122,13 @@ At `ff64fbc`, exact legacy ref matches take priority over the trimmed fallback.
 Both new regressions failed before this change. All 629 tests passed in 114.60
 seconds after it.
 
-Configuration uses 82 net lines in seven files, and documentation uses 439 net
+The review at `ff64fbc` identified two missing rejection tests. Removing the
+unknown-member and duplicate-blob guards separately failed the corresponding
+new tests. After restoration, all 631 tests passed in 108.16 seconds at
+`2f3675f`. Reusing the scenario helpers cost 26 lines. Linking the helper
+signatures and explaining default ref precedence added 14 guide lines.
+
+Configuration uses 82 net lines in seven files, and documentation uses 453 net
 lines in 11 files. The largest changed code file is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
