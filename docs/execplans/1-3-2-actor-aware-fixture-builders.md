@@ -2150,11 +2150,21 @@ actor specifiers to TypeScript declarations and checks the original binding
 name. One shared matrix exercises reserved keys on each valid operation and
 inside attributes, including each nested security feature. A mapped type checks
 all composer inputs without repeating a declaration per field. Reuse of the
-existing three test files added 157 net lines and no files. The total is 5,533
-net code lines in 62 files, leaving 67 lines and six files.
+existing three test files added 157 net lines and no files. The subtotal was
+5,533 net code lines in 62 files.
 
-Configuration uses 82 net lines in seven files, and documentation uses 453 net
-lines in 11 files. The largest changed code file is 362 lines.
+The next proof review added 33 net lines in existing files. Sharing the
+declaration matcher and using two table-driven tests kept the checker and
+regression coverage within the revised ceiling. The REST postcondition now
+requires a non-empty qualified name for every successful lookup. With the
+production manifest, regeneration and verification rejected three independent
+mutations that removed the empty-name guard, removed the nested-prefix guard,
+or returned an empty qualified name on success.
+
+The total is 5,566 net code lines in 62 files, leaving 34 lines and six files
+under the approved exception. Configuration uses 82 net lines in seven files,
+and documentation uses 456 net lines in 11 files. The largest changed code file
+is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
