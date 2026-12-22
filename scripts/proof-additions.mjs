@@ -35,7 +35,7 @@ function executableText(source) {
 /** Rejects declarations with no proof body in hand-maintained additions. */
 function assertNoBodylessDeclarations(lines) {
   for (let index = 0; index < lines.length; index += 1) {
-    if (!isDafnyDeclaration(lines[index])) continue;
+    if (!declarationKind(lines[index])) continue;
     if (!hasDeclarationBody(lines, index))
       throw new Error(`Proof addition has a bodyless declaration: ${lines[index].trim()}`);
   }
@@ -44,10 +44,11 @@ function assertNoBodylessDeclarations(lines) {
 /** Locates one declaration's lines and determines whether it has a body. */
 function hasDeclarationBody(lines, start) {
   const followingLines = lines.slice(start);
-  const nextDeclaration = followingLines.slice(1).findIndex((line) => isDafnyDeclaration(line));
+  const nextDeclaration = followingLines.slice(1).findIndex((line) => declarationKind(line));
   const declaration = nextDeclaration === -1 ? followingLines : followingLines.slice(0, nextDeclaration + 1);
   const meaningful = declaration.map((line) => line.trim()).filter(Boolean);
-  const expressionBody = /^(?:function|predicate)\b/.test(meaningful[0]);
+  const kind = declarationKind(meaningful[0]);
+  const expressionBody = ['function', 'predicate'].includes(kind);
   const specification = meaningful.findIndex((line) => specificationKeyword.test(line));
   return meaningful.some((line, index) => {
     const inSpecification = specification !== -1 && index > specification;
@@ -57,8 +58,9 @@ function hasDeclarationBody(lines, start) {
 }
 
 /** Identifies Dafny declarations that must have bodies in additions. */
-function isDafnyDeclaration(line) {
-  return /^\s*(?:lemma|method|function|predicate)\b/.test(line);
+function declarationKind(line) {
+  const declaration = /^\s*(?:(?:opaque|ghost|static|least|greatest|twostate)\s+)*(lemma|method|function|predicate)\b/;
+  return declaration.exec(line)?.[1];
 }
 
 const specificationKeyword = /\b(?:requires|ensures|decreases|reads|modifies)\b/;
@@ -72,7 +74,7 @@ function needsOperand(line) {
 function opensDafnyBody(trimmed, expressionBody) {
   if (expressionBody && /^\{(?!:).*\}$/.test(trimmed)) return true;
   if (/^\{(?:\s*\}?\s*$|[^{}]*;)/.test(trimmed)) return true;
-  if (!isDafnyDeclaration(trimmed)) return false;
+  if (!declarationKind(trimmed)) return false;
   const signature = trimmed.split(specificationKeyword, 1)[0];
   return /\{(?!:)/.test(signature);
 }
@@ -112,13 +114,9 @@ export function assertAllowedAdditions(maintained, generated) {
   const forbidden = [
     /\b(?:assume|expect)\b/,
     /decreases\s+\*/,
-    /\{:axiom\}/,
-    /@Axiom/,
-    /\{:verify\s+false\}/,
-    /\{:only\}/,
-    /@VerifyOnly/,
-    /\{:extern\}/,
-    /@extern\b/
+    /\{\s*:\s*(?:axiom|only|extern)\b/,
+    /\{\s*:\s*verify\s+false\b/,
+    /@(?:Axiom|VerifyOnly|[Ee]xtern)\b/
   ];
   if (forbidden.some((pattern) => pattern.test(text))) {
     throw new Error('Proof additions contain a forbidden construct.');

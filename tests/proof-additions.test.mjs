@@ -67,3 +67,36 @@ it('separates generic return types from unfinished membership conditions', () =>
     expect(() => assertAllowedAdditions(`${condition}\n{ true }`)).not.toThrow();
   }
 });
+
+it('requires bodies across modifier-led declaration boundaries', () => {
+  for (const prefix of [
+    'opaque function',
+    'ghost function',
+    'ghost predicate',
+    'static lemma',
+    'least lemma',
+    'greatest predicate',
+    'twostate lemma',
+    'static ghost method'
+  ]) {
+    const signature = `${prefix} Missing()`;
+    expect(() => assertAllowedAdditions(`${signature} ensures false`)).toThrow('bodyless');
+    expect(() => assertAllowedAdditions(`lemma Previous()\n${signature} {}`)).toThrow('bodyless');
+  }
+  expect(() => assertAllowedAdditions('opaque function F(): int\n{ 1 }')).not.toThrow();
+});
+
+it('rejects trust attributes even with arguments, comments or whitespace', () => {
+  for (const attribute of [
+    '{:extern "c_name"}',
+    '{:verify false }',
+    '{:verify /*skip*/ false}',
+    '{:axiom }',
+    '@Extern',
+    '@extern',
+    '@Axiom',
+    '@VerifyOnly'
+  ]) {
+    expect(() => assertAllowedAdditions(attribute)).toThrow('forbidden');
+  }
+});

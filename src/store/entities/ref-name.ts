@@ -121,7 +121,7 @@ export function refLookupName(qualifiedName: string): RefLookup {
  */
 export function refLookupNameFromRestPath(path: string): RefLookup {
   //@ verify
-  //@ ensures (path.startsWith('heads/') || path.startsWith('tags/')) ==> \result.tag === 'found' || \result.tag === 'missing'
+  //@ ensures \result.tag === 'found' ==> \result.qualifiedName.length > 0
   //@ ensures path === 'heads/' || path === 'tags/' ==> \result.tag === 'missing'
   const relative = path.startsWith('heads/') || path.startsWith('tags/');
   const normalized = normalizeRefName(relative ? 'refs/' + path : path, 'commit');

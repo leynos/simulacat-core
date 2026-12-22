@@ -46,6 +46,7 @@ export const buildGithubInitialStore = (options: BuildGithubInitialStoreOptions 
  * Parses fixture overrides through the production schema.
  * @param options Overrides for the store and seeded user.
  * @returns The parsed state.
+ * @throws If the assembled seed fails schema validation.
  */
 export const parseGithubInitialStore = (options: BuildGithubInitialStoreOptions = {}) =>
   githubInitialStoreSchema.parse(buildGithubInitialStore(options));
@@ -56,6 +57,7 @@ type StoreState = ReturnType<typeof convertInitialStateToStoreState>;
  * Expects every named URL field to be absent from a sparse stored entity.
  * @param value Sparse entity under test.
  * @param fields URL properties that must be absent.
+ * @throws If the entity contains any listed property.
  */
 export const expectFieldsAbsent = <Entity>(value: Entity, fields: readonly string[]) => {
   for (const field of fields) {
