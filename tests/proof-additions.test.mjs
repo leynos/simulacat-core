@@ -86,8 +86,13 @@ it('requires bodies across modifier-led declaration boundaries', () => {
   expect(() => assertAllowedAdditions('opaque function F(): int\n{ 1 }')).not.toThrow();
 });
 
-it('rejects trust attributes even with arguments, comments or whitespace', () => {
-  for (const attribute of [
+it('rejects forbidden constructs in code but permits them in comments', () => {
+  for (const construct of [
+    'assume false;',
+    'expect false;',
+    'decreases *',
+    '{:only}',
+    '{:extern}',
     '{:extern "c_name"}',
     '{:verify false }',
     '{:verify /*skip*/ false}',
@@ -97,6 +102,7 @@ it('rejects trust attributes even with arguments, comments or whitespace', () =>
     '@Axiom',
     '@VerifyOnly'
   ]) {
-    expect(() => assertAllowedAdditions(attribute)).toThrow('forbidden');
+    expect(() => assertAllowedAdditions(`// ${construct}`)).not.toThrow();
+    expect(() => assertAllowedAdditions(construct)).toThrow('forbidden');
   }
 });
