@@ -18,6 +18,7 @@ import {
   resolveRequestActor
 } from '../src/store/actors.ts';
 import {createActorTelemetry} from '../src/store/actors/observability.ts';
+const logger = {debug: (line: string) => console.debug(line)};
 
 const installation = githubAppInstallationSchema.parse({
   id: 99,
@@ -32,7 +33,7 @@ for (const [actor, outcome, reason] of [
   [{kind: 'installation', installationId: 88}, 'unresolved', 'unmatched-installation']
 ] as const) {
   it(`reports ${actor.kind} ${outcome} with bounded labels`, () => {
-    const telemetry = createActorTelemetry(false);
+    const telemetry = createActorTelemetry(false, false, logger);
     const resolved = resolveRequestActor(actor, {users: [], installations: [installation]});
     observeResolvedRequestActor('rest', actor, resolved, {telemetry});
     const key = ['rest-resolution', actor.kind, outcome, reason].filter(Boolean).join('.');
@@ -44,7 +45,7 @@ for (const [actor, outcome, reason] of [
 }
 
 it('keeps injected authorization observations separate from the default sink', async () => {
-  const telemetry = createActorTelemetry(true);
+  const telemetry = createActorTelemetry(true, false, logger);
   const context = buildActorContext({get: () => null}, telemetry);
   const server = await simulation().listen(0);
   try {
@@ -87,8 +88,8 @@ it('passes original headers to extensions without exposing protected metadata', 
   }
 });
 it('keeps debug and counters independent for concurrent listener policies', () => {
-  const visible = createActorTelemetry(false, true);
-  const hidden = createActorTelemetry(true, true);
+  const visible = createActorTelemetry(false, true, logger);
+  const hidden = createActorTelemetry(true, true, logger);
   const debug = spyOn(console, 'debug').mockImplementation(() => {});
   try {
     for (const telemetry of [visible, hidden]) {
@@ -107,7 +108,7 @@ it('keeps debug and counters independent for concurrent listener policies', () =
 });
 
 it('uses the injected middleware observer without double-counting', async () => {
-  const telemetry = createActorTelemetry(true);
+  const telemetry = createActorTelemetry(true, false, logger);
   const parsed: string[] = [];
   const server = await simulation({
     extend: {
@@ -160,7 +161,7 @@ it('retains the listener debug policy when the environment changes', () => {
   const debug = spyOn(console, 'debug').mockImplementation(() => {});
   try {
     process.env[key] = '1';
-    const telemetry = createActorTelemetry(false);
+    const telemetry = createActorTelemetry(false, true, logger);
     process.env[key] = '0';
     observeResolvedRequestActor('rest', {kind: 'anonymous'}, {kind: 'anonymous'}, {telemetry});
     expect(debug.mock.calls).toHaveLength(1);
@@ -168,5 +169,36 @@ it('retains the listener debug policy when the environment changes', () => {
     debug.mockRestore();
     if (previous === undefined) delete process.env[key];
     else process.env[key] = previous;
+  }
+});
+
+it('uses explicit listener settings after environment changes', () => {
+  const original = process.env['SIMULACAT_ACTOR_OBSERVABILITY'];
+  const debug = spyOn(console, 'debug').mockImplementation(() => {});
+  try {
+    process.env['SIMULACAT_ACTOR_OBSERVABILITY'] = '1';
+    const telemetry = createActorTelemetry(false, false, logger);
+    process.env['SIMULACAT_ACTOR_OBSERVABILITY'] = 'true';
+    observeResolvedRequestActor('rest', {kind: 'anonymous'}, {kind: 'anonymous'}, {telemetry});
+    expect(debug).not.toHaveBeenCalled();
+    expect(getActorObservabilityCounters(telemetry)).toEqual({'rest-resolution.anonymous.anonymous': 1});
+  } finally {
+    if (original === undefined) delete process.env['SIMULACAT_ACTOR_OBSERVABILITY'];
+    else process.env['SIMULACAT_ACTOR_OBSERVABILITY'] = original;
+    debug.mockRestore();
+  }
+});
+
+it('writes listener diagnostics only through the injected logger', () => {
+  const lines: string[] = [];
+  const consoleDebug = spyOn(console, 'debug').mockImplementation(() => {});
+  try {
+    const telemetry = createActorTelemetry(false, true, {debug: (line) => lines.push(line)});
+    observeResolvedRequestActor('rest', {kind: 'anonymous'}, {kind: 'anonymous'}, {telemetry});
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('"component":"simulacat.actor"');
+    expect(consoleDebug).not.toHaveBeenCalled();
+  } finally {
+    consoleDebug.mockRestore();
   }
 });

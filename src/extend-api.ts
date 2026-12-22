@@ -20,7 +20,7 @@ import {requestActorMiddleware} from './middleware/request-actor.ts';
 import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
 import {createActorTelemetry} from './store/actors/observability.ts';
-import {getActorObservabilityMetrics} from './store/actors.ts';
+import {getActorObservabilityMetrics, observeAuthenticationFailure} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
 import {getRepositoryWriteObservabilityMetrics} from './store/repository-observability.ts';
 import {projectRefUrls} from './urls/ref.ts';
@@ -66,6 +66,7 @@ function renderMetrics(telemetry: ReturnType<typeof createActorTelemetry>, comme
 function commentRuntime(mount: string, fixedNow: string | undefined, metrics: ReturnType<typeof commentMetrics>) {
   return {
     mount,
+    observeAuthenticationFailure,
     recordOutcome: metrics.record,
     apiUrl: process.env['SIMULACAT_GITHUB_API_URL'],
     writeClock: fixedNow ? () => new Date(fixedNow).toISOString() : () => new Date().toISOString()
@@ -105,7 +106,8 @@ export const extendRouter =
     const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
     const metrics = commentMetrics(onRequest);
     const protectedMode = Boolean(comments || onRequest);
-    const telemetry = createActorTelemetry(protectedMode);
+    const debug = ['1', 'true'].includes(process.env['SIMULACAT_ACTOR_OBSERVABILITY'] ?? '');
+    const telemetry = createActorTelemetry(protectedMode, debug, {debug: (line) => console.debug(line)});
     if (protectedMode) protectRequests(router, {mount, onRequest: metrics.onRequest, now: comments?.now});
     router.use(requestActorMiddleware(bearerResolver(bearerUsers), telemetry));
     if (comments)

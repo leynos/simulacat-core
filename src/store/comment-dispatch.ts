@@ -14,6 +14,8 @@ import {dispatchWrite} from './actions/dispatch.ts';
 import type {ExtendedSimulationStore} from './index.ts';
 
 /** Dispatch a comment command and return its typed outcome.
+ * StarFX dispatch returns no thunk result. The original action envelope
+ * carries the outcome so a competing identical row cannot imply success.
  * @param store Simulation store owning the comment action.
  * @param command Validated comment creation command.
  * @returns Stored row or a domain/infrastructure failure.

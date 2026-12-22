@@ -6,6 +6,7 @@
  * shared across listeners.
  */
 import {expect, it, spyOn} from 'bun:test';
+import {commentRoutes} from '../src/http/comment-routes.ts';
 import {simulation} from '../src/index.ts';
 import {base, bearerUsers, headers, initialState, seed, start} from './reply-fixtures.ts';
 
@@ -76,6 +77,10 @@ for (const [family, target] of [
       const response = await fetch(url + '/metrics');
       const metrics = await response.text();
       const lines = metrics.split('\n');
+      const surface = family === 'issue' ? commentRoutes.issueList : commentRoutes.reviewWrite;
+      expect(lines).toContain(
+        `simulacat_actor_observations_total{event="rest-authentication",actor_kind="anonymous",outcome="failure",source="",reason="${surface}"} 1`
+      );
       expect(lines).toContain('# TYPE simulacat_comment_writes_total counter');
       expect(lines).toContain('# TYPE simulacat_observer_failures_total counter');
       for (const outcome of ['unauthenticated', 'not-found', 'validation', 'before', 'after', 'created']) {

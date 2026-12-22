@@ -1,6 +1,6 @@
 # Simulate issue conversations and review replies over REST
 
-Status: IMPLEMENTED
+Status: IMPLEMENTED (review follow-up awaiting verification)
 
 ## Purpose / big picture
 
@@ -55,8 +55,25 @@ resource identity. Reserve faults synchronously to prevent double consumption.
 - [x] 2026-12-21. Rentaneko `311c655` pinned that revision and passed the
   live suite and five scenarios using the real vk binary.
 
-- [x] 2026-12-21. The review follow-up adds a 603rd test confirming that
-  raw StarFX dispatch returns no result for either creation or rejection.
+- [x] 2026-12-21. At `cba1fb2`, `tests/comment-completion.test.ts` confirmed
+  that raw StarFX dispatch returns no result on creation or rejection.
+- [x] 2026-12-21. At `f0be22c`, `src/rest/comment-write.ts` classified write
+  outcomes separately from HTTP status and message mapping in
+  `src/rest/comments.ts`.
+- [x] 2026-12-21. At `5c67ad5`, `tests/comment-read-isolation.test.ts` and
+  `tests/comment-boundaries.test.ts` covered direct and HTTP reads, including
+  their effects on identifier allocation, fault budgets and write counters.
+- [x] 2026-12-21. Core `make all` passed 606 tests at
+  `5c67ad5c76b1f6c49f2aaf0ac80ae1c9e4e7868f`.
+- [x] 2026-12-21. Rentaneko `cab1ea3` pinned that Core revision and passed
+  its full gates, 14 live simulator cases and five real `vk` scenarios.
+- [x] 2026-12-22. Isolate actor telemetry dependencies and verify that
+  comment HTTP 401 responses report authentication failures.
+- [x] 2026-12-22. Enforce a shared non-empty body rule for seeds, direct
+  commands and REST writes. Verify that REST still returns HTTP 422.
+- [x] 2026-12-22. Reproduce both invalid writes before the change. The
+  seed and direct action tests now pass alongside the HTTP 422 test.
+- [ ] Obtain a fresh hosted review of the follow-up before merge.
 
 ## Surprises & discoveries
 
@@ -65,6 +82,14 @@ three simulator headers and otherwise selects anonymous. The existing
 `GET /user` must resolve the same identity as a subsequent write.
 
 ## Decision log
+
+On 2026-12-22, the Unit Architecture review remains open. Keep the StarFX
+result port because dispatch alone cannot report the outcome. Inject actor
+counters, the debug setting and logger at the listener boundary, isolate
+standalone compatibility state and separate Prometheus rendering. Route comment
+authentication failures through the injected REST observer. The Domain
+Architecture follow-up moves the body constraint into the shared comment schema
+so every entry point rejects an empty string.
 
 On 2026-12-21, require command confirmation and a stored-row identity check
 before HTTP 201. A competing identifier returns HTTP 409. Missing results
@@ -85,12 +110,16 @@ web fields against GitHub before permitting a reply.
 
 ## Outcomes & retrospective
 
-At `c81a7b8` the full Core suite passed 602 tests. Rentaneko passed 277 tests
-with 16 skipped by default, plus 13 live simulator cases. Its real vk consumer
-passed preview, issue replay on page two, inline reply, refusal before storage
-and recovery after storage. Diff positions, reactions, thread resolution,
-GraphQL comment operations and general fixture builders remain open. The
-corresponding broader roadmap items remain unchecked.
+On 2026-12-21, Core `5c67ad5` passed 606 tests under `make all`. The suite
+covered the dispatch return contract, HTTP outcome mapping and read isolation.
+Rentaneko `cab1ea3` passed the full gates and 14 live simulator cases against
+that pin. The real `vk` binary passed preview, issue replay on page two, inline
+reply, refusal before storage and recovery after storage. These results precede
+the 2026-12-22 telemetry and body validation changes.
+
+Diff positions, reactions, thread resolution, GraphQL comment operations and
+general fixture builders remain open. The corresponding broader roadmap items
+remain unchecked.
 
 ## Context and orientation
 
@@ -240,6 +269,10 @@ missing diagrams or type errors.
 
 ```sh
 bun test tests/reply-simulation.test.ts
+bun test tests/comment-completion.test.ts
+bun test tests/comment-write.test.ts
+bun test tests/comment-boundaries.test.ts
+bun test tests/comment-read-isolation.test.ts
 make check-fmt
 make typecheck
 make docs-check
@@ -334,3 +367,6 @@ identified missing API prefixes in fault matching and missing configured origin
 fallback. Both regression tests failed first (201 instead of 503 and 500
 instead of 200), then passed after preserving the original pathname and
 supplying the configured fallback.
+
+On 2026-12-22, record the 2026-12-21 validation at `5c67ad5` and reopen the
+plan for actor telemetry, HTTP 401 diagnostics and shared body validation.

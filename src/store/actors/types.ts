@@ -85,6 +85,8 @@ export type ActorTelemetry = {
   readonly counters: Record<string, number>;
   /** Whether actor details may be logged. */
   readonly debug: boolean;
+  /** Narrow diagnostic logger injected at listener creation. */
+  readonly logger: {debug(line: string): void};
   /** Whether to exclude caller-provided correlation identifiers. */
   readonly protectedMode: boolean;
 };

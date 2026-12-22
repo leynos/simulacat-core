@@ -51,6 +51,7 @@ it('keeps snapshots and both ID sequences intact through direct reads', async ()
 it('leaves the write clock, outcome recorder and fault budget untouched on GET', async () => {
   const {server} = await start(fixtures);
   const app = express();
+  const observeAuthenticationFailure = mock((...args: unknown[]) => args);
   const writeClock = mock(() => now);
   const recordOutcome = mock((kind: string, outcome: string, status: number) => ({kind, outcome, status}));
   const options = commentsSchema.parse({
@@ -60,6 +61,7 @@ it('leaves the write clock, outcome recorder and fault budget untouched on GET',
   registerCommentRoutes(app, server.simulationStore, options, {
     mount: '',
     apiUrl: undefined,
+    observeAuthenticationFailure,
     writeClock,
     recordOutcome
   });
@@ -75,6 +77,16 @@ it('leaves the write clock, outcome recorder and fault budget untouched on GET',
     }
     expect(writeClock).not.toHaveBeenCalled();
     expect(recordOutcome).not.toHaveBeenCalled();
+    expect(observeAuthenticationFailure).not.toHaveBeenCalled();
+    const refusal = await fetch(origin + issue, {method: 'POST'});
+    expect(refusal.status).toBe(401);
+    await refusal.text();
+    expect(observeAuthenticationFailure).toHaveBeenCalledWith(
+      'rest',
+      {kind: 'anonymous'},
+      '/repos/:owner/:repo/issues/:number/comments',
+      undefined
+    );
     for (const status of [503, 201]) {
       const response = await fetch(origin + issue, {
         method: 'POST',
@@ -84,8 +96,10 @@ it('leaves the write clock, outcome recorder and fault budget untouched on GET',
       expect(response.status).toBe(status);
       await response.text();
     }
+    expect(observeAuthenticationFailure).toHaveBeenCalledTimes(1);
     expect(writeClock).toHaveBeenCalledTimes(2);
     expect(recordOutcome.mock.calls).toEqual([
+      ['issue', 'refused', 401],
       ['issue', 'before', 503],
       ['issue', 'created', 201]
     ]);

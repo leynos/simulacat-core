@@ -15,12 +15,14 @@ export const commentSchema = z.object({
   repo: z.string().min(1),
   number: positive,
   id: positive,
-  body: z.string(),
+  body: z.string().min(1),
   author: z.object({id: positive, login: z.string().min(1), type: z.string().min(1)}),
   createdAt: commentTimestamp,
   updatedAt: commentTimestamp,
   inReplyToId: positive.optional()
 });
+/** Reuse the stored body contract before allocating an ID or spending a fault. */
+export const commentBodySchema = commentSchema.pick({body: true});
 /** A single comment family with unique IDs and room for another write. */
 export const commentSeedFamily = z
   .array(commentSchema)

@@ -11,6 +11,7 @@ import {dispatchComment} from '../src/store/comment-dispatch.ts';
 import {CommentDomainError} from '../src/store/comment-domain.ts';
 import type {Comment} from '../src/store/comments.ts';
 import type {ExtendedSimulationStore} from '../src/store/index.ts';
+import {commentsSchema} from '../src/rest/comment-options.ts';
 import {seed, start} from './reply-fixtures.ts';
 
 /** Dispatch through the typed action-envelope result port. */
@@ -86,5 +87,24 @@ it('reports an unset result when StarFX returns without publishing an outcome', 
   } finally {
     dispatch.mockRestore();
     await server.ensureClose();
+  }
+});
+
+it('rejects an empty body before a direct command can persist a row', async () => {
+  const {server} = await start({});
+  try {
+    const store = server.simulationStore;
+    const result = await dispatch(store, {...seed, body: ''});
+    expect(result).toMatchObject({ok: false, error: {reason: 'invalid-command'}});
+    expect(store.schema.issueComments.selectTableAsList(store.store.getState())).toEqual([]);
+  } finally {
+    await server.ensureClose();
+  }
+});
+
+it('rejects empty bodies in both seed families', () => {
+  for (const family of ['issueComments', 'reviewComments']) {
+    const result = commentsSchema.safeParse({[family]: [{...seed, body: ''}]});
+    expect(result.success).toBe(false);
   }
 });

@@ -8,17 +8,9 @@ import type {ActorTelemetry} from './types.ts';
 import {actorResolutionOutcome} from './resolution-outcome.ts';
 import type {RequestActor, ResolvedRequestActor, ActorObservationContext, RequestActorParseResult} from './types.ts';
 
-/** Standalone callers historically read the environment for each event. */
-type ActorSink = Pick<ActorTelemetry, 'counters' | 'debug'>;
-const standaloneSink: ActorSink = {
-  counters: {},
-  get debug() {
-    return isActorObservationEnabled();
-  }
-};
-
-/** Keep the compatibility fallback identical for readers and writers. */
-const actorSink = (telemetry?: ActorTelemetry): ActorSink => telemetry ?? standaloneSink;
+import {legacyTelemetry} from './legacy-telemetry.ts';
+export {resetActorObservationCounters} from './legacy-telemetry.ts';
+export {getActorObservabilityMetrics} from './metrics.ts';
 
 /**
  * Structured payload recorded for actor parsing and resolution diagnostics.
@@ -67,25 +59,23 @@ const actorDiagnosticLabel = (actor: RequestActor | ResolvedRequestActor): strin
   }
 };
 
-/** Checks whether actor diagnostic logging is enabled. */
-const isActorObservationEnabled = (): boolean => {
-  const {SIMULACAT_ACTOR_OBSERVABILITY: enabled} = process.env;
-  return ['1', 'true'].includes(enabled ?? '');
-};
-
-/**
- * Allocate one listener's counters and capture its debug setting.
+/** Allocate one listener's counters with explicit diagnostic policy.
  * @param protectedMode Suppress correlation metadata and actor logs.
- * @param enabled Optional explicit setting for callers supplying their own policy.
+ * @param enabled Debug setting captured by the composition root.
+ * @param logger Narrow logger injected by the composition root.
  * @returns Listener-local counters and diagnostic settings.
  */
-export function createActorTelemetry(protectedMode: boolean, enabled = isActorObservationEnabled()): ActorTelemetry {
-  return {protectedMode, debug: !protectedMode && enabled, counters: {}};
+export function createActorTelemetry(
+  protectedMode: boolean,
+  enabled: boolean,
+  logger: ActorTelemetry['logger']
+): ActorTelemetry {
+  return {protectedMode, debug: !protectedMode && enabled, logger, counters: {}};
 }
 
 /** Counts an actor event and logs it when enabled. */
 const recordActorObservation = (observation: ActorObservation, context?: ActorObservationContext): void => {
-  const sink = actorSink(context?.telemetry);
+  const sink = context?.telemetry ?? legacyTelemetry;
   const {counters} = sink;
   const key = [
     observation.event,
@@ -98,13 +88,17 @@ const recordActorObservation = (observation: ActorObservation, context?: ActorOb
     .join('.');
   counters[key] = (counters[key] ?? 0) + 1;
 
-  if (sink.debug) debugActorObservation(observation, context);
+  if (sink.debug) debugActorObservation(sink, observation, context);
 };
 
 /** Keep listener policy independent of subsequent environment changes. */
-function debugActorObservation(observation: ActorObservation, context?: ActorObservationContext) {
+function debugActorObservation(
+  telemetry: ActorTelemetry,
+  observation: ActorObservation,
+  context?: ActorObservationContext
+) {
   const correlation = context?.requestId ? {requestId: context.requestId} : {};
-  console.debug(JSON.stringify({component: 'simulacat.actor', ...observation, ...correlation}));
+  telemetry.logger.debug(JSON.stringify({component: 'simulacat.actor', ...observation, ...correlation}));
 }
 
 /**
@@ -120,7 +114,7 @@ function debugActorObservation(observation: ActorObservation, context?: ActorObs
  */
 export const getActorObservabilityCounters = (telemetry?: ActorTelemetry): Readonly<Record<string, number>> => {
   return Object.fromEntries(
-    Object.entries(actorSink(telemetry).counters).map(([key, value]) => {
+    Object.entries((telemetry ?? legacyTelemetry).counters).map(([key, value]) => {
       const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
       const publicKey = [event, actorKind, outcome, source || undefined, ...reasonParts]
         .filter((part) => part !== undefined)
@@ -128,54 +122,6 @@ export const getActorObservabilityCounters = (telemetry?: ActorTelemetry): Reado
       return [publicKey, value];
     })
   );
-};
-
-/** Escapes a Prometheus text label value. */
-const escapePrometheusLabel = (value: string): string => {
-  return value.replaceAll('\\', String.raw`\\`).replaceAll('"', String.raw`\"`).replaceAll('\n', String.raw`\n`);
-};
-
-/**
- * Exports actor observation counters in Prometheus text exposition format.
- *
- * Labels are deliberately bounded to event, actor kind, outcome, source, and
- * reason; request ids and actor labels are emitted only in structured logs.
- *
- * @param telemetry Optional listener whose counters to render.
- * @returns Prometheus text exposition for current actor counters.
- */
-export const getActorObservabilityMetrics = (telemetry?: ActorTelemetry): string => {
-  const lines = [
-    '# HELP simulacat_actor_observations_total Actor authentication observations.',
-    '# TYPE simulacat_actor_observations_total counter'
-  ];
-  for (const [key, value] of Object.entries(actorSink(telemetry).counters).toSorted(([left], [right]) =>
-    left.localeCompare(right)
-  )) {
-    const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
-    const reason = reasonParts.join('.');
-    const labels = [
-      `event="${escapePrometheusLabel(event)}"`,
-      `actor_kind="${escapePrometheusLabel(actorKind)}"`,
-      `outcome="${escapePrometheusLabel(outcome)}"`,
-      `source="${escapePrometheusLabel(source)}"`,
-      `reason="${escapePrometheusLabel(reason)}"`
-    ].join(',');
-    lines.push(`simulacat_actor_observations_total{${labels}} ${value}`);
-  }
-  return `${lines.join('\n')}\n`;
-};
-
-/**
- * Clears actor observability counters for test isolation.
- *
- * Removes every process-local counter so subsequent tests start from a known
- * empty observation state.
- */
-export const resetActorObservationCounters = (): void => {
-  for (const key of Object.keys(standaloneSink.counters)) {
-    delete standaloneSink.counters[key];
-  }
 };
 
 /**

@@ -766,6 +766,17 @@ authentication counters. Callers can inject another observer. Listener debug
 policy is fixed at construction. Standalone helpers continue to read the
 environment for each event.
 
+The composition root in `src/extend-api.ts` captures the debug flag and passes
+it and a logger to `createActorTelemetry`. The compatibility adapter in
+`src/store/actors/legacy-telemetry.ts` serves only callers without listener
+telemetry. The formatter in `src/store/actors/metrics.ts` renders either set of
+counters. A rejected comment author triggers `observeAuthenticationFailure`
+with a fixed route template. This keeps identifiers out of Prometheus labels.
+
+The REST adapter uses `commentBodySchema`, a projection of the store schema,
+before consulting fault rules. Empty bodies therefore fail at every entry
+point, including direct dispatch and replacement seed tables.
+
 `src/extend-api.ts` creates one recorder per listener through
 `src/http/comment-metrics.ts` and injects it into the comment handlers. The
 recorder counts completed writes by family and outcome, isolates failures in

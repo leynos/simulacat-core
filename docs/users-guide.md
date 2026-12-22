@@ -615,6 +615,10 @@ in that mode. Follow the comment's `url` for local read-back.
 Comment timestamps and `since` filters accept at most three fractional digits.
 Finer precision is rejected to preserve strict comparisons.
 
+Seeded comments and new writes require a non-empty body. An empty body fails
+fixture validation, and REST returns HTTP 422 for an invalid write before
+consuming a configured fault.
+
 The REST surface includes issue comment and pull review comment lists, single
 reads, issue comment creation, and inline review replies. Lists accept `page`,
 `per_page` up to 100, and `since`. A `Link` header with `rel="next"` signals a
@@ -637,7 +641,9 @@ Unconfirmed storage increments `write-failure` and returns 500. The other
 categories are `unauthenticated`, `not-found`, `validation` and a fallback
 `refused`. Parser failures before dispatch are excluded.
 `simulacat_observer_failures_total` counts synchronous callback exceptions
-without retaining messages. A scrape excludes its own completion.
+without retaining messages. A scrape excludes its own completion. A missing or
+invalid user also increments the REST authentication failure counter for the
+route template, without exposing the submitted credential.
 
 Supplying either `comments` or `onRequest` disables the foundation server's raw
 request log, including its display on `/simulation`. It suppresses actor debug

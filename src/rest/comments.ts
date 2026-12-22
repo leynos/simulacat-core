@@ -11,10 +11,10 @@ import {z} from 'zod';
 import type {WriteOutcome} from '../http/comment-metrics.ts';
 import {commentRoutes} from '../http/comment-routes.ts';
 import {buildBaseUrls, type BaseUrls} from '../http/request-url.ts';
-import {resolveActorContext} from '../store/actors.ts';
+import {resolveActorContext, type observeAuthenticationFailure} from '../store/actors.ts';
 import {commentOperations} from '../store/comment-operations.ts';
 import {commitComment, type Outcome} from './comment-write.ts';
-import {commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
+import {commentBodySchema, commentTimestamp, type Comment, type CommentKind} from '../store/comments.ts';
 import {recordRoute} from '../middleware/request-observation.ts';
 import {validateBearerUsers} from '../middleware/bearer-resolver.ts';
 import {readCommentModel} from '../store/comment-model.ts';
@@ -116,11 +116,18 @@ function singleComment(context: ReadContext, request: Request, response: Respons
 }
 
 /** Resolve a request actor to a seeded user without changing the store. */
-const actorUser = (store: ExtendedSimulationStore, request: Request) => {
-  if (!request.simulacatActor) return;
-  const resolved = resolveActorContext(store, request.simulacatActor);
-  return resolved.kind === 'authenticated' ? resolved.user : undefined;
-};
+function actorUser(
+  store: ExtendedSimulationStore,
+  request: Request,
+  route: string,
+  observe: typeof observeAuthenticationFailure
+) {
+  const context = request.simulacatActor;
+  const resolved = context && resolveActorContext(store, context);
+  if (resolved?.kind === 'authenticated') return resolved.user;
+  observe('rest', resolved?.resolvedActor ?? {kind: 'anonymous'}, route, context?.observationContext);
+  return;
+}
 
 /** Validate the requested reply root and return its top-level ID. */
 const requestedRoot = (context: RouteContext, request: Request): number | false | undefined => {
@@ -137,7 +144,7 @@ async function writeComment(context: RouteContext, request: Request): Promise<Ou
   if (!validTarget(context, request)) return {outcome: 'refused', reason: 'missing'};
   const user = context.resolveUser(request);
   if (!user) return {outcome: 'refused', reason: 'authentication'};
-  const parsed = z.object({body: z.string().min(1)}).safeParse(request.body);
+  const parsed = commentBodySchema.safeParse(request.body);
   if (!parsed.success) return {outcome: 'refused', reason: 'validation'};
   const inReplyToId = requestedRoot(context, request);
   if (inReplyToId === false) return {outcome: 'refused', reason: 'missing'};
@@ -199,6 +206,7 @@ export function registerCommentRoutes(
     mount: string;
     apiUrl: string | undefined;
     writeClock: WriteClock;
+    observeAuthenticationFailure: typeof observeAuthenticationFailure;
     recordOutcome: (kind: CommentKind, outcome: WriteOutcome, status: number) => void;
   }
 ): void {
@@ -220,7 +228,7 @@ export function registerCommentRoutes(
   const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
     const context: RouteContext = {
       ...readContext(request, kind, route),
-      resolveUser: (incoming) => actorUser(store, incoming),
+      resolveUser: (incoming) => actorUser(store, incoming, route, runtime.observeAuthenticationFailure),
       writeClock,
       writes: {takeFault, validate: access.validate, append: access.append}
     };
