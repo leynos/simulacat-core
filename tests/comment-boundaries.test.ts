@@ -123,3 +123,26 @@ it('distinguishes an unpersisted update from a duplicate on the wire', async () 
     await server.ensureClose();
   }
 });
+
+it('counts one failed write when validation throws before dispatch', async () => {
+  const {server, url} = await start({bearerUsers});
+  const table = server.simulationStore.schema.pullRequests;
+  // Allow the route target lookup, then fail the domain validation read.
+  const original = table.selectTableAsList.bind(table);
+  const select = spyOn(table, 'selectTableAsList')
+    .mockImplementationOnce(original)
+    .mockImplementationOnce(() => {
+      throw new Error('unexpected validation failure');
+    });
+  try {
+    const response = await fetch(url + path, post);
+    expect(response.status).toBe(500);
+    await response.text();
+    const scrape = await fetch(url + '/metrics');
+    const body = await scrape.text();
+    expect(body.split('\n')).toContain('simulacat_comment_writes_total{family="issue",outcome="write-failure"} 1');
+  } finally {
+    select.mockRestore();
+    await server.ensureClose();
+  }
+});

@@ -6,14 +6,14 @@
  * clock, and never records authentication observations itself.
  */
 import type {Request} from 'express';
-import type {observeAuthenticationFailure} from '../store/actors.ts';
+import type {observeAuthenticationFailure, resolveActorContext} from '../store/actors.ts';
 import {commentBodySchema} from '../store/comments.ts';
 import type {Outcome, commitComment} from './comment-write.ts';
 import {discussion, num, validTarget, type ReadContext} from './comment-route-context.ts';
 
 /** Dependencies required to translate a write request. */
 export type WriteContext = ReadContext & {
-  resolveActor: (request: Request) => ReturnType<typeof import('../store/actors.ts').resolveActorContext> | undefined;
+  resolveActor: (actor: Request['simulacatActor']) => ReturnType<typeof resolveActorContext> | undefined;
   writeClock: () => string;
   writes: Parameters<typeof commitComment>[0];
 };
@@ -75,7 +75,7 @@ function authenticatedWrite(context: WriteContext, request: Request, user: {id: 
 export function prepareWrite(context: WriteContext, request: Request): WriteRequest {
   if (!validTarget(context, request)) return {kind: 'refusal', result: {outcome: 'refused', reason: 'missing'}};
   const actorContext = request.simulacatActor;
-  const resolved = context.resolveActor(request);
+  const resolved = context.resolveActor(actorContext);
   if (resolved?.kind === 'authenticated') return authenticatedWrite(context, request, resolved.user);
   return {
     kind: 'authentication',

@@ -50,12 +50,15 @@ async function respondToWrite(
   }
 ) {
   recordRoute(response, context.route);
+  // Express completes the response even if preparation or persistence throws.
+  let outcome: WriteOutcome = 'write-failure';
+  response.once('finish', () => observation.recordOutcome(context.kind, outcome, response.statusCode));
   const prepared = prepareWrite(context, request);
   if (prepared.kind === 'authentication') {
     observation.observe('rest', prepared.actor, context.route, prepared.observationContext);
   }
   const result = prepared.kind === 'command' ? await commitComment(context.writes, prepared.command) : prepared.result;
-  response.once('finish', () => observation.recordOutcome(context.kind, result.outcome, response.statusCode));
+  outcome = result.outcome;
   if (result.outcome !== 'created') return writeError(response, result);
   return response.status(201).json(project(context, result.item));
 }
@@ -97,10 +100,7 @@ export function registerCommentRoutes(
   const write = (kind: CommentKind, route: string) => (request: Request, response: Response) => {
     const context: WriteContext = {
       ...readContext(request, kind, route),
-      resolveActor: (incoming) => {
-        const actor = incoming.simulacatActor;
-        return actor && resolveActorContext(store, actor);
-      },
+      resolveActor: (actor) => actor && resolveActorContext(store, actor),
       writeClock,
       writes: {takeFault, validate: access.validate, append: access.append}
     };
