@@ -1,5 +1,8 @@
 /** @file Detects accidental Faker, counter or clock use throughout the seed path. */
 import {expect, it, setSystemTime, spyOn} from 'bun:test';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {z} from 'zod';
 import {faker} from '@faker-js/faker';
 import fc from 'fast-check';
 import {propertyTestSeed} from './support/property-test-seed.ts';
@@ -7,8 +10,7 @@ import {buildFixtureScenario} from '../src/index.ts';
 import {
   convertInitialStateToStoreState,
   githubInitialStoreSchema,
-  githubRepositorySchema,
-  githubBlobSchema
+  githubRepositorySchema
 } from '../src/store/entities.ts';
 import {runScenario, scenarioCalls} from './support/fixture-scenario-arbitraries.ts';
 
@@ -61,16 +63,25 @@ it('replays the same calls independently of clock, counters and unrelated builds
   }
 });
 
-it('detects unseeded organization and blob defaults', () => {
+it('detects unseeded organization defaults', () => {
   const state = {...buildFixtureScenario(() => null).initialState, organizations: [{login: 'acme'}]};
-  const email = spyOn(faker.internet, 'email').mockReturnValue('default@example.org');
+  const email = spyOn(faker.internet, 'email')
+    .mockReturnValueOnce('first@example.org')
+    .mockReturnValueOnce('second@example.org');
   try {
     const first = githubInitialStoreSchema.parse(state);
-    expect(first).not.toEqual(githubInitialStoreSchema.parse(state));
-    expect(first.organizations[0]?.email).toBe('default@example.org');
+    const second = githubInitialStoreSchema.parse(state);
+    expect(first.organizations[0]?.email).toBe('first@example.org');
+    expect(second.organizations[0]?.email).toBe('second@example.org');
   } finally {
     email.mockRestore();
   }
-  const blob = {owner: 'acme', repo: 'widgets', path: 'README'};
-  expect(githubBlobSchema.parse(blob).content).not.toBe(githubBlobSchema.parse(blob).content);
+});
+
+it('detects missing blob content with an isolated, reproducible Faker sequence', () => {
+  const script = fileURLToPath(new URL('support/blob-default-control.ts', import.meta.url));
+  const output = execFileSync(process.execPath, ['--no-install', script], {encoding: 'utf8'});
+  const paragraph = z.string().min(1);
+  const [first, second] = z.tuple([paragraph, paragraph]).parse(JSON.parse(output));
+  expect(first).not.toBe(second);
 });
