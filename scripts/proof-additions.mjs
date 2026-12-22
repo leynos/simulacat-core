@@ -1,4 +1,8 @@
-/** @file Checks handwritten Dafny additions for proof shortcuts. */
+/**
+ * @file Checks handwritten Dafny additions for proof shortcuts.
+ * scripts/prove.mjs and tests/proof-additions.test.mjs use assertAllowedAdditions
+ * with maintained source and an optional generated ancestor for comparison.
+ */
 
 /** Skip nested block comments without interpreting quotes inside them. */
 function afterComment(source, start) {

@@ -37,8 +37,8 @@ schema invents for every organization.
 The package already exports six thin builders (`buildRepositoryFixture` and
 friends in `src/store/builders.ts`). Each validates one entity against its
 schema. They do not compose into a coherent seeded state and know nothing about
-actors. One of them, `buildRefFixture`, produces output whose store key changes
-when it is fed back into `initialState` (see `Surprises & discoveries`).
+actors. Before EP-M1, feeding `buildRefFixture` output back into `initialState`
+changed its store key. EP-M1 fixed this defect (see `Surprises & discoveries`).
 
 After this change, a test author can write:
 
@@ -347,7 +347,7 @@ postcondition, and run all four negative controls.
 Each entry states what was observed, when, and how. All 2026-12-06 probes ran
 on the rebased tree with `zod` 4.6.7.
 
-- The ref schema is not reparse-stable, on `main` today. Parsing
+- Before EP-M1, the ref schema was not reparse-stable. In the probe, parsing
   `{qualifiedName: 'main', object: {sha}}` yields `qualifiedName: 'main'` and
   `ref: 'refs/heads/main'`; parsing that output again yields
   `qualifiedName: 'refs/heads/main'`, moving the store key from
@@ -1021,9 +1021,8 @@ returns a deeply equal value; stored names follow `Settled policies` §1.
   `git/ref/heads/feature/x`, `git/ref/feature/x`, and `git/ref/tags/v1`,
   through both REST readers, and GraphQL `ref(qualifiedName:)` with the short
   and full names, all return the same ref.
-- Non-vacuity: every regression above fails on `main` today or exercises a
-  distinct branch of the kernel; the lookup test fails today for a ref seeded
-  by its full name.
+- Non-vacuity: each regression covers a former failure or a distinct kernel
+  branch. Before EP-M1, lookup failed for a ref seeded by its full name.
 
 `INV-2` Referential integrity on the effective state. Kinds: generated testing,
 named regression, runtime integration. In the converted tables of every built
