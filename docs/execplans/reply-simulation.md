@@ -1,6 +1,6 @@
 # Simulate issue conversations and review replies over REST
 
-Status: IMPLEMENTED (review follow-up awaiting verification)
+Status: IMPLEMENTED
 
 ## Purpose / big picture
 
@@ -73,7 +73,11 @@ resource identity. Reserve faults synchronously to prevent double consumption.
   commands and REST writes. Verify that REST still returns HTTP 422.
 - [x] 2026-12-22. Reproduce both invalid writes before the change. The
   seed and direct action tests now pass alongside the HTTP 422 test.
-- [ ] Obtain a fresh hosted review of the follow-up before merge.
+- [x] 2026-12-22. At `c0d4f8aa29adb9414b1bab8e04988ce4d5cd96d8`,
+  `make all` passed 610 tests. Markdown lint, Nixie, audit, build, CodeScene
+  and the CLI review passed. Repeat the consumer checks against this pin.
+- [x] 2026-12-22. Rentaneko passed all 14 live simulator tests and the
+  five real vk scenarios with Core `c0d4f8a` after a frozen install.
 
 ## Surprises & discoveries
 
@@ -83,7 +87,7 @@ three simulator headers and otherwise selects anonymous. The existing
 
 ## Decision log
 
-On 2026-12-22, the Unit Architecture review remains open. Keep the StarFX
+On 2026-12-22, the Unit Architecture review prompted a repair. Keep the StarFX
 result port because dispatch alone cannot report the outcome. Inject actor
 counters, the debug setting and logger at the listener boundary, isolate
 standalone compatibility state and separate Prometheus rendering. Route comment
@@ -109,6 +113,12 @@ The first CLI review identified public API links in local fixtures. Ensure
 web fields against GitHub before permitting a reply.
 
 ## Outcomes & retrospective
+
+Core `c0d4f8a` passed 610 tests on 2026-12-22. The corrected body schema
+rejects empty comments at all three boundaries. Both comment families record
+HTTP 401 failures with bounded route labels. The existing standalone actor API
+retains its behaviour. Hosted review of this change remains a merge
+prerequisite.
 
 On 2026-12-21, Core `5c67ad5` passed 606 tests under `make all`. The suite
 covered the dispatch return contract, HTTP outcome mapping and read isolation.
@@ -294,6 +304,11 @@ until EP-M1 passes. Omit it from the milestone commit.
 
 ## Artefacts and notes
 
+On 2026-12-22 the build and 610 Core tests passed at `c0d4f8a`. With that
+dependency installed in the Rentaneko worktree based on `cab1ea3`,
+`make test-live` passed the forced-kill case, 12 guide tests, the doctest, two
+Octocrab checks and 14 simulator tests. The vk example exited zero.
+
 The
 [Core verification run](https://github.com/leynos/simulacat-core/actions/runs/50706051722)
 passed at `c81a7b8`. Local `make all` passed 602 tests and `make build`
@@ -370,3 +385,7 @@ supplying the configured fallback.
 
 On 2026-12-22, record the 2026-12-21 validation at `5c67ad5` and reopen the
 plan for actor telemetry, HTTP 401 diagnostics and shared body validation.
+
+The 2026-12-22 follow-up at `c0d4f8a` completes the implementation and local
+verification of these changes. The remote review and merge sequence is tracked
+on the two pull requests.
