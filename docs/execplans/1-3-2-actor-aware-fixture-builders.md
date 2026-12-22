@@ -2142,8 +2142,16 @@ At `2f6bb14`, a seeded child process isolates the captured blob default. Two
 executions produced identical output hashes. The organization control checks
 two controlled email values. Reusing the shared seed and the existing schema
 kept the change to 24 net lines and one new helper. All 645 tests passed in
-157.94 seconds. The total is 5,376 net code lines in 62 files, leaving 224
+157.94 seconds. The subtotal was 5,376 net code lines in 62 files, leaving 224
 lines and six files.
+
+The verification review tightened `C1` and `INV-9`. The import scan matches
+actor specifiers to TypeScript declarations and checks the original binding
+name. One shared matrix exercises reserved keys on each valid operation and
+inside attributes, including each nested security feature. A mapped type checks
+all composer inputs without repeating a declaration per field. Reuse of the
+existing three test files added 157 net lines and no files. The total is 5,533
+net code lines in 62 files, leaving 67 lines and six files.
 
 Configuration uses 82 net lines in seven files, and documentation uses 453 net
 lines in 11 files. The largest changed code file is 362 lines.
