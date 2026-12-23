@@ -70,9 +70,16 @@ function needsOperand(line) {
   return /(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%/-])$/.test(line);
 }
 
+/** A final set display that supplies an operand still belongs to the contract. */
+function hasExpressionBody(line) {
+  if (/^\{(?!:).*\}$/.test(line)) return true;
+  const body = /\{(?!:)[^{}]*\}$/.exec(line);
+  return body !== null && !needsOperand(line.slice(0, body.index).trimEnd());
+}
+
 /** Recognizes proof bodies in the project style before the mandatory Dafny audit. */
 function opensDafnyBody(trimmed, expressionBody) {
-  if (expressionBody && /^\{(?!:).*\}$/.test(trimmed)) return true;
+  if (expressionBody && hasExpressionBody(trimmed)) return true;
   if (/^\{(?:\s*\}?\s*$|[^{}]*;)/.test(trimmed)) return true;
   if (!declarationKind(trimmed)) return false;
   const signature = trimmed.split(specificationKeyword, 1)[0];
