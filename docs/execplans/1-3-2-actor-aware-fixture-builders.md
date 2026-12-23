@@ -2173,7 +2173,24 @@ simulator retains responsibility for resolving the actor. Documenting this
 import rule once and linking to it cost eight net documentation lines. The test
 header now names the exception without adding code lines.
 
-The total is 5,575 net code lines in 62 files, leaving 25 lines and six files
+After #166 landed, the replay onto `5ec27ad` kept both public export groups and
+moved the review-reply handler into the extracted handler module. Both guide
+examples retain separate observation contracts. The architecture guide keeps
+the allocator and composer descriptions alongside the new ADR 0004 link.
+Logging and comment writes already occupy 0002 and 0003. The type-test conflict
+retained both the ownership checks and the ref variant checks. No lockfile
+conflicted.
+
+The inline Dafny body check reuses the pending-operand predicate. The same loop
+checks single-line and multiline bodies and rejects set operands without a
+body. Sharing the public type-test module avoided another file. These repairs
+and the replay added 18 net code lines against the new base.
+
+The Git and collaboration planners share a branch-tip lookup. Reusing the
+repository comparison and row coordinates kept the complexity repair to one net
+line across the two existing modules.
+
+The total is 5,594 net code lines in 62 files, leaving six lines and six files
 under the approved exception. Configuration uses 82 net lines in seven files,
 and documentation uses 464 net lines in 11 files. The largest changed code file
 is 362 lines.
