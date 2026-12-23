@@ -2167,9 +2167,15 @@ patterns independently failed the focused suite. Direct empty tag and REST
 examples shared the existing empty-name test. These changes cost nine net lines
 and no new files.
 
+The fixture formatter reuses the simulator's `requestActorHeader` constant so
+that callers can send the selected actor without duplicating the wire name. The
+simulator retains responsibility for resolving the actor. Documenting this
+import rule once and linking to it cost eight net documentation lines. The test
+header now names the exception without adding code lines.
+
 The total is 5,575 net code lines in 62 files, leaving 25 lines and six files
 under the approved exception. Configuration uses 82 net lines in seven files,
-and documentation uses 456 net lines in 11 files. The largest changed code file
+and documentation uses 464 net lines in 11 files. The largest changed code file
 is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The

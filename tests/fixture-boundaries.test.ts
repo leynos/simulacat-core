@@ -1,4 +1,4 @@
-/** @file Enforces the fixture dependency boundary on static and dynamic imports. */
+/** @file Restricts fixture loads from store/actors.ts to types and requestActorHeader. */
 import {expect, it} from 'bun:test';
 import {readdirSync, readFileSync} from 'node:fs';
 import paths from 'node:path';
