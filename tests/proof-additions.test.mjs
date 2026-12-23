@@ -83,7 +83,12 @@ it('requires bodies across modifier-led declaration boundaries', () => {
     expect(() => assertAllowedAdditions(`${signature} ensures false`)).toThrow('bodyless');
     expect(() => assertAllowedAdditions(`lemma Previous()\n${signature} {}`)).toThrow('bodyless');
   }
-  expect(() => assertAllowedAdditions('opaque function F(): int\n{ 1 }')).not.toThrow();
+  for (const gap of [' ', '\n']) {
+    expect(() => assertAllowedAdditions(`opaque function F(): int${gap}{ 1 }`)).not.toThrow();
+    const signature = 'opaque function F(): int ensures true';
+    expect(() => assertAllowedAdditions(`${signature}${gap}{ 1 }`)).not.toThrow();
+    expect(() => assertAllowedAdditions(`${signature} && 0 in${gap}{ 1 }`)).toThrow('bodyless');
+  }
 });
 
 it('rejects forbidden constructs in code but permits them in comments', () => {

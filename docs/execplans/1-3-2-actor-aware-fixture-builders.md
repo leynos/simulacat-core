@@ -355,13 +355,17 @@ on the rebased tree with `zod` 4.6.7.
   under Zod 3; confirmed 2026-12-06 under Zod 4. Every other entity schema, and
   the aggregate schema, was reparse-stable under deep equality when given
   explicit values for randomized fields.
-- On 2026-12-06, ref readers disagreed. EP-M1 resolved this discrepancy.
-  `src/rest/utils.ts` line 5 (`normalizeGitRefPath`) stripped a leading
-  `heads/` or `tags/`; `src/graphql/converters/repository.ts` line 38
-  (`normalizeRefLookup`) stripped a leading `refs/heads/` or `refs/tags/`; the
-  schema stripped nothing. The REST helper had two callers: `src/rest/index.ts`
-  line 293 and `src/extend-api.ts` line 97. Existing tests rely on bare REST
-  paths such as `git/ref/main` (`tests/repositories.test.ts` lines 231 and 251,
+- On 2026-12-06, ref readers disagreed. EP-M1 restored agreement for
+  ordinary short names. Short names beginning with `heads/` or `tags/` remain
+  ambiguous because bare REST paths treat those prefixes as namespaces. Use
+  full refs such as `refs/heads/main` for `main` or `refs/heads/heads/main` for
+  a branch literally named `heads/main`. Before EP-M1, `src/rest/utils.ts` line
+  5 (`normalizeGitRefPath`) stripped a leading `heads/` or `tags/`;
+  `src/graphql/converters/repository.ts` line 38 (`normalizeRefLookup`)
+  stripped a leading `refs/heads/` or `refs/tags/`; the schema stripped
+  nothing. The REST helper had two callers: `src/rest/index.ts` line 293 and
+  `src/extend-api.ts` line 97. Existing tests rely on bare REST paths such as
+  `git/ref/main` (`tests/repositories.test.ts` lines 231 and 251,
   `tests/rest-request-urls.test.ts` lines 133 and 166).
 - Coordinate handling was inconsistent across schemas on 2026-12-06. The ref,
   commit, issue, pull request, user, organization, and installation schemas
