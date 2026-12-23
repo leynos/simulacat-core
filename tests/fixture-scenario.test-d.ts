@@ -9,7 +9,7 @@ import type {
   UserHandle,
   ScenarioRepositoryInput
 } from '../src/index.ts';
-import type {simulation} from '../src/index.ts';
+import type {RefLookup, RefNameResult, simulation} from '../src/index.ts';
 
 declare const scenario: FixtureScenarioComposer;
 declare const organization: OrganizationHandle;
@@ -47,3 +47,10 @@ void invalidIssue;
 void validIssue;
 void incompleteBlob;
 void initialStateForSimulation;
+
+// @ts-expect-error A successful lookup always carries its store key.
+const incompleteLookup: RefLookup = {tag: 'found'};
+// @ts-expect-error A normalization error requires a specific reason.
+const incompleteRef: RefNameResult = {tag: 'error'};
+void incompleteLookup;
+void incompleteRef;
