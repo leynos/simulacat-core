@@ -719,7 +719,7 @@ make prove
 
 Repeat the mutation controls in the
 [ExecPlan](execplans/1-3-2-actor-aware-fixture-builders.md) on scratch copies.
-See [ADR 0002](adrs/adr-0002-lemmascript-proof-boundary.md) for the trust
+See [ADR 0004](adrs/adr-0004-lemmascript-proof-boundary.md) for the trust
 boundary.
 
 ## Regenerating bundled assets
