@@ -68,7 +68,8 @@ state store, then exposes that state through REST and GraphQL surfaces.
   `plan-git.ts` and `plan-collaboration.ts`. After conversion, `integrity.ts`
   validates relationships. `actor-headers.ts` maps handles to actor selections.
   The module does not start a server or call HTTP adapters. The simulator owns
-  the runtime store.
+  the runtime store. See the
+  [fixture import rules](developers-guide.md#maintaining-fixture-scenarios).
 - `src/store/builders.ts`
   Provides public fixture builders backed by the same schemas used for seeded
   state.
