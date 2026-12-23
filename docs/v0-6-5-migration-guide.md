@@ -4,7 +4,7 @@
 
 Read this guide when seeding refs, repositories, branches or blobs by hand. The
 unreleased 0.6.5 changes align store keys across seed parsing and lookup. See
-[ADR 0002](adrs/adr-0002-lemmascript-proof-boundary.md) for the rationale.
+[ADR 0004](adrs/adr-0004-lemmascript-proof-boundary.md) for the rationale.
 
 ## Impact at a glance
 
