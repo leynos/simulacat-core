@@ -1,7 +1,8 @@
 /** @file Plans deterministic issue and pull request rows. */
 import {allocateRepositoryNumber} from './numbering.ts';
 import {advance, type ScenarioState, timestampOf} from './state.ts';
-import {findBranch, findRepository, hasOwner, reject, type PlanResult} from './plan-accounts.ts';
+import {branchTip} from './plan-git.ts';
+import {findRepository, hasOwner, reject, type PlanResult} from './plan-accounts.ts';
 import {handle, type BranchHandle, type IssueHandle, type PullRequestHandle} from './handles.ts';
 import type {ParsedIssueInput, ParsedPullRequestInput} from './inputs.ts';
 
@@ -143,8 +144,7 @@ function resolvePullRequestBranches(state: ScenarioState, input: ParsedPullReque
 
 /** Resolves a branch only when its referenced commit is present in that repository. */
 function branchReference(state: ScenarioState, branch: BranchHandle): PullRequestRefs['base'] | undefined {
-  const row = findBranch(state, branch);
-  const sha = row?.commit?.sha;
+  const sha = branchTip(state, branch);
   if (!sha) return undefined;
   const repositoryExists = state.tables.repositories.some(
     (repository) => repository.owner === branch.owner && repository.name === branch.repo

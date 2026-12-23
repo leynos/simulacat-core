@@ -23,23 +23,16 @@ export function planBranch(state: ScenarioState, input: ParsedBranchInput): Plan
   const sha = fixtureSha(['commit', repository.owner, repository.name, name]);
   const identity = commitIdentity(user, created_at);
   const parents = [{sha: parentSha}];
-  const branch = {
-    owner: repository.owner,
-    repo: repository.name,
-    name,
-    commit: {sha},
-    protected: input.protected ?? false
-  };
+  const location = gitLocation(repository);
+  const branch = {...location, name, commit: {sha}, protected: input.protected ?? false};
   const ref = {
-    owner: repository.owner,
-    repo: repository.name,
+    ...location,
     qualifiedName: name,
     ref: `refs/heads/${name}`,
     object: {type: 'commit' as const, sha}
   };
   const commit = {
-    owner: repository.owner,
-    repo: repository.name,
+    ...location,
     sha,
     commit: {message: input.message ?? 'Seeded commit', author: identity, committer: identity, tree: {sha}, parents},
     parents
@@ -49,7 +42,7 @@ export function planBranch(state: ScenarioState, input: ParsedBranchInput): Plan
   return {
     ok: true,
     state: advance(state, {branches: [branch], refs: [ref], commits: [commit]}),
-    handle: handle('branch', {owner: repository.owner, repo: repository.name, name})
+    handle: handle('branch', {...location, name})
   };
 }
 
@@ -57,12 +50,12 @@ export function planBranch(state: ScenarioState, input: ParsedBranchInput): Plan
 function branchContext(state: ScenarioState, input: ParsedBranchInput) {
   const {repository, name} = input;
   if (!findRepository(state, repository)) return reject('branch', 'unknown-reference', 'Seed the repository first.');
-  if (nameUsed(state, repository.owner, repository.name, name))
+  if (nameUsed(state, repository, name))
     return reject('branch', 'duplicate', `Branch or tag "${name}" already exists.`);
   const from = input.from ?? repository.defaultBranch;
   if (!sameRepository(repository, from))
     return reject('branch', 'invalid-relation', 'The source branch must belong here.');
-  const parentSha = findBranch(state, from)?.commit?.sha;
+  const parentSha = branchTip(state, from);
   if (!parentSha) return reject('branch', 'unknown-reference', 'Seed the source branch first.');
   return {ok: true as const, parentSha};
 }
@@ -78,15 +71,13 @@ export function planTag(state: ScenarioState, input: ParsedTagInput): PlanResult
   if (!findRepository(state, repository)) return reject('tag', 'unknown-reference', 'Seed the repository first.');
   if (!sameRepository(repository, target))
     return reject('tag', 'invalid-relation', 'The target branch must belong to this repository.');
-  if (nameUsed(state, repository.owner, repository.name, name)) {
+  if (nameUsed(state, repository, name)) {
     return reject('tag', 'duplicate', `Branch or tag "${name}" already exists.`);
   }
-  const branch = findBranch(state, target);
-  const targetSha = branch?.commit?.sha;
+  const targetSha = branchTip(state, target);
   if (!targetSha) return reject('tag', 'unknown-reference', 'Seed the target branch first.');
   const ref = {
-    owner: repository.owner,
-    repo: repository.name,
+    ...gitLocation(repository),
     qualifiedName: name,
     ref: `refs/tags/${name}`,
     object: {type: 'commit' as const, sha: targetSha}
@@ -94,7 +85,7 @@ export function planTag(state: ScenarioState, input: ParsedTagInput): PlanResult
   return {
     ok: true,
     state: advance(state, {refs: [ref]}),
-    handle: handle('tag', {owner: repository.owner, repo: repository.name, name})
+    handle: handle('tag', {...gitLocation(repository), name})
   };
 }
 
@@ -107,17 +98,11 @@ export function planTag(state: ScenarioState, input: ParsedTagInput): PlanResult
 export function planBlob(state: ScenarioState, input: ParsedBlobInput): PlanResult<BlobHandle> {
   const {repository, path, content, encoding = 'string'} = input;
   if (!findRepository(state, repository)) return reject('blob', 'unknown-reference', 'Seed the repository first.');
-  const location = {owner: repository.owner, repo: repository.name, path};
-  const exists = state.tables.blobs.some(
-    (row) => row.owner === location.owner && row.repo === location.repo && row.path === path
-  );
+  const location = {...gitLocation(repository), path};
+  const exists = state.tables.blobs.some((row) => sameRepository(repository, row) && row.path === path);
   if (exists) return reject('blob', 'duplicate', `Blob "${path}" already exists.`);
-  const blob = {
-    ...location,
-    sha: fixtureSha(['blob', repository.owner, repository.name, path]),
-    content,
-    encoding
-  };
+  const sha = fixtureSha(['blob', repository.owner, repository.name, path]);
+  const blob = {...location, sha, content, encoding};
   return {
     ok: true,
     state: advance(state, {blobs: [blob]}),
@@ -125,17 +110,33 @@ export function planBlob(state: ScenarioState, input: ParsedBlobInput): PlanResu
   };
 }
 
+/** Maps a repository handle to the common Git row coordinates. */
+function gitLocation(repository: RepositoryHandle) {
+  return {owner: repository.owner, repo: repository.name};
+}
+
 /** Checks branch and tag names in their shared, case-sensitive repository namespace. */
-function nameUsed(state: ScenarioState, owner: string, repo: string, name: string) {
+function nameUsed(state: ScenarioState, repository: RepositoryHandle, name: string) {
   return (
-    state.tables.branches.some((row) => row.owner === owner && row.repo === repo && row.name === name) ||
-    state.tables.refs.some((row) => row.owner === owner && row.repo === repo && row.qualifiedName === name)
+    state.tables.branches.some((row) => sameRepository(repository, row) && row.name === name) ||
+    state.tables.refs.some((row) => sameRepository(repository, row) && row.qualifiedName === name)
   );
 }
 
 /** Compares repository coordinates without consulting handle identity. */
-function sameRepository(repository: RepositoryHandle, branch: BranchHandle) {
+function sameRepository(repository: RepositoryHandle, branch: Pick<BranchHandle, 'owner' | 'repo'>) {
   return branch.owner === repository.owner && branch.repo === repository.name;
+}
+
+/**
+ * Resolves the tip of a seeded branch without requiring a commit row.
+ * @param state Current tables.
+ * @param branch Branch coordinates.
+ * @returns The tip SHA, if present.
+ * @example branchTip(state, main)
+ */
+export function branchTip(state: ScenarioState, branch: BranchHandle) {
+  return findBranch(state, branch)?.commit?.sha;
 }
 
 /** Uses the Git identity of a seeded author or the fixed fixture identity. */
