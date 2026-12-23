@@ -1,0 +1,87 @@
+/**
+ * @file Keep foundation request data out of opt-in simulator diagnostics.
+ *
+ * Foundation installs its body parsers first. An error handler observes
+ * parser failures and labels them with shared commentRoutes templates.
+ * Normal requests pass through the observer afterwards. The composition
+ * root in src/index.ts separately registers the payload-free store action
+ * that keeps raw requests out of foundation diagnostics.
+ */
+import type {ErrorRequestHandler, Router} from 'express';
+import {z} from 'zod';
+import {commentRoutes, type RequestObservation} from '../http/comment-routes.ts';
+import {recordRoute, requestObservationMiddleware} from './request-observation.ts';
+
+type Options = {
+  /** Normalized REST prefix. */
+  mount: string;
+  /** Optional fixed clock. */
+  now: string | undefined;
+  /** Per-server observer. */
+  onRequest: ((event: RequestObservation) => void) | undefined;
+};
+
+const parserFailure = z.object({status: z.number().int().min(400).max(599)});
+
+/** Keep parser internals, including untrusted media types, out of responses. */
+function parserMessage(status: number) {
+  switch (status) {
+    case 413: {
+      return 'Payload Too Large';
+    }
+    case 415: {
+      return 'Unsupported Media Type';
+    }
+    case 400: {
+      return 'Problems parsing JSON';
+    }
+    default: {
+      return 'Request failed';
+    }
+  }
+}
+
+/** Parsing precedes routing, so only recognize the two known write shapes. */
+function writeTemplate(path: string, mount: string) {
+  if (!path.startsWith(mount)) return '/unmapped';
+  const local = path.slice(mount.length);
+  if (/^\/repos\/[^/]+\/[^/]+\/issues\/[^/]+\/comments\/?$/i.test(local)) return commentRoutes.issueList;
+  if (/^\/repos\/[^/]+\/[^/]+\/pulls\/[^/]+\/comments\/[^/]+\/replies\/?$/i.test(local))
+    return commentRoutes.reviewWrite;
+  return '/unmapped';
+}
+
+/** Reject invalid escapes before Express includes a raw segment in a URIError. */
+function validPath(path: string) {
+  try {
+    decodeURIComponent(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Install one observation sequence covering parser failures and normal requests.
+ * @param router Foundation application after body parsing.
+ * @param options Redacted observation settings.
+ */
+export function protectRequests(router: Router, options: Options) {
+  const observe = requestObservationMiddleware(options.onRequest, options.now, options.mount);
+  const handleFailure: ErrorRequestHandler = (error, request, response, next) => {
+    const failure = parserFailure.safeParse(error);
+    if (!failure.success) return next(error);
+    const {status} = failure.data;
+    recordRoute(response, writeTemplate(request.path, options.mount));
+    observe(request, response, () => {
+      response.status(status).json({message: parserMessage(status)});
+    });
+  };
+  router.use(handleFailure);
+  router.use((request, response, next) => {
+    observe(request, response, () => {
+      if (validPath(request.path)) return next();
+      response.status(400).json({message: 'Bad Request'});
+    });
+  });
+}

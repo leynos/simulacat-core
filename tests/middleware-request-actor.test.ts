@@ -1,7 +1,14 @@
-/** @file Unit tests for request actor middleware decoration. */
+/**
+ * @file Unit tests for request actor middleware decoration.
+ *
+ * Pass Express request doubles through requestActorMiddleware to check explicit
+ * header precedence, synthetic Bearer resolution and the context seen by
+ * downstream handlers.
+ */
 import {beforeEach, describe, expect, it} from 'bun:test';
 import type {NextFunction, Request, Response} from 'express';
 import {requestActorMiddleware} from '../src/middleware/request-actor.ts';
+import {bearerResolver} from '../src/middleware/bearer-resolver.ts';
 import {
   type ActorContextCarrier,
   correlationIdHeader,
@@ -41,6 +48,46 @@ const runMiddleware = (request: Request): void => {
   middleware(request, unusedResponse(), next);
   expect(didCallNext).toBe(true);
 };
+
+it('uses an already selected actor without consulting actor headers again', () => {
+  const actor = {kind: 'user', login: 'mona'} as const;
+  const request = requestWithHeaders({
+    get [requestActorHeader](): string {
+      throw new Error('unexpected second actor lookup');
+    },
+    [correlationIdHeader]: 'trace'
+  });
+  requestActorMiddleware(() => actor)(request, unusedResponse(), () => {});
+  expect(request.simulacatActor?.actor).toBe(actor);
+  expect(request.simulacatActor?.parseResult.actor).toBe(actor);
+  expect(request.simulacatActor?.observationContext?.requestId).toBe('trace');
+});
+
+it('selects mapped Bearer actors without synthesizing an actor header', () => {
+  const request = requestWithHeaders({authorization: 'Bearer token'});
+  const middleware = requestActorMiddleware(bearerResolver(new Map([['token', 'mona']])));
+  middleware(request, unusedResponse(), () => {});
+  expect(request.simulacatActor?.actor).toEqual({kind: 'user', login: 'mona'});
+  expect(request.simulacatActor?.parseResult).toEqual({
+    actor: {kind: 'user', login: 'mona'},
+    source: 'preferred',
+    outcome: 'parsed'
+  });
+  expect(request.get(requestActorHeader)).toBeUndefined();
+});
+
+it('keeps explicit and invalid actor headers ahead of mapped Bearer actors', () => {
+  const middleware = requestActorMiddleware(bearerResolver(new Map([['token', 'mona']])));
+  for (const [header, expected] of [
+    ['user:writer', {kind: 'user', login: 'writer'}],
+    ['invalid', {kind: 'anonymous'}]
+  ] as const) {
+    const request = requestWithHeaders({authorization: 'Bearer token', [requestActorHeader]: header});
+    middleware(request, unusedResponse(), () => {});
+    expect(request.simulacatActor?.actor).toEqual(expected);
+    expect(request.simulacatActor?.parseResult.source).toBe('preferred');
+  }
+});
 
 /** Registers tests for actor selection from preferred and legacy headers. */
 const describeMiddlewareActorSelection = () => {

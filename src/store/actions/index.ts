@@ -1,4 +1,9 @@
-/** @file Shared store action adapters for domain write behaviour. */
+/**
+ * @file Shared store action adapters for domain write behaviour.
+ *
+ * The store uses this registry to bind write operations to its tables.
+ * Extensions can reuse the same actions as the built-in routes.
+ */
 import {
   each,
   select,
@@ -196,17 +201,15 @@ export const createEntityUpdateThunk = <Command, Entity extends AnyState, State 
  * @param args Store action construction context.
  * @returns Built-in domain action creators.
  */
-export const buildDomainActions = <State extends AnyState>(args: DomainActionArgs<State>) => {
-  return {
-    /** Applies whitelisted metadata changes to one repository fixture. */
-    updateRepository: createEntityUpdateThunk<UpdateRepositoryCommand, GitHubRepository, State>({
-      name: 'updateRepository',
-      thunks: args.thunks,
-      update: args.schema.update,
-      table: args.schema.repositories,
-      keyOf: repositoryStoreKey,
-      decode: decodeUpdateRepositoryCommand,
-      reduce: applyRepositoryUpdate
-    })
-  };
-};
+export const buildDomainActions = <State extends AnyState>(args: DomainActionArgs<State>) => ({
+  /** Applies whitelisted metadata changes to one repository fixture. */
+  updateRepository: createEntityUpdateThunk<UpdateRepositoryCommand, GitHubRepository, State>({
+    name: 'updateRepository',
+    thunks: args.thunks,
+    update: args.schema.update,
+    table: args.schema.repositories,
+    keyOf: repositoryStoreKey,
+    decode: decodeUpdateRepositoryCommand,
+    reduce: applyRepositoryUpdate
+  })
+});

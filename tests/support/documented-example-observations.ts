@@ -1,8 +1,15 @@
-/** @file Collects independent evidence for source-driven guide examples. */
+/**
+ * @file Collects independent evidence for source-driven guide examples.
+ *
+ * The guide runner reports execution to this observer. Tests use the captured
+ * evidence to check what each example actually ran and which results it
+ * produced.
+ */
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {
   assertCollaborationEntities,
+  assertSimulatedReviewReply,
   assertCurlResponses,
   assertFixtureBuilders,
   assertFixtureUrlOverrides,
@@ -57,6 +64,7 @@ const typeScriptOutputContracts: Partial<Record<DocumentedExampleId, TypeScriptO
   'repository-node-id': {kind: 'stdout', validate: assertRepositoryNodeId},
   'fixture-builders': {kind: 'json', validate: assertFixtureBuilders},
   'seed-collaboration-entities': {kind: 'json', validate: assertCollaborationEntities},
+  'simulate-review-reply': {kind: 'json', validate: assertSimulatedReviewReply},
   'patch-repository-metadata': {kind: 'json', validate: assertRepositoryMetadataPatch},
   'mount-api-under-v3': {kind: 'json', validate: assertMountedApiRoot},
   'preserve-fixture-url-overrides': {kind: 'json', validate: assertFixtureUrlOverrides},

@@ -610,3 +610,128 @@ For REST authenticated-user routes, both `GET /user` and
 `GET /user/memberships/orgs` require `x-simulacat-actor: user:<login>` or a
 legacy user alias. Without an actor that resolves to a seeded user, these
 routes return HTTP 401 with `{"message":"Authentication required"}`.
+
+## Simulate issue comments and review replies
+
+See the [planned v0.7.0 migration guide](v0-7-0-migration-guide.md) for
+adoption steps.
+
+Pass `comments` beside `initialState` to seed comment conversations for REST
+clients. Each simulator instance keeps its own comments and consumes its own
+fault rules. Use synthetic bearer tokens whose mapped login exists in the
+seeded users. `onRequest` receives a bounded set of fields suitable for test
+assertions. Use `createRequestLog(100)` to retain the newest 100 events.
+
+<!-- tested-example: simulate-review-reply -->
+```typescript
+import {createRequestLog, simulation} from 'simulacat-core';
+
+const log = createRequestLog(100);
+
+const app = simulation({
+  initialState: {
+    users: [
+      {id: 7, login: 'mona', organizations: []},
+      {id: 8, login: 'writer', organizations: []}
+    ],
+    organizations: [{login: 'acme'}],
+    repositories: [{owner: 'acme', name: 'widgets'}],
+    branches: [{owner: 'acme', repo: 'widgets', name: 'main'}],
+    blobs: [],
+    issues: [{owner: 'acme', repo: 'widgets', number: 123, title: 'Test'}],
+    pullRequests: [{
+      owner: 'acme', repo: 'widgets', number: 123, title: 'Test',
+      base: {ref: 'main', sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'},
+      head: {ref: 'topic', sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}
+    }]
+  },
+  comments: {
+    reviewComments: [{
+      owner: 'acme', repo: 'widgets', number: 123, id: 5001,
+      author: {id: 7, login: 'mona', type: 'User'}, body: 'Review',
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
+    }],
+    bearerUsers: [{token: 'synthetic-only', login: 'writer'}],
+    now: '2026-01-02T00:00:00Z'
+  },
+  onRequest: log.onRequest
+});
+
+const server = await app.listen(0);
+try {
+  const response = await fetch(
+    `http://localhost:${server.port}/repos/acme/widgets/pulls/123/comments/5001/replies`,
+    {method: 'POST', headers: {authorization: 'Bearer synthetic-only',
+      'content-type': 'application/json'}, body: JSON.stringify({body: 'A reply'})}
+  );
+  const reply = await response.json();
+  const read = await fetch(
+    `http://localhost:${server.port}/repos/acme/widgets/pulls/comments/${reply.id}`
+  );
+  const stored = await read.json();
+  const observed = log.snapshot();
+  console.log(JSON.stringify({status: response.status, readStatus: read.status,
+    body: stored.body, root: stored.in_reply_to_id, login: stored.user.login,
+    observations: observed.requests.length, lost: observed.lost}));
+} finally {
+  await server.ensureClose();
+}
+```
+
+By default, response links point to the simulator, including a configured API
+root. For clients that verify ownership against GitHub, set
+`comments.canonicalOwnership` to `true`. This makes `html_url`, `issue_url` and
+`pull_request_url` identify public GitHub resources. Treat them as identifiers
+in that mode. Follow the comment's `url` for local read-back.
+
+Comment timestamps and `since` filters accept at most three fractional digits.
+Finer precision is rejected to preserve strict comparisons.
+
+Seeded comments and new writes require a non-empty body. An empty body fails
+fixture validation, and REST returns HTTP 422 for an invalid write before
+consuming a configured fault.
+
+The REST surface includes issue comment and pull review comment lists, single
+reads, issue comment creation, and inline review replies. Lists accept `page`,
+`per_page` up to 100, and `since`. A `Link` header with `rel="next"` signals a
+following page. A fault rule selects `method: 'POST'`, an exact API `path`, a
+positive `times` count, an HTTP error `status`, and a `phase` of `before` or
+`after`. An `after` failure stores the comment before returning the error so a
+client can read it back. Request observations contain a sequence, method, route
+template, and status. They omit credentials and body text.
+
+Use synchronous observers. Core isolates exceptions after the response has
+finished and discards the error to avoid logging private data. Record failures
+inside the callback if the test needs to distinguish them from missing events.
+
+Check `/metrics` for listener-local counters. The
+`simulacat_comment_writes_total` counter groups completed comment POST handlers
+by `family` (issue or review) and `outcome`. A normal creation increments
+`created`. A simulated fault increments `before` or `after` according to its
+storage phase. A conflicting write increments `conflict` and returns 409.
+Unconfirmed storage increments `write-failure` and returns 500. The other
+categories are `unauthenticated`, `not-found`, `validation` and a fallback
+`refused`. Parser failures before dispatch are excluded.
+`simulacat_observer_failures_total` counts synchronous callback exceptions
+without retaining messages. A scrape excludes its own completion. A missing or
+invalid user also increments the REST authentication failure counter for the
+route template, without exposing the submitted credential.
+
+Supplying either `comments` or `onRequest` disables the foundation server's raw
+request log, including its display on `/simulation`. It suppresses actor debug
+output for the request and disables foundation action dumps even when
+`extend.extendStore.logs` is enabled. Core excludes `X-Request-Id` and
+`X-Correlation-Id` from protected diagnostic contexts. Caller extensions still
+receive the original headers and must protect them. Malformed JSON returns a
+JSON error with status 400 before comment writes or fault consumption.
+Oversized JSON returns 413. An unsupported charset or content encoding returns
+415. These failures count as observations. The shared store retains the seeded
+and created comments for read-back. Replies to an existing reply reference the
+original review comment.
+
+Express can trace incoming URLs and content headers before Core handles a
+request. Turn off `DEBUG` tracing for `router`, its route and layer loggers,
+`body-parser:json`, `body-parser:urlencoded` and `finalhandler` before
+importing Core. Protected simulations reject these settings at startup. Keep
+tracing disabled throughout the listener's lifetime. Core leaves unrelated
+loggers and other servers' settings unchanged.

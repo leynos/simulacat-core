@@ -1,0 +1,227 @@
+/**
+ * @file Bounded actor metrics and protected diagnostic records.
+ *
+ * REST and GraphQL adapters record outcomes here. The metrics exporter reads
+ * the same listener counters without including caller identifiers in labels.
+ */
+import type {ActorTelemetry} from './types.ts';
+import {actorResolutionOutcome} from './resolution-outcome.ts';
+import type {RequestActor, ResolvedRequestActor, ActorObservationContext, RequestActorParseResult} from './types.ts';
+
+import {legacyTelemetry} from './legacy-telemetry.ts';
+export {resetActorObservationCounters} from './legacy-telemetry.ts';
+export {getActorObservabilityMetrics} from './metrics.ts';
+
+/**
+ * Structured payload recorded for actor parsing and resolution diagnostics.
+ *
+ * The payload intentionally uses non-sensitive actor labels and stable outcome
+ * strings so optional debug logs can be correlated with counter keys.
+ */
+type ActorObservation = {
+  /** Event family, for example `rest-parse` or `graphql-authentication`. */
+  event: string;
+  /** Actor kind associated with the observation when one is available. */
+  actorKind?: RequestActor['kind'];
+  /** Stable outcome label such as `parsed`, `resolved`, or `failure`. */
+  outcome?: string;
+  /** Optional failure or fallback reason used in counter keys. */
+  reason?: string;
+  /** Non-sensitive actor label suitable for diagnostics. */
+  actor?: string;
+  /** Header source used by parse observations. */
+  source?: string;
+  /** Route or GraphQL field used by authentication-failure observations. */
+  surface?: string;
+  /** Optional request identifier used only in structured logs, not metrics. */
+  requestId?: string;
+};
+
+/** Returns a stable, non-sensitive actor diagnostic label. */
+const actorDiagnosticLabel = (actor: RequestActor | ResolvedRequestActor): string => {
+  switch (actor.kind) {
+    case 'anonymous': {
+      return 'anonymous';
+    }
+    case 'user': {
+      return `user:${actor.login}`;
+    }
+    case 'app': {
+      return actor.appId === undefined ? `app:${actor.slug}` : `app:${actor.appId}`;
+    }
+    case 'installation': {
+      return `installation:${actor.installationId}`;
+    }
+    default: {
+      const exhaustive: never = actor;
+      return JSON.stringify(exhaustive);
+    }
+  }
+};
+
+/** Allocate one listener's counters with explicit diagnostic policy.
+ * @param protectedMode Suppress correlation metadata and actor logs.
+ * @param enabled Debug setting captured by the composition root.
+ * @param logger Narrow logger injected by the composition root.
+ * @returns Listener-local counters and diagnostic settings.
+ */
+export function createActorTelemetry(
+  protectedMode: boolean,
+  enabled: boolean,
+  logger: ActorTelemetry['logger']
+): ActorTelemetry {
+  return {protectedMode, debug: !protectedMode && enabled, logger, counters: {}};
+}
+
+/** Counts an actor event and logs it when enabled. */
+const recordActorObservation = (observation: ActorObservation, context?: ActorObservationContext): void => {
+  const sink = context?.telemetry ?? legacyTelemetry;
+  const {counters} = sink;
+  const key = [
+    observation.event,
+    observation.actorKind,
+    observation.outcome,
+    observation.source ?? '',
+    observation.reason
+  ]
+    .filter((part) => part !== undefined)
+    .join('.');
+  counters[key] = (counters[key] ?? 0) + 1;
+
+  if (sink.debug) debugActorObservation(sink, observation, context);
+};
+
+/** Keep listener policy independent of subsequent environment changes. */
+function debugActorObservation(
+  telemetry: ActorTelemetry,
+  observation: ActorObservation,
+  context?: ActorObservationContext
+) {
+  const correlation = context?.requestId ? {requestId: context.requestId} : {};
+  telemetry.logger.debug(JSON.stringify({component: 'simulacat.actor', ...observation, ...correlation}));
+}
+
+/**
+ * Returns a snapshot of actor selection counters.
+ *
+ * `getActorObservabilityCounters` reassembles keys from the internal
+ * `standaloneCounters` map so public keys drop placeholder empty
+ * segments for absent source or reason values. Internal keys are expected to
+ * follow event.actorKind.outcome.source.reasonParts order.
+ *
+ * @param telemetry Optional listener whose counters to read.
+ * @returns Copy of the current actor observability counters.
+ */
+export const getActorObservabilityCounters = (telemetry?: ActorTelemetry): Readonly<Record<string, number>> => {
+  return Object.fromEntries(
+    Object.entries((telemetry ?? legacyTelemetry).counters).map(([key, value]) => {
+      const [event = '', actorKind = '', outcome = '', source = '', ...reasonParts] = key.split('.');
+      const publicKey = [event, actorKind, outcome, source || undefined, ...reasonParts]
+        .filter((part) => part !== undefined)
+        .join('.');
+      return [publicKey, value];
+    })
+  );
+};
+
+/**
+ * Records the final selected request actor for a transport adapter boundary.
+ *
+ * @param transport Adapter surface that selected the actor.
+ * @param actor Resolved actor selected for the request.
+ * @param context Optional request correlation context for structured logs.
+ */
+export const observeSelectedActor = (
+  transport: 'graphql' | 'rest',
+  actor: ResolvedRequestActor,
+  context?: ActorObservationContext
+): void => {
+  recordActorObservation(
+    {
+      event: `${transport}-selected`,
+      actorKind: actor.kind,
+      outcome: 'selected',
+      actor: actorDiagnosticLabel(actor)
+    },
+    context
+  );
+};
+
+/**
+ * Records request actor parse diagnostics for a transport adapter boundary.
+ *
+ * @param transport Adapter surface that parsed the request actor.
+ * @param result Parsed actor result returned by `parseRequestActorWithDiagnostics`.
+ * @param context Optional request correlation context for structured logs.
+ */
+export const observeParsedRequestActor = (
+  transport: 'graphql' | 'rest',
+  result: RequestActorParseResult,
+  context?: ActorObservationContext
+): void => {
+  const observation: ActorObservation = {
+    event: `${transport}-parse`,
+    actorKind: result.actor.kind,
+    outcome: result.outcome,
+    source: result.source,
+    actor: actorDiagnosticLabel(result.actor)
+  };
+  if (result.reason !== undefined) {
+    observation.reason = result.reason;
+  }
+  recordActorObservation(observation, context);
+};
+
+/**
+ * Records how a parsed request actor resolved against seeded store tables.
+ *
+ * @param transport Adapter surface that resolved the actor.
+ * @param actor Parsed actor before fixture-backed resolution.
+ * @param resolvedActor Actor after matching seeded users and installations.
+ * @param context Optional request correlation context for structured logs.
+ */
+export const observeResolvedRequestActor = (
+  transport: 'graphql' | 'rest',
+  actor: RequestActor,
+  resolvedActor: ResolvedRequestActor,
+  context?: ActorObservationContext
+): void => {
+  const result = actorResolutionOutcome(actor, resolvedActor);
+  const observation: ActorObservation = {
+    event: `${transport}-resolution`,
+    actorKind: actor.kind,
+    outcome: result.outcome,
+    actor: actorDiagnosticLabel(actor)
+  };
+  if (result.reason !== undefined) {
+    observation.reason = result.reason;
+  }
+  recordActorObservation(observation, context);
+};
+
+/**
+ * Records a 401 or GraphQL authentication failure for a protected surface.
+ *
+ * @param transport Adapter surface that rejected the request.
+ * @param actor Resolved actor that failed to authenticate as a user.
+ * @param surface Route or GraphQL field that required authentication.
+ * @param context Optional request correlation context for structured logs.
+ */
+export const observeAuthenticationFailure = (
+  transport: 'graphql' | 'rest',
+  actor: ResolvedRequestActor,
+  surface: string,
+  context?: ActorObservationContext
+): void => {
+  recordActorObservation(
+    {
+      event: `${transport}-authentication`,
+      actorKind: actor.kind,
+      outcome: 'failure',
+      reason: surface,
+      surface,
+      actor: actorDiagnosticLabel(actor)
+    },
+    context
+  );
+};

@@ -9,11 +9,18 @@ import type {createFoundationSimulationServer} from '@simulacrum/foundation-simu
 import {stringify} from 'node:querystring';
 import {z} from 'zod';
 import {createHandler} from './graphql/handler.ts';
-import {buildBaseUrls} from './http/request-url.ts';
+import {commentMetrics} from './http/comment-metrics.ts';
+import type {RequestObservation} from './http/comment-routes.ts';
+import {registerCommentRoutes} from './rest/comments.ts';
+import type {commentsSchema} from './rest/comment-options.ts';
+import {buildBaseUrls, normalizeApiRoot} from './http/request-url.ts';
 import {getUrlObservabilityMetrics, makeUrlObservationContext} from './http/url-observability.ts';
+import {bearerResolver} from './middleware/bearer-resolver.ts';
 import {requestActorMiddleware} from './middleware/request-actor.ts';
+import {protectRequests} from './middleware/protected-requests.ts';
 import {normalizeGitRefPath} from './rest/utils.ts';
-import {getActorObservabilityMetrics} from './store/actors.ts';
+import {createActorTelemetry} from './http/actors/observability.ts';
+import {getActorObservabilityMetrics, observeAuthenticationFailure} from './store/actors.ts';
 import type {ExtendedSimulationStore} from './store/index.ts';
 import {getRepositoryWriteObservabilityMetrics} from './store/repository-observability.ts';
 import {projectRefUrls} from './urls/ref.ts';
@@ -45,6 +52,27 @@ const oauthAuthorizeQuerySchema = z.object({
   env: z.string().optional()
 });
 
+/** Render fixed metric families without serializing caller data. */
+function renderMetrics(telemetry: ReturnType<typeof createActorTelemetry>, comments: string): string {
+  return [
+    getActorObservabilityMetrics(telemetry),
+    getUrlObservabilityMetrics(),
+    getRepositoryWriteObservabilityMetrics(),
+    comments
+  ].join('');
+}
+
+/** Capture process settings once per listener, outside the route handlers. */
+function commentRuntime(mount: string, fixedNow: string | undefined, metrics: ReturnType<typeof commentMetrics>) {
+  return {
+    mount,
+    observeAuthenticationFailure,
+    recordOutcome: metrics.record,
+    apiUrl: process.env['SIMULACAT_GITHUB_API_URL'],
+    writeClock: fixedNow ? () => new Date(fixedNow).toISOString() : () => new Date().toISOString()
+  };
+}
+
 /**
  * Wraps a caller-provided router extension with Simulacat Core's built-in
  * routes.
@@ -58,6 +86,8 @@ const oauthAuthorizeQuerySchema = z.object({
  *
  * @param extend Optional caller hook that can register extra routes.
  * @param apiRoot Configured API root used by built-in GraphQL URL projection.
+ * @param comments Optional isolated comment fixtures.
+ * @param onRequest Optional redacted request observer.
  * @returns A foundation `extendRouter` callback that installs built-in routes
  * before exposing the router to the caller hook.
  */
@@ -66,29 +96,35 @@ export const extendRouter =
     extend:
       | ((router: Parameters<FoundationExtendRouter>[0], simulationStore: ExtendedSimulationStore) => void)
       | undefined,
-    apiRoot = '/'
+    apiRoot = '/',
+    comments?: z.output<typeof commentsSchema>,
+    onRequest?: (event: RequestObservation) => void
   ) =>
   (router: Parameters<FoundationExtendRouter>[0], simulationStore: ExtendedSimulationStore) => {
     // Why: extension routes and built-in OpenAPI handlers must see the same request-scoped actor context.
-    router.use(requestActorMiddleware());
+    const mount = normalizeApiRoot(apiRoot);
+    const bearerUsers = new Map(comments?.bearerUsers.map(({token, login}) => [token, login]));
+    const metrics = commentMetrics(onRequest);
+    const protectedMode = Boolean(comments || onRequest);
+    const debug = ['1', 'true'].includes(process.env['SIMULACAT_ACTOR_OBSERVABILITY'] ?? '');
+    const telemetry = createActorTelemetry(protectedMode, debug, {debug: (line) => console.debug(line)});
+    if (protectedMode) protectRequests(router, {mount, onRequest: metrics.onRequest, now: comments?.now});
+    router.use(requestActorMiddleware(bearerResolver(bearerUsers), telemetry));
+    if (comments)
+      registerCommentRoutes(router, simulationStore, comments, commentRuntime(mount, comments.now, metrics));
 
-    if (extend) {
-      extend(router, simulationStore);
-    }
+    extend?.(router, simulationStore);
 
     router.get('/health', (_, response) => {
       response.send({status: 'ok'});
     });
 
     router.get('/metrics', (_, response) => {
-      response
-        .type('text/plain; version=0.0.4; charset=utf-8')
-        .send(
-          `${getActorObservabilityMetrics()}${getUrlObservabilityMetrics()}${getRepositoryWriteObservabilityMetrics()}`
-        );
+      const body = renderMetrics(telemetry, protectedMode ? metrics.render() : '');
+      response.type('text/plain; version=0.0.4; charset=utf-8').send(body);
     });
 
-    router.use('/graphql', createHandler(simulationStore, apiRoot));
+    router.use('/graphql', createHandler(simulationStore, apiRoot, telemetry));
 
     router.get('/repos/:owner/:repo/git/ref/*ref', (request, response) => {
       // SAFETY: Express populates these segments for the declared route, and

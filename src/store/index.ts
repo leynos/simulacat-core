@@ -1,4 +1,10 @@
-/** @file Store schema, selectors, and extension wiring for GitHub fixtures. */
+/**
+ * @file Store schema, selectors, and extension wiring for GitHub fixtures.
+ *
+ * The simulation entry point builds one store per listener here. Fixture tables
+ * and caller extensions share a schema so handlers can query the effective
+ * state.
+ */
 import type {
   SimulationStore,
   ExtendSimulationSchema,
@@ -28,8 +34,25 @@ import {
   type GitHubPullRequest
 } from './entities.ts';
 import {buildDomainActions} from './actions/index.ts';
+import {createCommentAction} from './actions/comment.ts';
+import type {Comment, CommentSeeds} from './comments.ts';
+import {validateInitialCommentSeeds, validateExtendedCommentSeeds} from './comment-seeding.ts';
 import {buildEarlyEntitySelectors, type EarlyEntitySelectorArgs} from './early-entity-selectors.ts';
 import {branchStoreKey, repositoryStoreKey} from './keys.ts';
+import {
+  resolveRepositoryOwner,
+  type GitHubAppInstallationWithAccount,
+  type GitHubOrganizationWithRepositories,
+  type GitHubRepositoryWithOrganizationOwner
+} from './owner-types.ts';
+export type {
+  GitHubAppInstallationWithAccount,
+  GitHubOrganizationWithRepositories,
+  GitHubRepoOwner,
+  GitHubPublicUserOwner,
+  GitHubRepositoryOwner,
+  GitHubRepositoryWithOrganizationOwner
+} from './owner-types.ts';
 
 /** Stateless parameter-extractor selectors, hoisted outside inputSelectors
  * to keep its cyclomatic complexity within acceptable bounds. */
@@ -84,45 +107,9 @@ export type GitHubExtendStoreInput = Omit<
   schema?: ExtendSimulationSchemaInput<GitHubSchema>;
 };
 
-export type GitHubOrganizationWithRepositories = GitHubOrganization & {
-  repositories: GitHubRepository[];
-};
-
-export type GitHubAppInstallationWithAccount = Omit<GitHubAppInstallation, 'account'> & {
-  account: GitHubOrganization;
-  target_id?: GitHubOrganization['id'];
-  target_type?: GitHubOrganization['type'];
-};
-
-export type GitHubRepoOwner = Omit<GitHubOrganization, 'name' | 'email'> & {
-  id: number;
-};
-
-/**
- * Public projection of a user-owned repository owner.
- *
- * Deliberately omits internal-only user fields (notably `email`, `name`, `bio`,
- * and `organizations`) so REST and GraphQL responses never leak them through the
- * repository owner slot.
- */
-export type GitHubPublicUserOwner = {
-  id: GitHubUser['id'];
-  login: GitHubUser['login'];
-  type: 'User';
-  avatar_url: GitHubUser['avatar_url'];
-  url?: GitHubUser['url'];
-};
-
-export type GitHubRepositoryOwner = GitHubRepoOwner | GitHubPublicUserOwner;
-
-export type GitHubRepositoryWithOrganizationOwner = Omit<GitHubRepository, 'id' | 'owner'> & {
-  id: number;
-  owner: GitHubRepositoryOwner | string;
-};
-
 /** Creates the base store schema and seeds it from parsed initial state. */
 const inputSchema =
-  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>) =>
+  <T>(initialState?: GitHubStore, extendedSchema?: ExtendSimulationSchemaInput<T>, comments?: CommentSeeds) =>
   ({slice}: ExtendSimulationSchema) => {
     const storeInitialState = convertInitialStateToStoreState(initialState);
     const extended = extendedSchema ? extendedSchema({slice}) : {};
@@ -137,20 +124,40 @@ const inputSchema =
       commits: slice.table<GitHubCommit>(tableOptions(storeInitialState, 'commits')),
       issues: slice.table<GitHubIssue>(tableOptions(storeInitialState, 'issues')),
       pullRequests: slice.table<GitHubPullRequest>(tableOptions(storeInitialState, 'pullRequests')),
+      issueComments: slice.table<Comment>({
+        initialState: Object.fromEntries((comments?.issueComments ?? []).map((item) => [String(item.id), item]))
+      }),
+      reviewComments: slice.table<Comment>({
+        initialState: Object.fromEntries((comments?.reviewComments ?? []).map((item) => [String(item.id), item]))
+      }),
       ...extended
     };
     return slices;
   };
 
 /** Returns the package's built-in action set before caller extensions. */
-const inputActions = (args: ExtendSimulationActions<ExtendedSchema>) => {
-  return buildDomainActions(args);
-};
+const inputActions = (args: ExtendSimulationActions<ExtendedSchema>) => ({
+  ...buildDomainActions(args),
+  createComment: createCommentAction({
+    thunks: args.thunks,
+    update: args.schema.update,
+    users: args.schema.users,
+    repositories: args.schema.repositories,
+    issues: args.schema.issues,
+    pullRequests: args.schema.pullRequests,
+    issueComments: args.schema.issueComments,
+    reviewComments: args.schema.reviewComments
+  })
+});
 
 /** Merges built-in actions with caller-provided extensions. */
 const extendActions =
-  (extendedActions?: ExtendSimulationActionsInputLoose<GitHubActions & GitHubActionExtensions, GitHubSchema>) =>
+  (
+    extendedActions?: ExtendSimulationActionsInputLoose<GitHubActions & GitHubActionExtensions, GitHubSchema>,
+    checkSeeds = false
+  ) =>
   (args: ExtendSimulationActions<ExtendedSchema>) => {
+    if (checkSeeds) validateExtendedCommentSeeds(args.schema);
     const base = inputActions(args);
     if (!extendedActions) return base;
     // Caller extensions are merged first so the built-in action set always
@@ -158,56 +165,6 @@ const extendActions =
     // contract supplied by the foundation simulator's loose input type.
     return Object.assign({}, extendedActions(args), base);
   };
-
-/** Reshapes a GitHub organisation into the repository owner subset. */
-const toRepoOwner = (org: GitHubOrganization): GitHubRepoOwner => ({
-  id: Number(org.id),
-  login: org.login,
-  node_id: org.node_id,
-  type: org.type,
-  description: org.description,
-  created_at: org.created_at,
-  teams: org.teams,
-  avatar_url: org.avatar_url,
-  gravatar_id: org.gravatar_id,
-  site_admin: org.site_admin,
-  url: org.url,
-  html_url: org.html_url,
-  followers_url: org.followers_url,
-  following_url: org.following_url,
-  gists_url: org.gists_url,
-  starred_url: org.starred_url,
-  subscriptions_url: org.subscriptions_url,
-  organizations_url: org.organizations_url,
-  repos_url: org.repos_url,
-  events_url: org.events_url,
-  received_events_url: org.received_events_url,
-  hooks_url: org.hooks_url,
-  issues_url: org.issues_url,
-  members_url: org.members_url,
-  public_members_url: org.public_members_url
-});
-
-/** Projects a seeded user into the public repository-owner subset. */
-const toPublicUserOwner = (user: GitHubUser): GitHubPublicUserOwner => ({
-  id: user.id,
-  login: user.login,
-  type: 'User',
-  avatar_url: user.avatar_url,
-  url: user.url
-});
-
-/** Resolves the shaped owner object for a repository identity. */
-const resolveRepositoryOwner = (
-  organizations: Record<string, GitHubOrganization> | undefined,
-  users: Record<string, GitHubUser> | undefined,
-  owner: string
-): GitHubRepositoryOwner | string => {
-  const organization = organizations?.[owner];
-  if (organization) return toRepoOwner(organization);
-  const user = users?.[owner];
-  return user ? toPublicUserOwner(user) : owner;
-};
 
 type RepositoryWithOwnerSchema = Pick<
   ExtendSimulationSelectors<ExtendedSchema>['schema'],
@@ -415,12 +372,15 @@ export interface ExtendedStoreConfig {
  */
 export const extendStore = (
   initialState: GitHubStore | undefined,
-  extended?: GitHubExtendStoreInput
+  extended?: GitHubExtendStoreInput,
+  comments?: CommentSeeds
 ): ExtendedStoreConfig => {
+  const hasExtensions = Boolean(extended?.schema);
+  validateInitialCommentSeeds(initialState, comments, hasExtensions);
   const config: ExtendedStoreConfig = {
-    actions: extendActions(extended?.actions),
+    actions: extendActions(extended?.actions, Boolean(comments && hasExtensions)),
     selectors: extendSelectors(extended?.selectors),
-    schema: inputSchema(initialState, extended?.schema)
+    schema: inputSchema(initialState, extended?.schema, comments)
   };
   if (extended?.logs !== undefined) return {...config, logs: extended.logs};
   return config;

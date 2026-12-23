@@ -467,19 +467,23 @@ another shared-memory primitive, as tracked by
 
 ### Request actors
 
-Request actor parsing lives in `src/store/actors.ts`, not in individual REST or
-GraphQL routes. `requestActorMiddleware()` runs before caller `extendRouter()`
-/extension routes and before built-in local routes such as `/graphql`; it is
-installed by the API router composition and does not directly govern OpenAPI
-handler mounting. It then attaches `req.simulacatActor` with the parsed actor,
-diagnostics, and request-id observation context. Plain `extendRouter()` routes
-can read that context with `getActorContext(request)` when raw actor details
-are needed.
+The modules under `src/http/actors/` share actor parsing across REST and
+GraphQL. The public entry point remains `src/store/actors.ts`.
+`requestActorMiddleware()` runs before caller `extendRouter()` /extension
+routes and before built-in local routes such as `/graphql`; it is installed by
+the API router composition and does not directly govern OpenAPI handler
+mounting. It then attaches `req.simulacatActor` with the parsed actor,
+diagnostics and optional request ID. Protected listeners omit that ID. Plain
+`extendRouter()` routes can read that context with `getActorContext(request)`
+when raw actor details are needed.
 
 GraphQL Yoga builds the same `SimulacatRequestActor` context shape from Fetch
 headers using `buildActorContext`, and `Query.viewer` resolves the selected
-user through `requireGraphQLUserActor()` and `requireUserActor()`, so
-expectations stay consistent.
+user through `requireGraphQLUserActor()` and `requireUserActor()`. REST and
+GraphQL agree when given equivalent explicit user actor headers. With only a
+mapped synthetic Bearer credential, REST selects the seeded user and GraphQL
+remains anonymous. The GraphQL adapter reads the original headers independently
+of the actor attached by the Express middleware.
 
 OpenAPI extension handlers should not depend on router middleware ordering.
 They should call `requireRestUserActor(request, simulationStore, surface)`,
@@ -497,30 +501,35 @@ slices. A first-class GraphQL schema or resolver extension hook does not exist
 yet, so GraphQL extension should remain future roadmap work rather than being
 hidden inside the request actor helpers.
 
-Actor observability uses process-local counters in `src/store/actors.ts`. The
-request actor middleware records one parse outcome per inbound HTTP request.
-REST and GraphQL handlers record store-resolution outcomes, resolved actor
-selections, and authentication failures at their transport boundaries when they
-opt into actor-aware behaviour. The parser and resolver helpers remain pure and
-do not log directly.
+Actor observability uses listener-local counters in
+`src/http/actors/observability.ts`. The request actor middleware records one
+parse outcome per inbound HTTP request. REST and GraphQL handlers record
+store-resolution outcomes, resolved actor selections, and authentication
+failures at their transport boundaries when they opt into actor-aware
+behaviour. The observability adapter calls
+`src/http/actors/resolution-outcome.ts` to classify the parsed actor against
+the resolved fixture. For example, an app with no matching installation yields
+`unresolved` with reason `unmatched-app`. The classifier has no logging or
+counter side effects.
 
 The built-in `GET /metrics` route exports those counters in Prometheus text
 format as `simulacat_actor_observations_total`. Metric labels are bounded to
-event, actor kind, outcome, and reason. Request identifiers and concrete actor
-labels are deliberately excluded from metrics to avoid high-cardinality series.
-Production monitors should alert on sustained increases in
-`event="rest-authentication"` or `event="graphql-authentication"` with
-`outcome="failure"` compared with the local request baseline. Treat spikes as
-authentication-contract regressions or caller misconfiguration until the
-corresponding structured logs show an expected rollout or test workload.
+event, actor kind, outcome, source, and reason. Request IDs and actor names
+stay out of metrics to avoid high-cardinality series. Production monitors
+should alert on sustained increases in `event="rest-authentication"` or
+`event="graphql-authentication"` with `outcome="failure"` compared with the
+local request baseline. Treat spikes as authentication-contract regressions or
+caller misconfiguration until the corresponding structured logs show an
+expected rollout or test workload.
 
 Set `SIMULACAT_ACTOR_OBSERVABILITY=1` or `SIMULACAT_ACTOR_OBSERVABILITY=true`
 to emit the same actor observations as structured JSON debug lines on stderr.
 Each line includes `component: "simulacat.actor"`, the event name, actor kind,
 outcome, source or surface where applicable, a non-sensitive actor label, and
-the inbound `x-request-id` or `x-correlation-id` value when present. Tests that
-inspect the counters should call `resetActorObservationCounters()` before each
-case to avoid cross-test leakage.
+the inbound `x-request-id` or `x-correlation-id` value when present. Each
+listener captures the setting at construction. Protected listeners disable
+these diagnostics. Standalone calls without a listener retain a separate
+compatibility counter. Only those tests need `resetActorObservationCounters()`.
 
 Further reading: the actor-at-the-boundary and protocol-adapter guidance lives
 in
@@ -669,3 +678,127 @@ reference before changing a public contract.
 [complexity-guide]: complexity-antipatterns-and-refactoring-strategies.md
 [adr-linting]: adrs/adr-0001-linting-strategy.md
 [typescript-lib]: https://www.typescriptlang.org/tsconfig/lib.html
+
+## Comment simulations
+
+`simulation()` in `src/index.ts` enables the comment routes when the caller
+supplies `comments`. It validates transport controls with
+`src/rest/comment-options.ts` and passes only the two seed collections to the
+store. `src/extend-api.ts` registers the routes from `src/rest/comments.ts`
+directly on the foundation router. The following paths are relative to the
+configured API root.
+
+| Method | Route                                                      | Purpose                        |
+| ------ | ---------------------------------------------------------- | ------------------------------ |
+| GET    | `/repos/:owner/:repo/issues/comments/:id`                  | Read an issue comment.         |
+| GET    | `/repos/:owner/:repo/issues/:number/comments`              | List issue comments.           |
+| POST   | `/repos/:owner/:repo/issues/:number/comments`              | Add an issue comment.          |
+| GET    | `/repos/:owner/:repo/pulls/comments/:id`                   | Read an inline review comment. |
+| GET    | `/repos/:owner/:repo/pulls/:number/comments`               | List review comments.          |
+| POST   | `/repos/:owner/:repo/pulls/:number/comments/:root/replies` | Reply under a review root.     |
+
+### Persistence and fault ordering
+
+`src/store/index.ts` calls `src/store/comment-seeding.ts` before constructing
+the tables and again after applying caller extensions. The second check catches
+references invalidated by replacement tables, such as a comment whose author no
+longer exists.
+
+`src/store/comments.ts` defines separate issue and review ID spaces. The domain
+rules in `src/store/comment-domain.ts` check the author, repository and
+discussion against the model from `src/store/comment-model.ts`. Review replies
+reference a top-level comment on the same pull request. The shared creation
+action in `src/store/actions/comment.ts` revalidates against the current store
+because direct commands bypass HTTP validation and the tables can change
+between request validation and dispatch.
+
+`src/store/comment-query.ts` filters strictly after `since`, orders by update
+time and then ID, and selects a zero-based window using epoch milliseconds. The
+REST adapter maps one-based pages to offsets and limits, adding a next link
+only when another row exists. The router in `src/rest/comments.ts` delegates
+GET requests to `src/rest/comment-read-handlers.ts` and POST preparation to
+`src/rest/comment-write-request.ts`. This keeps authentication and draft
+validation out of the read path. Both paths use the same target checks in
+`src/rest/comment-route-context.ts`, whose projection helper calls
+`src/rest/comment-projection.ts` to turn stored rows into GitHub response
+fields. Canonical ownership changes the parent and web links while the
+comment's own API URL stays local.
+
+Writes require an authenticated user. `src/middleware/bearer-resolver.ts`
+checks the synthetic mapping only when no explicit actor header is present.
+Even an invalid explicit header takes precedence. The middleware accepts a
+mapped user as a `RequestActor` directly, without synthesizing a header. After
+request validation, `src/rest/comment-faults.ts` reserves the first matching
+rule before the write can yield. A before fault skips persistence. An after
+fault returns its error after `dispatchWrite` commits the row. The fixture
+clock controls both write timestamps and the HTTP Date header.
+
+### Diagnostics and public entry points
+
+`src/http/comment-routes.ts` shares route templates with the observer.
+`src/middleware/request-observation.ts` exposes `createRequestLog` through the
+package entry point. Its events include only the sequence, method, route
+template and status. `src/middleware/protected-requests.ts` handles parser
+failures in that same sequence. The protected store registers a payload-free
+action so foundation never records the raw request.
+
+`src/middleware/upstream-debug.ts` checks upstream tracing at startup. The
+composition root passes an explicit actor telemetry policy to REST and GraphQL.
+Protected contexts omit request identifiers. Store owner projection types live
+in `src/store/owner-types.ts` and retain their exports through
+`src/store/index.ts`.
+
+## Comment dispatch and metrics
+
+GET handlers receive discussion queries and projection settings.
+`src/store/comment-operations.ts` binds those queries to a snapshot. It uses
+`src/store/comment-repository.ts` to read the live StarFX tables and reserve
+IDs separately for issue and review comments. Each listener owns its allocator.
+
+`src/rest/comment-write.ts` orders validation, fault selection and persistence.
+The comment routes return a fixed JSON error for unexpected exceptions so that
+Express cannot include private exception text in responses or logs. If
+validation or persistence throws, the finish listener counts one
+`write-failure`. Otherwise the write operation returns a classified outcome and
+preserves configured fault statuses. The HTTP adapter in `src/rest/comments.ts`
+chooses the public error message and maps the other outcomes to status codes.
+The operations adapter sends writes through `src/store/comment-dispatch.ts`,
+which attaches a typed, non-enumerable result port to each StarFX action
+envelope. The command carries data only. Dispatch can complete even when a
+thunk rejects a duplicate, so the adapter requires an explicit success result
+and reselects the same stored row before the route can send HTTP 201.
+
+An unset port means the action supplied no result (`unset-result`). A failed
+read-back means the store could not confirm persistence (`write-failure`). The
+REST adapter returns HTTP 500 for both without exposing the command. A
+conflicting direct write must produce HTTP 409 even with identical content. The
+duplicate check assumes a single StarFX task owns the check and update. It
+gives no cross-process uniqueness guarantee.
+
+The HTTP adapters under `src/http/actors/` own header parsing, environment
+settings and debug output. `src/store/actors.ts` preserves existing imports.
+Listener wiring injects the diagnostic policy. Standalone helper callers
+without an injected policy retain the original process-local counter interface
+for compatibility. The default observer on `requireUserActor` preserves the
+existing resolution, selection and authentication counters. Callers can inject
+another observer. Listener debug policy is fixed at construction. Standalone
+helpers continue to read the environment for each event.
+
+The composition root in `src/extend-api.ts` captures the debug flag and passes
+it and a logger to `createActorTelemetry`. The compatibility adapter in
+`src/http/actors/legacy-telemetry.ts` serves only callers without listener
+telemetry. The formatter in `src/http/actors/metrics.ts` renders either set of
+counters. A rejected comment author triggers `observeAuthenticationFailure`
+with a fixed route template. This keeps identifiers out of Prometheus labels.
+
+The REST adapter uses `commentBodySchema`, a projection of the store schema,
+before consulting fault rules. Empty bodies therefore fail at every entry
+point, including direct dispatch and replacement seed tables.
+
+`src/extend-api.ts` creates one recorder per listener through
+`src/http/comment-metrics.ts` and injects it into the comment handlers. The
+recorder counts completed writes by family and outcome, isolates failures in
+synchronous observation callbacks and renders both counters for `GET /metrics`.
+Never add paths, logins, token values, request bodies or exception strings as
+metric labels. Run `bun test tests/comment-boundaries.test.ts` to check read
+isolation and the metrics contract.

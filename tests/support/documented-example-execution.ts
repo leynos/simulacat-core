@@ -1,9 +1,15 @@
-/** @file Executes users-guide examples from their marked source fences. */
+/**
+ * @file Executes users-guide examples from their marked source fences.
+ *
+ * Integration tests and BDD steps use this runner to install the package,
+ * execute selected examples and check their output against the guide contracts.
+ */
 import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
 import {z} from 'zod';
 import {
   assertCollaborationEntities,
+  assertSimulatedReviewReply,
   assertCurlResponses,
   assertFixtureBuilders,
   assertFixtureUrlOverrides,
@@ -46,7 +52,8 @@ export const DOCUMENTED_EXAMPLE_IDS = [
   'preserve-fixture-url-overrides',
   'repository-store-key',
   'branch-store-key',
-  'blob-store-key'
+  'blob-store-key',
+  'simulate-review-reply'
 ] as const;
 
 /** The finite set of example IDs supported by the runner. */
@@ -61,7 +68,6 @@ const documentedExampleIds = new Set<string>(DOCUMENTED_EXAMPLE_IDS);
 
 /**
  * Narrows a marker string to the runner's documented inventory.
- *
  * @param value Marker read from a guide fence.
  * @returns Whether the marker names a supported example.
  */
@@ -104,7 +110,6 @@ type ExampleHandler = (session: PreparedDocumentedExamples, example: DocumentedE
 
 /**
  * Executes marked examples sequentially against an installed checkout.
- *
  * @param selectedIds Optional ordered subset of examples.
  * @returns Identifiers whose original document fences completed successfully.
  * @throws Error when markers, handler coverage, package setup, or behaviour fails.
@@ -123,7 +128,6 @@ export const runDocumentedExamples = async (
 
 /**
  * Installs the local package and type-checks each selected source program.
- *
  * @param selectedIds Ordered examples to prepare, including the install fence.
  * @param observer Optional test-owned collector for completed work and captured outputs.
  * @returns Consumer fixture, generated programs, and completed install ID.
@@ -168,7 +172,6 @@ export const prepareDocumentedExamples = async (
 
 /**
  * Executes prepared examples after the local package installation step.
- *
  * @param prepared Installed consumer and source examples from preparation.
  * @returns All IDs completed by preparation and execution.
  * @throws Error when an example command or observable contract fails.
@@ -192,7 +195,6 @@ export const runPreparedDocumentedExamples = async (
 
 /**
  * Stops the owned server and removes the temporary consumer fixture.
- *
  * @param prepared Prepared fixture to dispose.
  * @returns The shared operation that shuts down the server and removes the fixture.
  * @throws Error when the owned server cannot be stopped or fixture removed.
@@ -343,6 +345,11 @@ const checkCollaborationEntities: ExampleHandler = async (prepared, example) => 
   assertCollaborationEntities(parseJsonOutput(await executeProgram(prepared, example)));
 };
 
+/** Executes a seeded inline reply and verifies its persisted read-back. */
+const checkSimulatedReviewReply: ExampleHandler = async (prepared, example) => {
+  assertSimulatedReviewReply(parseJsonOutput(await executeProgram(prepared, example)));
+};
+
 /** Exercises persisted repository metadata through REST and GraphQL reads. */
 const checkRepositoryMetadataPatch: ExampleHandler = async (prepared, example) => {
   assertRepositoryMetadataPatch(parseJsonOutput(await executeProgram(prepared, example)));
@@ -387,6 +394,7 @@ const handlers: Record<DocumentedExampleId, ExampleHandler> = {
   'repository-node-id': checkRepositoryNodeId,
   'fixture-builders': checkFixtureBuilders,
   'seed-collaboration-entities': checkCollaborationEntities,
+  'simulate-review-reply': checkSimulatedReviewReply,
   'patch-repository-metadata': checkRepositoryMetadataPatch,
   'mount-api-under-v3': checkMountedApiRoot,
   'preserve-fixture-url-overrides': checkFixtureUrlOverrides,
