@@ -28,7 +28,7 @@ of the individual builders.
 - [x] Check the false canary with slow verification and reject missing,
   timed-out or partial results. Confirm both ref mutations fail. See the
   umbrella plan's feasibility record and
-  [ADR 0002](../adrs/adr-0002-lemmascript-proof-boundary.md).
+  [ADR 0004](../adrs/adr-0004-lemmascript-proof-boundary.md).
 - [x] Document the migration and proof workflow. Keep the proof gate in CI.
 
 On 20 December 2026 the delivery review moved the shared seed into this layer.
