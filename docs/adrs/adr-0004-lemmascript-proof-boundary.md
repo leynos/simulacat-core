@@ -1,4 +1,4 @@
-# Architectural decision record (ADR) 002: LemmaScript proof boundary
+# Architectural decision record (ADR) 004: LemmaScript proof boundary
 
 ## Status
 

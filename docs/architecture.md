@@ -59,7 +59,7 @@ state store, then exposes that state through REST and GraphQL surfaces.
   `refLookupName` and `refLookupNameFromRestPath`. This pure string kernel has
   no transport dependencies. The maintained companions in `proofs/` and
   isolated compiler in `tools/prove/` form the
-  [LemmaScript and Dafny proof boundary](adrs/adr-0002-lemmascript-proof-boundary.md).
+  [LemmaScript and Dafny proof boundary](adrs/adr-0004-lemmascript-proof-boundary.md).
 - `src/store/builders.ts`
   Provides public fixture builders backed by the same schemas used for seeded
   state.

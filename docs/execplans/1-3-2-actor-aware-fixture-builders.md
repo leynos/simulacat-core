@@ -531,7 +531,7 @@ here replaces it. Replaced decisions are in `Superseded history`.
   `tests/rest-request-urls.test.ts` to the builder in `EP-M4` as an ergonomics
   check on a real test.
 - `D18` (2026-12-06) Record the ref and coordinate policies in a new ADR,
-  `docs/adrs/adr-0002-lemmascript-proof-boundary.md`, following the naming rule
+  `docs/adrs/adr-0004-lemmascript-proof-boundary.md`, following the naming rule
   in `docs/documentation-style-guide.md`.
 
 ## Decisions requiring maintainer input
@@ -1444,7 +1444,7 @@ workspace, `lemmascript.json`, the manifest, `scripts/prove.mjs`,
 `mbake validate Makefile`), and the `prove` CI job. Generate the proof with
 `lsc gen`, add the handwritten lemmas `PrefixFacts`, `NormalizeIdempotent`,
 `NormalizeIdentity`, `LookupAgreement`, and `Witnesses`, and write
-`proofs/expected-targets.json`. Write ADR 0002.
+`proofs/expected-targets.json`. Write ADR 0004.
 
 Refactor: keep the kernel free of imports; keep the schema transform to one
 call and one conditional.
@@ -1649,7 +1649,7 @@ Update, with minimal, evidence-based changes:
   path for future create actions (`D4`).
 - `docs/repository-layout.md`: `src/fixtures/`, `proofs/`, `tools/prove/`,
   and the LemmaScript configuration files.
-- `docs/contents.md`: link this plan and ADR 0002.
+- `docs/contents.md`: link this plan and ADR 0004.
 - `AGENTS.md`: note under "Tooling Defaults" that `lsc` runs under Node.
 - `CHANGELOG.md`: "Added" and "Changed" entries under the unreleased 0.6.5
   heading, with migration text for refs and coordinates.
@@ -1740,7 +1740,7 @@ task's scope.
    request number is `2` with head ref `feature/login`.
 5. `tests/rest-request-urls.test.ts` passes on a builder-made fixture.
 6. Each invariant and lemma has its non-vacuity evidence recorded.
-7. `docs/roadmap.md` marks 1.3.2 done, and ADR 0002 and the changelog
+7. `docs/roadmap.md` marks 1.3.2 done, and ADR 0004 and the changelog
    describe the two behaviour changes.
 
 ## Idempotence and recovery
