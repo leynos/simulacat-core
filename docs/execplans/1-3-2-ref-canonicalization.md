@@ -13,8 +13,10 @@ check. This layer can ship independently of the composer and allocator.
 Accept short branch and tag names and full refs without changing their identity
 on a second parse. Preserve other namespaces. Reject missing names, reserved
 forms and nested namespaces. Keep the existing shared short-name key. Both REST
-readers and GraphQL must find the same seeded commit. Preserve the signatures
-of the individual builders.
+readers and GraphQL must find the same seeded commit for unambiguous spellings.
+Bare `heads/main` can mean `main` in REST and literal `heads/main` in GraphQL.
+Use `refs/heads/main` or `refs/heads/heads/main` respectively. The same
+ambiguity applies to `tags/`. Preserve the individual builder signatures.
 
 - [x] Reproduce the full-name lookup defect. Route schema normalization and
   lookup through the pure functions in `src/store/entities/ref-name.ts`.

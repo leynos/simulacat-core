@@ -18,12 +18,13 @@ function afterComment(source, start) {
 
 /** Treat quoted tokens atomically so a URL cannot start a line comment. */
 function executableText(source) {
-  const token = /@"(?:[^"]|"")*"|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)'|\/\/[^\r\n]*|\/\*/g;
+  const token = /@"(?:[^"]|"")*"(?!")|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)'|\/\/[^\r\n]*|\/\*|@?"/g;
   let text = '';
   let cursor = 0;
   let match = token.exec(source);
   while (match) {
     text += source.slice(cursor, match.index);
+    if (['@"', '"'].includes(match[0])) throw new Error('Unclosed string in proof additions.');
     if (match[0] === '/*') token.lastIndex = afterComment(source, match.index);
     text += ' ';
     cursor = token.lastIndex;
@@ -71,7 +72,7 @@ function needsOperand(line) {
 }
 
 /** A final set display that supplies an operand still belongs to the contract. */
-function hasExpressionBody(line) {
+function hasTrailingBody(line) {
   if (/^\{(?!:).*\}$/.test(line)) return true;
   const body = /\{(?!:)[^{}]*\}$/.exec(line);
   return body !== null && !needsOperand(line.slice(0, body.index).trimEnd());
@@ -79,7 +80,14 @@ function hasExpressionBody(line) {
 
 /** Recognizes proof bodies in the project style before the mandatory Dafny audit. */
 function opensDafnyBody(trimmed, expressionBody) {
-  if (expressionBody && hasExpressionBody(trimmed)) return true;
+  const statementBody = /\{[^{}]*;[^{}]*\}$/.test(trimmed);
+  if (opensSignatureBody(trimmed)) return true;
+  const acceptsBody = expressionBody || statementBody;
+  return acceptsBody && hasTrailingBody(trimmed);
+}
+
+/** Matches a standalone opening brace or a body before any specification. */
+function opensSignatureBody(trimmed) {
   if (/^\{(?:\s*\}?\s*$|[^{}]*;)/.test(trimmed)) return true;
   if (!declarationKind(trimmed)) return false;
   const signature = trimmed.split(specificationKeyword, 1)[0];
@@ -123,11 +131,10 @@ export function assertAllowedAdditions(maintained, generated) {
     /decreases\s+\*/,
     /\{\s*:\s*(?:axiom|only|extern)\b/,
     /\{\s*:\s*verify\s+false\b/,
-    /@(?:Axiom|VerifyOnly|[Ee]xtern)\b/
+    /@(?:Axiom|VerifyOnly|[Ee]xtern)\b|@Verify\s*\(\s*false\s*\)/
   ];
-  if (forbidden.some((pattern) => pattern.test(text))) {
+  if (forbidden.some((pattern) => pattern.test(text)))
     throw new Error('Proof additions contain a forbidden construct.');
-  }
 
   assertNoBodylessDeclarations(text.split(/\r?\n/));
 }

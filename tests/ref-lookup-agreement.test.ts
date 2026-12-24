@@ -19,6 +19,15 @@ const graphQlPayloadSchema = z.object({
   data: z.object({repository: graphQlRepositorySchema})
 });
 
+/** Supplies a conflicting short name to test full ref precedence. */
+const seededRef = (ref: string, sha: string) => ({
+  owner: 'acme',
+  repo: 'widgets',
+  qualifiedName: 'ignored',
+  ref,
+  object: {type: 'commit' as const, sha}
+});
+
 const initialState: InitialState = {
   users: [{login: 'dev', organizations: ['acme']}],
   organizations: [{login: 'acme'}],
@@ -27,20 +36,8 @@ const initialState: InitialState = {
   blobs: [],
   refs: [
     {owner: 'acme', repo: 'widgets', qualifiedName: 'refs/heads/topic', object: {sha: 'topic-sha'}},
-    {
-      owner: 'acme',
-      repo: 'widgets',
-      qualifiedName: 'ignored',
-      ref: 'refs/heads/feature/x',
-      object: {type: 'commit', sha: 'branch-sha'}
-    },
-    {
-      owner: 'acme',
-      repo: 'widgets',
-      qualifiedName: 'ignored',
-      ref: 'refs/tags/v1',
-      object: {type: 'commit', sha: 'tag-sha'}
-    }
+    seededRef('refs/heads/feature/x', 'branch-sha'),
+    seededRef('refs/tags/v1', 'tag-sha')
   ],
   pullRequests: [
     {
@@ -72,6 +69,27 @@ const startSimulator = async () => {
   return `http://localhost:${server.port}`;
 };
 
+/** Exercises the slash route and the encoded OpenAPI route for every spelling. */
+async function checkRestRefs(origin: string) {
+  const endpoint = '/repos/acme/widgets/git/ref/';
+  const urls = (path: string) => [endpoint + path, '/api/v3' + endpoint + encodeURIComponent(path)];
+  const branch = ['refs/heads/feature/x', 'branch-sha'] as const;
+  const tag = ['refs/tags/v1', 'tag-sha'] as const;
+  for (const path of ['feature/x', 'heads/feature/x', branch[0], 'tags/v1', tag[0]]) {
+    const [ref, sha] = path.endsWith('/v1') ? tag : branch;
+    for (const url of urls(path)) {
+      const response = await fetch(origin + url);
+      expect(response.status).toBe(200);
+      expect(restRefSchema.parse(await response.json())).toMatchObject({ref, object: {sha}});
+    }
+  }
+
+  for (const url of urls('refs/heads/refs/heads/feature/x')) {
+    const response = await fetch(origin + url);
+    expect(response.status).toBe(404);
+  }
+}
+
 describe('ref lookup agreement', () => {
   it('links qualified pull request refs without changing the supplied names', async () => {
     const origin = await startSimulator();
@@ -98,40 +116,7 @@ describe('ref lookup agreement', () => {
 
   it('resolves branch and tag refs through both REST readers and GraphQL', async () => {
     const origin = await startSimulator();
-    const restPaths = [
-      '/api/v3/repos/acme/widgets/git/ref/feature%2Fx',
-      '/api/v3/repos/acme/widgets/git/ref/heads%2Ffeature%2Fx',
-      '/api/v3/repos/acme/widgets/git/ref/tags%2Fv1',
-      '/repos/acme/widgets/git/ref/feature/x',
-      '/repos/acme/widgets/git/ref/heads/feature/x',
-      '/repos/acme/widgets/git/ref/tags/v1'
-    ];
-    const restRefs = await Promise.all(
-      restPaths.map(async (path) => {
-        const response = await fetch(`${origin}${path}`);
-        expect(response.status).toBe(200);
-        return restRefSchema.parse(await response.json());
-      })
-    );
-
-    expect(restRefs.slice(0, 2).map(({ref, object}) => [ref, object.sha])).toEqual(
-      Array.from({length: 2}, () => ['refs/heads/feature/x', 'branch-sha'])
-    );
-    expect(restRefs[2]).toMatchObject({ref: 'refs/tags/v1', object: {sha: 'tag-sha'}});
-    expect(restRefs.slice(3, 5).map(({ref, object}) => [ref, object.sha])).toEqual(
-      Array.from({length: 2}, () => ['refs/heads/feature/x', 'branch-sha'])
-    );
-    expect(restRefs[5]).toMatchObject({ref: 'refs/tags/v1', object: {sha: 'tag-sha'}});
-
-    const invalidPaths = [
-      '/api/v3/repos/acme/widgets/git/ref/refs%2Fheads%2Frefs%2Fheads%2Ffeature%2Fx',
-      '/repos/acme/widgets/git/ref/refs/heads/refs/heads/feature/x'
-    ];
-    for (const path of invalidPaths) {
-      const response = await fetch(`${origin}${path}`);
-      expect(response.status).toBe(404);
-    }
-
+    await checkRestRefs(origin);
     const graphQlResponse = await fetch(`${origin}/graphql`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},

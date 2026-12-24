@@ -3,6 +3,7 @@
 import {describe, expect, it} from 'bun:test';
 import fc from 'fast-check';
 import {propertyTestSeed} from './support/property-test-seed.ts';
+import {normalizeGitRefPath} from '../src/rest/utils.ts';
 import {githubRefSchema} from '../src/store/entities.ts';
 import {normalizeRefName, refLookupNameFromRestPath} from '../src/store/entities/ref-name.ts';
 
@@ -44,27 +45,25 @@ function countCases<T>(arbitrary: fc.Arbitrary<T>, check: (input: T) => void) {
 const refClasses = {
   /** Normalizes generated short names and preserves schema coordinates. */
   short() {
-    const runs = countCases(refName, (name) => {
+    return countCases(refName, (name) => {
       const result = normalizeRefName(name, 'commit');
 
       expect(result).toEqual({tag: 'ok', qualifiedName: name, ref: `refs/heads/${name}`});
       expectCanonicalSchemaRef(name, 'commit', name, `refs/heads/${name}`);
     });
-    return runs;
   },
   /** Normalizes generated branch refs. */
   branch() {
-    const runs = countCases(refName, (name) => {
+    return countCases(refName, (name) => {
       const raw = `refs/heads/${name}`;
 
       expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'ok', qualifiedName: name, ref: raw});
       expectCanonicalSchemaRef(raw, 'commit', name, raw);
     });
-    return runs;
   },
   /** Normalizes generated tag refs and short tag names. */
   tag() {
-    const runs = countCases(refName, (name) => {
+    return countCases(refName, (name) => {
       const raw = `refs/tags/${name}`;
 
       expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'ok', qualifiedName: name, ref: raw});
@@ -72,23 +71,23 @@ const refClasses = {
       expect(normalizeRefName(name, 'tag')).toEqual({tag: 'ok', qualifiedName: name, ref: raw});
       expectCanonicalSchemaRef(name, 'tag', name, raw);
     });
-    return runs;
   },
   /** Preserves generated refs in other namespaces. */
   other() {
-    const runs = countCases(fc.integer({min: 1, max: 1_000_000}), (number) => {
+    expectCanonicalSchemaRef('refs/pull/1/head', 'commit', 'refs/pull/1/head', 'refs/pull/1/head');
+    return countCases(fc.integer({min: 1, max: 1_000_000}), (number) => {
       const raw = `refs/pull/${number}/head`;
 
       expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'ok', qualifiedName: raw, ref: raw});
       expectCanonicalSchemaRef(raw, 'commit', raw, raw);
     });
-
-    expectCanonicalSchemaRef('refs/pull/1/head', 'commit', 'refs/pull/1/head', 'refs/pull/1/head');
-    return runs;
   },
   /** Rejects generated nested namespaces. */
   nested() {
-    const runs = countCases(refName, (name) => {
+    const raw = 'refs/heads/refs/heads/main';
+    expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'error', reason: 'nested-namespace'});
+    expect(githubRefSchema.safeParse(refFixture(raw)).success).toBe(false);
+    return countCases(refName, (name) => {
       const branch = `refs/heads/refs/${name}`;
       const tag = `refs/tags/refs/${name}`;
 
@@ -97,30 +96,23 @@ const refClasses = {
       expect(githubRefSchema.safeParse(refFixture(branch)).success).toBe(false);
       expect(githubRefSchema.safeParse(refFixture(tag)).success).toBe(false);
     });
-
-    const raw = 'refs/heads/refs/heads/main';
-    expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'error', reason: 'nested-namespace'});
-    expect(githubRefSchema.safeParse(refFixture(raw)).success).toBe(false);
-    return runs;
   },
   /** Rejects generated reserved namespace forms. */
   reserved() {
-    const runs = countCases(fc.constantFrom('refs/', 'refs/heads', 'refs/tags'), (raw) => {
+    return countCases(fc.constantFrom('refs/', 'refs/heads', 'refs/tags'), (raw) => {
       expect(normalizeRefName(raw, 'commit')).toEqual({tag: 'error', reason: 'reserved'});
       expect(githubRefSchema.safeParse(refFixture(raw)).success).toBe(false);
     });
-    return runs;
   },
   /** Preserves astral and unpaired surrogate characters in names. */
   unicode() {
-    const runs = countCases(fc.constantFrom('🧭', '\uD800', '\uDC00'), (character) => {
+    return countCases(fc.constantFrom('🧭', '\uD800', '\uDC00'), (character) => {
       const name = `feature-${character}`;
       const result = normalizeRefName(name, 'commit');
 
       expect(result).toEqual({tag: 'ok', qualifiedName: name, ref: `refs/heads/${name}`});
       expectCanonicalSchemaRef(name, 'commit', name, `refs/heads/${name}`);
     });
-    return runs;
   }
 };
 
@@ -142,13 +134,21 @@ describe('ref name validation', () => {
     }
   });
 
+  it('normalizes full REST names and rejects nested or empty suffixes', () => {
+    const full = 'refs/heads/feature/x';
+    expect(normalizeGitRefPath(full)).toBe('feature/x');
+    expect(normalizeGitRefPath('refs/tags/v1')).toBe('v1');
+    expect(refLookupNameFromRestPath(full)).toEqual({tag: 'found', qualifiedName: 'feature/x'});
+    expect(refLookupNameFromRestPath(`refs/heads/${full}`)).toEqual({tag: 'missing'});
+    expect(refLookupNameFromRestPath('heads/')).toEqual({tag: 'missing'});
+    expect(refLookupNameFromRestPath('tags/')).toEqual({tag: 'missing'});
+  });
+
   it('rejects empty names and retains ref field precedence', () => {
     expect(normalizeRefName('', 'commit')).toEqual({tag: 'error', reason: 'empty'});
     expect(normalizeRefName('refs/heads/', 'commit')).toEqual({tag: 'error', reason: 'empty-name'});
     expect(githubRefSchema.safeParse(refFixture('')).success).toBe(false);
     expect(normalizeRefName('refs/tags/', 'commit')).toEqual({tag: 'error', reason: 'empty-name'});
-    expect(refLookupNameFromRestPath('heads/')).toEqual({tag: 'missing'});
-    expect(refLookupNameFromRestPath('tags/')).toEqual({tag: 'missing'});
     expect(githubRefSchema.safeParse(refFixture('refs/heads/')).success).toBe(false);
 
     const parsed = githubRefSchema.parse(refFixture('refs/heads/main'));

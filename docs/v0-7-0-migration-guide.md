@@ -3,13 +3,23 @@
 ## Who should read this
 
 This guide covers the planned minor release for teams testing GitHub issue
-comments or pull request review replies. Existing simulations need no changes.
-The new features are opt-in. There are no breaking changes to existing calls.
+comments or pull request review replies. Comment simulation is opt-in. Seeded
+Git ref keys change even when comment simulation is disabled.
+
+## Migrate seeded refs
+
+Replace full branch and tag keys such as `refs/heads/main` and `refs/tags/v1`
+with `main` and `v1` in store lookups. Keep the full wire ref. Remove empty
+names, incomplete reserved prefixes and nested namespaces. Give branches and
+tags distinct short names within each repository. Use full refs for ambiguous
+REST and GraphQL lookups. See the
+[seeded ref rules](users-guide.md#migrating-seeded-refs).
 
 ## Impact at a glance
 
 | Obligation        | Change                                                             |
 | ----------------- | ------------------------------------------------------------------ |
+| Required for refs | Migrate seeded ref keys and remove branch and tag collisions.      |
 | Review if enabled | Disable upstream HTTP tracing before using protected simulations.  |
 | Optional          | Supply `comments` to seed conversations or simulate failed writes. |
 | Optional          | Supply `onRequest` to collect redacted response events.            |
@@ -54,6 +64,7 @@ Repository-only action builders still accept the original table inputs.
 
 ## Migration checklist
 
+- [ ] Replace full ref keys, remove invalid names and check for collisions.
 - [ ] Check tracing settings when enabling either option.
 - [ ] Confirm that any seeded author and token mapping names an existing user.
 - [ ] Verify stored replies independently after a simulated failed response.
