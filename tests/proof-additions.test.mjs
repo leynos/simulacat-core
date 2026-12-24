@@ -36,12 +36,19 @@ it('rejects a standalone set expression as a lemma body', () => {
 
 it('keeps generated obligations outside handwritten comments', () => {
   const obligation = '  ensures false';
+  const hidden = 'lemma Kept()\n  requires |@"\n  ensures false\n"| >= 0\n{}';
+  expect(() => assertAllowedAdditions(hidden, 'lemma Kept()\n  ensures false\n{}')).toThrow('Unclosed');
+  expect(() => assertAllowedAdditions('assert |@"one\ntwo"| > 0;')).not.toThrow();
   expect(() => assertAllowedAdditions('  ensures true', obligation)).toThrow('not additions-only');
   expect(() => assertAllowedAdditions(['/*', obligation, '*/'].join('\n'), obligation)).toThrow('Unclosed');
   expect(() => assertAllowedAdditions(['/* note', '*/', obligation].join('\n'), obligation)).not.toThrow();
 });
 
 it('accepts a brace-led statement body after the contract', () => {
+  for (const kind of ['lemma', 'method']) {
+    expect(() => assertAllowedAdditions(`@Verify(true)\n${kind} Ok() ensures true { assert true; }`)).not.toThrow();
+    expect(() => assertAllowedAdditions(`${kind} Missing() ensures 0 in {0}`)).toThrow('bodyless');
+  }
   expect(() => assertAllowedAdditions('lemma Added()\n  ensures true\n{ assert true; }')).not.toThrow();
 });
 
@@ -105,6 +112,7 @@ it('rejects forbidden constructs in code but permits them in comments', () => {
     '@Extern',
     '@extern',
     '@Axiom',
+    '@Verify(false)',
     '@VerifyOnly'
   ]) {
     expect(() => assertAllowedAdditions(`// ${construct}`)).not.toThrow();
