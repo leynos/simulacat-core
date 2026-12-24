@@ -80,7 +80,7 @@ function hasTrailingBody(line) {
 
 /** Recognizes proof bodies in the project style before the mandatory Dafny audit. */
 function opensDafnyBody(trimmed, expressionBody) {
-  const statementBody = /\{[^{}]*;[^{}]*\}$/.test(trimmed);
+  const statementBody = /\{(?:\s*|[^{}]*;[^{}]*)\}$/.test(trimmed);
   if (opensSignatureBody(trimmed)) return true;
   const acceptsBody = expressionBody || statementBody;
   return acceptsBody && hasTrailingBody(trimmed);
