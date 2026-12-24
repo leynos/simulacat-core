@@ -114,7 +114,6 @@ it.each([false, true])('prefers the exact default ref with a trimmed competitor:
   });
 });
 
-
 describe('ref lookup agreement', () => {
   it('links qualified pull request refs without changing the supplied names', async () => {
     const origin = await startSimulator();
