@@ -46,7 +46,10 @@ it('keeps generated obligations outside handwritten comments', () => {
 
 it('accepts a brace-led statement body after the contract', () => {
   for (const kind of ['lemma', 'method']) {
-    expect(() => assertAllowedAdditions(`@Verify(true)\n${kind} Ok() ensures true { assert true; }`)).not.toThrow();
+    for (const body of ['{}', '{ }', '{ assert true; }']) {
+      expect(() => assertAllowedAdditions(`@Verify(true)\n${kind} Ok() ensures true ${body}`)).not.toThrow();
+    }
+    expect(() => assertAllowedAdditions(`${kind} Missing() ensures {} == {}`)).toThrow('bodyless');
     expect(() => assertAllowedAdditions(`${kind} Missing() ensures 0 in {0}`)).toThrow('bodyless');
   }
   expect(() => assertAllowedAdditions('lemma Added()\n  ensures true\n{ assert true; }')).not.toThrow();
