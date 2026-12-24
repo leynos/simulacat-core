@@ -2190,10 +2190,27 @@ The Git and collaboration planners share a branch-tip lookup. Reusing the
 repository comparison and row coordinates kept the complexity repair to one net
 line across the two existing modules.
 
-The total is 5,594 net code lines in 62 files, leaving six lines and six files
-under the approved exception. Configuration uses 82 net lines in seven files,
-and documentation uses 464 net lines in 11 files. The largest changed code file
-is 362 lines.
+The proof checker now rejects quoted strings spanning generated obligations and
+the false verification attribute. It accepts empty and non-empty bodies after
+specifications. These three regression cases failed before the repair. The REST
+matrix exercises encoded and slash paths with full refs. Replacing the adapter
+with prefix stripping alone still passed HTTP tests because the selector also
+normalizes names. The direct adapter control rejected the unchanged full path
+where a short name was required. Sharing fixture data, route generation and
+property counters kept all seven generated classes and offset most of the new
+checks. The 0.7.0 guide covers direct upgrades from 0.6.4 alongside the 0.6.5
+guide.
+
+The final replay onto `9be944a` incorporated the Concordat language metadata.
+The same reply-invariant test timed out on clean main and the candidate under
+contention. No timeout or property count changed. The ref layer then passed 652
+tests in 125.82 seconds and composition passed 762 tests in 112.367 seconds
+under the original CPU settings.
+
+The total is 5,597 net code lines in 62 files, leaving three lines and six
+files under the approved exception. Configuration uses 82 net lines in seven
+files, and documentation uses 478 net lines in 12 files. The largest changed
+code file is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
