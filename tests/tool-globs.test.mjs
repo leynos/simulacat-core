@@ -1,29 +1,54 @@
 /** @file Exercise both development tools that share the minimatch override. */
 import {expect, test} from 'bun:test';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import fc from 'fast-check';
 import {GraphQLProjectConfig} from 'graphql-config';
+import {z} from 'zod';
 
-test('TypeDoc follows partial matches for each alternative and skips unrelated files', async () => {
-  // Exercise the patched traversal directly without starting a second compiler.
-  const utils = new URL('node-utils.js', import.meta.resolve('typedoc'));
-  const {glob} = await import(utils.href);
+const segment = fc.stringMatching(/^[a-z]{1,6}$/);
+const nested = fc.array(segment, {minLength: 1, maxLength: 4});
+const seed = 171;
+const symbol = z.object({name: z.string()});
+const entryPoint = z.object({children: z.array(symbol)});
+const modules = z.object({children: z.array(entryPoint)});
+
+/** Give every candidate a unique export so omissions and unrelated matches are visible. */
+function writeCandidates(root, parts, index) {
+  for (const kind of ['api', 'cli', 'other']) {
+    const directory = path.join(root, `case${index}`, kind, ...parts);
+    mkdirSync(directory, {recursive: true});
+    writeFileSync(path.join(directory, 'index.ts'), `export const ${kind}${index} = 1;`);
+  }
+}
+
+/** Run the same CLI as docs:check, with JSON output to observe selection. */
+function documentedExports(root) {
+  writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({compilerOptions: {types: []}}));
+  const command = path.resolve('node_modules/.bin/typedoc');
+  execFileSync(
+    command,
+    ['--name', 'Fixture', '--treatWarningsAsErrors', '--json', 'result.json', 'case*/{api,cli}/**/index.ts'],
+    {cwd: root}
+  );
+  const result = JSON.parse(readFileSync(path.join(root, 'result.json'), 'utf8'));
+  return modules.parse(result).children.flatMap((entry) => entry.children.map((child) => child.name));
+}
+
+test('TypeDoc documents both alternatives at every generated depth and excludes siblings', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'typedoc-globs-'));
   try {
-    for (const dir of ['api', 'cli', 'other']) {
-      mkdirSync(path.join(root, dir, 'nested'), {recursive: true});
-      writeFileSync(path.join(root, dir, 'nested', 'index.ts'), '');
-    }
-    const matches = glob(path.join(root, '{api,cli}/**/index.ts'), root);
-    expect(matches.toSorted()).toEqual([
-      path.join(root, 'api/nested/index.ts'),
-      path.join(root, 'cli/nested/index.ts')
-    ]);
+    // Batch the generated cases so the suite pays for one compiler startup.
+    const paths = [[], ['nested'], ...fc.sample(nested, {seed, numRuns: 8})];
+    paths.forEach((parts, index) => writeCandidates(root, parts, index));
+    const expected = paths.flatMap((_, index) => [`api${index}`, `cli${index}`]);
+    expect(documentedExports(root).toSorted()).toEqual(expected.toSorted());
   } finally {
     rmSync(root, {recursive: true, force: true});
   }
-});
+}, 30_000);
 
 test('GraphQL project matching respects nested includes and excludes', () => {
   const project = new GraphQLProjectConfig({
@@ -31,7 +56,13 @@ test('GraphQL project matching respects nested includes and excludes', () => {
     filepath: path.join(tmpdir(), 'graphql.config.js'),
     config: {include: 'src/**/*.graphql', exclude: 'src/generated/**'}
   });
-  expect(project.match('src/queries/example.graphql')).toBe(true);
-  expect(project.match('src/generated/example.graphql')).toBe(false);
-  expect(project.match('src/queries/example.ts')).toBe(false);
+  fc.assert(
+    fc.property(nested, (parts) => {
+      const file = [...parts, 'example.graphql'].join('/');
+      expect(project.match(`src/queries/${file}`)).toBe(true);
+      expect(project.match(`src/generated/${file}`)).toBe(false);
+      expect(project.match(`src/queries/${file}.ts`)).toBe(false);
+    }),
+    {seed, numRuns: 20}
+  );
 });
