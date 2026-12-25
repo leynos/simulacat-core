@@ -66,3 +66,31 @@ test('GraphQL project matching respects nested includes and excludes', () => {
     {seed, numRuns: 20}
   );
 });
+
+// The CLI resolves entry points to absolute paths before discovery, so a
+// leading negation needs a separate check at the patched traversal boundary.
+test('negation inverts file selection only within reachable alternatives', async () => {
+  const utils = new URL('node-utils.js', import.meta.resolve('typedoc'));
+  const {glob} = await import(utils.href);
+  const root = mkdtempSync(path.join(tmpdir(), 'typedoc-negation-'));
+  const directories = ['api', 'cli', 'other', 'internal'];
+  const alternatives = fc.subarray(directories, {minLength: 2, maxLength: 3});
+  try {
+    for (const dir of directories) {
+      mkdirSync(path.join(root, dir, 'nested'), {recursive: true});
+      for (const file of ['index.ts', 'index.js']) writeFileSync(path.join(root, dir, 'nested', file), '');
+    }
+    fc.assert(
+      fc.property(alternatives, fc.constantFrom('ts', 'js'), (selected, extension) => {
+        const pattern = path.join(root, `{${selected.join(',')}}/**/index.${extension}`);
+        const other = extension === 'ts' ? 'js' : 'ts';
+        const expected = (ext) => selected.map((dir) => path.join(root, dir, 'nested', `index.${ext}`)).toSorted();
+        expect(glob(pattern, root).toSorted()).toEqual(expected(extension));
+        expect(glob(`!${pattern}`, root).toSorted()).toEqual(expected(other));
+      }),
+      {seed, numRuns: 20}
+    );
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});
