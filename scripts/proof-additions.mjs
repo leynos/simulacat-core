@@ -39,18 +39,13 @@ function assertNoBodylessDeclarations(text) {
   }
 }
 
-const depthChanges = new Map([
-  ['(', 1],
-  ['[', 1],
-  [')', -1],
-  [']', -1]
-]);
+const depthChanges = {'(': 1, '[': 1, ')': -1, ']': -1};
 
 /** Ignore set defaults inside parameters and braces that supply contract operands. */
 function hasDeclarationBody(declaration) {
   let depth = 0;
   for (const token of declaration.matchAll(/[()[\]]|\{(?!:)/g)) {
-    if (token[0] !== '{') depth += depthChanges.get(token[0]);
+    if (token[0] !== '{') depth += depthChanges[token[0]];
     else if (isBodyCandidate(depth, declaration.slice(0, token.index))) return true;
   }
   return false;
@@ -69,7 +64,10 @@ function startsBody(prefix) {
 
 /** A closing cardinality bar completes an operand. A logical disjunction does not. */
 function endsExpression(before) {
-  if (/(?<!\|)\|[^|]+\|$/.test(before)) return true;
+  if (before.endsWith('|')) {
+    const bars = before.replaceAll('||', '').split('|').length - 1;
+    return !before.endsWith('||') && bars % 2 === 0;
+  }
   return !/(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%{/-])$/.test(before);
 }
 
