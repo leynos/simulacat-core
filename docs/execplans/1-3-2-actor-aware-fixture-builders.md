@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (revision 4, based on the issue 156 launcher)
+Status: COMPLETE (revision 4, based on the issue 156 launcher)
 
 Approval: the user authorized implementation on 2026-12-19. The four
 recommendations below stand. On 2026-12-20 the user authorized revision 3 to
@@ -438,8 +438,18 @@ postcondition, and run all four negative controls.
   limit growth. At `db909aa` all 619 tests and the full local gates passed.
   CodeRabbit CLI found no issues. The code total reached 5,092 net lines across
   63 files.
-- [ ] `EP-M5` Verification closure.
-- [ ] `EP-M6` Documentation and delivery closure.
+- [x] `EP-M5` Verification closure. All four production mutations failed.
+  Five generated suites relied on fast-check defaults. Set the shared seed
+  explicitly and collected classifications with scratch counters. See the
+  production verification record below. At `6b73418` all 619 tests and both
+  proof kernels passed. CodeRabbit CLI found no issues. The hosted
+  [proof job](https://github.com/leynos/simulacat-core/actions/runs/50618629586)
+  passed.
+- [x] `EP-M6` Documentation and delivery closure. The API, user, contributor,
+  architecture and layout guides document the public scenario and the proof
+  boundary. The changelog and ADR record the two migration changes. The roadmap
+  links the tested example. Hosted review and landing are tracked separately
+  from implementation.
 
 ## Surprises & discoveries
 
@@ -1906,6 +1916,74 @@ Revision 3 baseline on 2026-12-20 at `769c9c3`, before implementation:
   contract also exposed non-emptiness and forbidden-prefix violations. Repeat
   on the shipped pair in `EP-M5`.
 
+### Production verification on 20 December 2026
+
+The first scratch run omitted `lemmascript.json`. The standalone regenerator
+printed `Created` and checked fresh translations without the maintained
+annotations. Its four failures did not establish the named controls. For each
+final repeat, copy `lemmascript.json`, the shipped TypeScript file, its
+maintained `.dfy` and the `.dfy.gen` ancestor with their repository paths
+intact. This preserves the proof directory and UTF-16 semantics. Change only
+the TypeScript source, run `lsc regen --backend=dafny` on it and require
+`Gen changed. Three-way merging...` and `Merged` before verification.
+
+All four repeats exited 1. Locations refer to the merged scratch files. The
+controls left the repository proofs unchanged.
+
+| Mutation                      | Failed obligation                                                            | Dafny errors |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------ |
+| Advance by two                | `numbering.dfy` lines 33 and 38, range and empty sequence returning one      | 3            |
+| Initialize the maximum to one | `numbering.dfy` lines 53 and 55, membership and prefix witness on loop entry | 2            |
+| Accept an empty name          | `ref-name.dfy` line 78, non-empty qualified name                             | 2            |
+| Accept a nested namespace     | `ref-name.dfy` line 80, exclusion of branch and tag prefixes                 | 4            |
+
+The false canary with a 120-second manifest timeout printed
+`timeout 120s > 60s, gen-check only` and exited 0 without `--slow`. With
+`--slow`, Dafny rejected `canary(n) == n + 2` with zero verified and one error.
+The production gate checks this failure before running both kernels. The
+verifier inventory covers ten ref targets and five numbering targets. Dafny
+verified 17 and eight declarations respectively. The audit returned zero
+findings. Inspection of the maintained proof additions found no assumptions,
+axioms, disabled verification or bodyless declarations.
+
+Classification used the same five property suites with seed 13,101 and
+observation counters in scratch copies. All 26 tests passed.
+
+- `INV-1` runs seven classes separately, 40 each, so each accounts for
+  14.3% of the 280 runs. Both HTTP readers and GraphQL resolve the same branch
+  and tag. The two ref mutations exercise `L1`; its concrete witnesses and
+  lookup agreement also run in the proof gate.
+- `INV-2`, `INV-4` and `INV-8` exercised 2,647 generated calls across 200
+  programs, each starting with an organization, a member, a repository, a fork
+  and a cross-owner pull request. Every program includes all eight kinds. The
+  same programs compare converted coordinates, input containment and array
+  lengths, including caught failures. Both oracles reported the expected error
+  on each of 200 corruptions. Counts were 19 unknown owners, 20 unknown
+  authors, 20 unknown memberships, 21 wrong installations, 18 missing heads, 24
+  wrong head SHAs, 19 foreign bases, 20 dangling parents, 21 padded collisions
+  and 18 case-only duplicates.
+- `INV-3` exercised 249 stored issues and 251 stored pull requests across
+  all eight boundary values. The 500 mixed sequences contained 965 automatic,
+  1,150 valid explicit and 851 invalid requests. Removing integrality checks
+  shrank the stored and requested counterexamples to `[1.5,false]` and
+  `[[1.5]]`. The two allocator mutations exercise `L2`. `L3` uses that result
+  to prove distinctness after append.
+- `INV-5` replayed the 200 programs across clock and counter changes.
+  Handwritten incomplete organization and blob controls exposed generated
+  defaults, while the composed states remained identical.
+- `INV-6` generated 50 hyphenated and 50 plain logins. The grammar alone
+  admitted the 77-character control, the full schema rejected it and a
+  case-changed header resolved as anonymous.
+- `INV-7` rejected a sample forbidden import while scanning the production
+  fixture modules.
+- `INV-9` compared runs with and without caught call failures, including
+  duplicate, invalid-number, invalid-input, unknown-reference and
+  invalid-relation errors. Separate controls rejected incompatible lifecycle
+  fields, nested unknown keys, asynchronous callbacks and retained calls. Type
+  checks cover the omitted and wrongly typed handles. Schema failures at final
+  conversion and callback aborts terminate the build, so those failures are
+  outside the recoverable call model.
+
 Planning-time evidence, 2026-12-06 (scratch workspace; not committed):
 
 ```plaintext
@@ -1964,6 +2042,223 @@ Skills to load during implementation:
 - `en-gb-oxendict-style`, `commit-message`, and `pr-creation`.
 
 ## Outcomes & retrospective
+
+The three layers deliver ref normalization, composition and verification in
+that order. The public example exercises the installed package on a loopback
+server. The six existing individual builders retain their signatures. The only
+intentional changes to existing seed behaviour are ref normalization and
+coordinate trimming. The shared write test uses the existing action. No root
+dependency or lockfile change was required by the fixture work.
+
+### Delivery review and budget reconciliation
+
+Stack 165 preserves the three approved delivery units. The independent
+[ref plan](1-3-2-ref-canonicalization.md) owns the baseline and `EP-M1`. The
+[composition plan](1-3-2-scenario-composition.md) owns `EP-M2` through `EP-M4`.
+This document retains all acceptance criteria and requires review of the
+cumulative implementation as well as `EP-M5` and `EP-M6`. The two layer plans
+duplicate no budgets and waive no obligations.
+
+The launcher advanced to `abc9e93` with maintainer documentation for both Node
+launchers. Replay preserved that guidance. The first nine patches matched
+exactly. The second layer's ref type documentation moved earlier, alongside the
+ref policy. User and developer documentation moved alongside the behaviour it
+describes. The withdrawn braces exception was already removed by prerequisite
+commit `ea2ea4b`. This work leaves it retired.
+
+Review exposed two weaknesses in the proof text check. Splitting a set
+comparison across lines could make a specification look like a proof body.
+Collecting unrelated additions into one string could hide generated lines
+inside a comment. New regressions failed before repair and distinguish generic
+return types, pending specification operands, statement and empty bodies, and
+multiline comments. This is a conservative style check. Dafny verification and
+the zero-finding audit are still mandatory. Replacing a generated header failed
+the additions-only check, so the proof descriptions are prepended and all
+generated lines remain intact.
+
+The launcher advanced again to `15d291c`. Both implementation diffs were
+byte-identical after replay. The inherited launcher tests added 78 net lines.
+Reusing them avoided a second shutdown harness in the fixture suite.
+
+After the audit prerequisite merged into main, the launcher was replayed at
+`1c7b61b`. Its Git tree matched `15d291c` exactly. The new comparison excludes
+the audit tests and the withdrawn exception document. That deletion had
+previously reduced the net documentation count.
+
+Before the launcher merged, the comparison against `167a0bd` measured 5,352 net
+code lines in 63 files and 536 documentation lines in 12 files. Counting the
+inherited launcher executable too gave 5,405 lines in 64 files.
+
+On 21 December 2026 the launcher merged as `9666b0e` with the same tree as
+`1c7b61b`. GitHub retargeted the stack to main. Both implementation patches
+remained byte-identical after replay. That comparison gave 5,120 net code
+lines. Review repairs for trailing dots, padded default branches and throwing
+callback result getters reused existing schemas and test helpers. They added 86
+net lines without adding files. The subtotal was 5,206 net code lines in 60
+files.
+
+The original 174.85-second test limit was exceeded on several runs. Three
+samples with 625 tests took 176, 255 and 225 seconds. The two scenario
+properties took under two seconds combined in each sample. Cutting the 200 runs
+per property could not recover the excess.
+
+To isolate the timing difference, compare against the merged launcher. Its
+additional installed command checks are absent from the original baseline.
+Repeating the original baseline took 124.83 seconds, including 47.34 for the
+guide examples. With identical CPU settings, consecutive runs of the repaired
+composition branch and merged main took 216.39 seconds for 627 tests and 203.77
+seconds for 499 tests. Guide examples accounted for 121.21 and 127.68 seconds
+respectively. The increase over the current base was 12.62 seconds. This
+comparison is diagnostic only.
+
+The original 174.85-second limit remains in force. After aligning GraphQL
+default branch lookup and the independent oracle with the integrity check,
+`make test` at `9945d78` passed 627 tests in 127.47 seconds under the `EP-M0`
+CPU settings. The verification layer has identical `src` and `tests` trees.
+Both padded-default regressions failed before the lookup repair and passed
+afterwards. All property counts and proof controls remain intact.
+
+At `ff64fbc`, exact legacy ref matches take priority over the trimmed fallback.
+Both new regressions failed before this change. All 629 tests passed in 114.60
+seconds after it.
+
+The review at `ff64fbc` identified two missing rejection tests. Removing the
+unknown-member and duplicate-blob guards separately failed the corresponding
+new tests. After restoration, all 631 tests passed in 108.16 seconds at
+`2f3675f`. Reusing the scenario helpers cost 26 lines. Linking the helper
+signatures and explaining default ref precedence added 14 guide lines.
+
+On 22 December the stack moved to `fc06658`, which added only the Concordat
+enrolment file. The proof runner now shares inventory validation with its
+result checker. One new test file covers CLI failures and a disposable Git
+index. Removing or weakening 18 acceptance checks separately produced 18
+expected test failures. Checking the actual companion path avoided a false
+positive from a source excerpt in the error report. At `866f8ed`, 644 tests
+passed in 114.81 seconds with the original CPU settings. The added coverage,
+module documentation and shared validation cost 146 net code lines. The total
+was 5,352 net code lines in 61 files.
+
+At `2f6bb14`, a seeded child process isolates the captured blob default. Two
+executions produced identical output hashes. The organization control checks
+two controlled email values. Reusing the shared seed and the existing schema
+kept the change to 24 net lines and one new helper. All 645 tests passed in
+157.94 seconds. The subtotal was 5,376 net code lines in 62 files, leaving 224
+lines and six files.
+
+The verification review tightened `C1` and `INV-9`. The import scan matches
+actor specifiers to TypeScript declarations and checks the original binding
+name. One shared matrix exercises reserved keys on each valid operation and
+inside attributes, including each nested security feature. A mapped type checks
+all composer inputs without repeating a declaration per field. Reuse of the
+existing three test files added 157 net lines and no files. The subtotal was
+5,533 net code lines in 62 files.
+
+The next proof review added 33 net lines in existing files. Sharing the
+declaration matcher and using two table-driven tests kept the checker and
+regression coverage within the revised ceiling. The REST postcondition now
+requires a non-empty qualified name for every successful lookup. With the
+production manifest, regeneration and verification rejected three independent
+mutations that removed the empty-name guard, removed the nested-prefix guard,
+or returned an empty qualified name on success.
+
+The testing follow-up reused the forbidden-construct matrix to check each
+spelling as both executable code and a comment. Removing each of the five
+patterns independently failed the focused suite. Direct empty tag and REST
+examples shared the existing empty-name test. These changes cost nine net lines
+and no new files.
+
+The fixture formatter reuses the simulator's `requestActorHeader` constant so
+that callers can send the selected actor without duplicating the wire name. The
+simulator retains responsibility for resolving the actor. Documenting this
+import rule once and linking to it cost eight net documentation lines. The test
+header now names the exception without adding code lines.
+
+After #166 landed, the replay onto `5ec27ad` kept both public export groups and
+moved the review-reply handler into the extracted handler module. Both guide
+examples retain separate observation contracts. The architecture guide keeps
+the allocator and composer descriptions alongside the new ADR 0004 link.
+Logging and comment writes already occupy 0002 and 0003. The type-test conflict
+retained both the ownership checks and the ref variant checks. No lockfile
+conflicted.
+
+The inline Dafny body check reuses the pending-operand predicate. The same loop
+checks single-line and multiline bodies and rejects set operands without a
+body. Sharing the public type-test module avoided another file. These repairs
+and the replay added 18 net code lines against the new base.
+
+The Git and collaboration planners share a branch-tip lookup. Reusing the
+repository comparison and row coordinates kept the complexity repair to one net
+line across the two existing modules.
+
+The proof checker now rejects quoted strings spanning generated obligations and
+the false verification attribute. It accepts empty and non-empty bodies after
+specifications. These three regression cases failed before the repair. The REST
+matrix exercises encoded and slash paths with full refs. Replacing the adapter
+with prefix stripping alone still passed HTTP tests because the selector also
+normalizes names. The direct adapter control rejected the unchanged full path
+where a short name was required. Sharing fixture data, route generation and
+property counters kept all seven generated classes and offset most of the new
+checks. The 0.7.0 guide covers direct upgrades from 0.6.4 alongside the 0.6.5
+guide.
+
+The replay onto `9be944a` incorporated the Concordat language metadata. The
+same reply-invariant test timed out on clean main and the candidate under
+contention. No timeout or property count changed. The ref layer then passed 652
+tests in 125.82 seconds and composition passed 762 tests in 112.367 seconds
+under the original CPU settings.
+
+On 25 December, the root advisory exception expired. Prerequisite #171 removed
+both root exceptions by upgrading minimatch and adapting TypeDoc. The three
+feature layers replayed without conflicts above `798fe2c`. Measure the feature
+against that prerequisite to exclude its independent tool changes. The isolated
+proof workspace still reports its own advisories.
+
+The scanner now checks compact declarations separately, ignores parameter
+defaults and distinguishes closing cardinality bars from pending operators.
+Replacing the line-based helpers saved 21 lines, offsetting 20 regression test
+lines without reducing proof coverage. A subsequent comparison of two
+cardinalities exposed a second false acceptance. Counting paired bars apart
+from disjunction and simplifying the delimiter lookup saved two further
+implementation lines. Six net test lines cover preconditions, postconditions
+and disjunction, using the existing cases. The ref layer passed 657 tests in
+93.50 seconds and composition passed 767 in 96.14 seconds. The verifier checked
+17 ref and eight numbering declarations with zero audit findings.
+
+The total is 5,600 net code lines in 62 files. This uses the full approved line
+allowance and leaves six files under the revised ceiling. Configuration uses 82
+net lines in seven files, and documentation uses 478 net lines in 12 files. The
+largest changed code file is 362 lines.
+
+The two kernel headers added 15 net code lines to explain the proof links. The
+guide identifies the generated ancestors in three further lines. Fresh
+generation reproduced both ancestors byte for byte without manual edits.
+
+The formal review added 14 net guide lines for staging the reviewed proof
+companions before drift checks. Reusing the seeded branch in the malformed
+lookup test cost no extra lines. The old test passed a double-stripping
+mutation. The strengthened test caught HTTP 200 instead of 404.
+
+The two replay conflicts in the progress log kept completed results once. For
+the five overlapping guides and indexes, comparison confirmed that the earlier
+layers contained the fuller documentation. No lockfile conflicted. All four
+mutations failed again after the proof header additions.
+
+The final replay kept the seeded ref test and its measured class counts from
+the first layer. Each of seven classes contributed 40 of 280 cases (14.3%).
+Grouping the assertions reduced the test count by six without dropping cases.
+The other four seeded suites matched the second layer, which passed 619 tests.
+Keeping those tests with their implementations avoided duplicate coverage. The
+proof decision records the new evidence in a dated addendum.
+
+The subsequent review repairs reused the ref lookup helper for pull request
+relations and the commit schema to reject an invalid derived identity before
+advancing the branch state. Both null GraphQL links, the missed rollback, a
+null-prototype thenable and a cross-realm promise reproduced before repair. The
+native promise handler keeps the planner import boundary intact. The
+regressions extend existing suites, saving files and sharing setup. All 623
+tests passed on the repaired scenario layer.
+
+### Earlier feasibility evidence
 
 Revision 3 replaces the 0.6.18 pin after the baseline version check. The
 120-second canary still needs `--slow`. Generation alone returned zero despite

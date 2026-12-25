@@ -682,6 +682,13 @@ callback exits, the composer closes, parses the resulting input, converts it
 and checks every relationship. Keep HTTP adapters and runtime actions outside
 this module.
 
+Limit imports in `src/fixtures/` to fixture modules, `store/entities` and its
+entity modules, `store/keys`, `zod` and `node:crypto`. From `store/actors.ts`,
+import only types and the named `requestActorHeader` constant. Avoid runtime
+namespace and default imports, side-effect imports, dynamic imports, `require`
+and re-exports of that module. Run `tests/fixture-boundaries.test.ts` to check
+these restrictions.
+
 When adding an entity kind, define its input schema and handle, implement a
 planner and wire it into the transaction. Update the production integrity check
 and the independent test oracle in `tests/support/fixture-integrity-oracle.ts`.
