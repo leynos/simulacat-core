@@ -21,77 +21,56 @@ function executableText(source) {
   const token = /@"(?:[^"]|"")*"(?!")|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)'|\/\/[^\r\n]*|\/\*|@?"/g;
   let text = '';
   let cursor = 0;
-  let match = token.exec(source);
-  while (match) {
+  for (let match = token.exec(source); match; match = token.exec(source)) {
     text += source.slice(cursor, match.index);
     if (['@"', '"'].includes(match[0])) throw new Error('Unclosed string in proof additions.');
     if (match[0] === '/*') token.lastIndex = afterComment(source, match.index);
     text += ' ';
     cursor = token.lastIndex;
-    match = token.exec(source);
   }
   return text + source.slice(cursor);
 }
 
-/** Rejects declarations with no proof body in hand-maintained additions. */
-function assertNoBodylessDeclarations(lines) {
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!declarationKind(lines[index])) continue;
-    if (!hasDeclarationBody(lines, index))
-      throw new Error(`Proof addition has a bodyless declaration: ${lines[index].trim()}`);
+/** Check each declaration separately, including compact module members. */
+function assertNoBodylessDeclarations(text) {
+  const declarations = text.split(/\b(?:lemma|method|function|predicate)\b/).slice(1);
+  for (const declaration of declarations) {
+    if (!hasDeclarationBody(declaration)) throw new Error(`Proof addition has a bodyless declaration: ${declaration}`);
   }
 }
 
-/** Locates one declaration's lines and determines whether it has a body. */
-function hasDeclarationBody(lines, start) {
-  const followingLines = lines.slice(start);
-  const nextDeclaration = followingLines.slice(1).findIndex((line) => declarationKind(line));
-  const declaration = nextDeclaration === -1 ? followingLines : followingLines.slice(0, nextDeclaration + 1);
-  const meaningful = declaration.map((line) => line.trim()).filter(Boolean);
-  const kind = declarationKind(meaningful[0]);
-  const expressionBody = ['function', 'predicate'].includes(kind);
-  const specification = meaningful.findIndex((line) => specificationKeyword.test(line));
-  return meaningful.some((line, index) => {
-    const inSpecification = specification !== -1 && index > specification;
-    if (inSpecification && needsOperand(meaningful[index - 1])) return false;
-    return opensDafnyBody(line, expressionBody);
-  });
+const depthChanges = new Map([
+  ['(', 1],
+  ['[', 1],
+  [')', -1],
+  [']', -1]
+]);
+
+/** Ignore set defaults inside parameters and braces that supply contract operands. */
+function hasDeclarationBody(declaration) {
+  let depth = 0;
+  for (const token of declaration.matchAll(/[()[\]]|\{(?!:)/g)) {
+    if (token[0] !== '{') depth += depthChanges.get(token[0]);
+    else if (isBodyCandidate(depth, declaration.slice(0, token.index))) return true;
+  }
+  return false;
 }
 
-/** Identifies Dafny declarations that must have bodies in additions. */
-function declarationKind(line) {
-  const declaration = /^\s*(?:(?:opaque|ghost|static|least|greatest|twostate)\s+)*(lemma|method|function|predicate)\b/;
-  return declaration.exec(line)?.[1];
+/** Only braces at the declaration level can start a body. */
+function isBodyCandidate(depth, prefix) {
+  return depth === 0 && startsBody(prefix);
 }
 
-const specificationKeyword = /\b(?:requires|ensures|decreases|reads|modifies)\b/;
-
-/** A brace following a pending operand can introduce a set in the contract. */
-function needsOperand(line) {
-  return /(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%/-])$/.test(line);
+/** Generic return types end in >, but comparisons in specifications need a right operand. */
+function startsBody(prefix) {
+  if (!/\b(?:requires|ensures|decreases|reads|modifies)\b/.test(prefix)) return true;
+  return endsExpression(prefix.trimEnd());
 }
 
-/** A final set display that supplies an operand still belongs to the contract. */
-function hasTrailingBody(line) {
-  if (/^\{(?!:).*\}$/.test(line)) return true;
-  const body = /\{(?!:)[^{}]*\}$/.exec(line);
-  return body !== null && !needsOperand(line.slice(0, body.index).trimEnd());
-}
-
-/** Recognizes proof bodies in the project style before the mandatory Dafny audit. */
-function opensDafnyBody(trimmed, expressionBody) {
-  const statementBody = /\{(?:\s*|[^{}]*;[^{}]*)\}$/.test(trimmed);
-  if (opensSignatureBody(trimmed)) return true;
-  const acceptsBody = expressionBody || statementBody;
-  return acceptsBody && hasTrailingBody(trimmed);
-}
-
-/** Matches a standalone opening brace or a body before any specification. */
-function opensSignatureBody(trimmed) {
-  if (/^\{(?:\s*\}?\s*$|[^{}]*;)/.test(trimmed)) return true;
-  if (!declarationKind(trimmed)) return false;
-  const signature = trimmed.split(specificationKeyword, 1)[0];
-  return /\{(?!:)/.test(signature);
+/** A closing cardinality bar completes an operand. A logical disjunction does not. */
+function endsExpression(before) {
+  if (/(?<!\|)\|[^|]+\|$/.test(before)) return true;
+  return !/(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%{/-])$/.test(before);
 }
 
 /** Rejects block comments spanning generated obligations by scanning each added run separately. */
@@ -136,5 +115,5 @@ export function assertAllowedAdditions(maintained, generated) {
   if (forbidden.some((pattern) => pattern.test(text)))
     throw new Error('Proof additions contain a forbidden construct.');
 
-  assertNoBodylessDeclarations(text.split(/\r?\n/));
+  assertNoBodylessDeclarations(text);
 }

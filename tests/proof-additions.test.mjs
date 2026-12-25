@@ -122,3 +122,23 @@ it('rejects forbidden constructs in code but permits them in comments', () => {
     expect(() => assertAllowedAdditions(construct)).toThrow('forbidden');
   }
 });
+
+it('separates declarations even on one line or inside a module', () => {
+  for (const text of [
+    'lemma Missing() ensures false lemma Present() {}',
+    'module M { lemma Missing() ensures false }'
+  ]) {
+    expect(() => assertAllowedAdditions(text)).toThrow('bodyless');
+    expect(() => assertAllowedAdditions(`// generated\n${text}`, '// generated')).toThrow('bodyless');
+  }
+});
+
+it('ignores parameter defaults and accepts complete cardinalities', () => {
+  for (const signature of ['lemma L(s: set<int> := {})', 'function F(s: set<int> := {}): int']) {
+    const contract = `${signature} ensures false`;
+    expect(() => assertAllowedAdditions(contract)).toThrow('bodyless');
+    expect(() => assertAllowedAdditions(`${contract} { 0 }`)).not.toThrow();
+  }
+  for (const size of ['|s|', '(|s|)'])
+    expect(() => assertAllowedAdditions(`lemma Length(s: seq<int>)\n ensures 0 <= ${size}\n{}`)).not.toThrow();
+});
