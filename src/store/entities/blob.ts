@@ -1,6 +1,7 @@
 /** @file Git blob fixture schema and canonical blob keys. */
 import {faker} from '@faker-js/faker';
 import {z} from 'zod';
+import {coordinateString} from './shared.ts';
 
 /**
  * Validates and normalizes a minimal Git blob fixture, requiring at least one
@@ -12,8 +13,8 @@ export const githubBlobSchema = z
   .object({
     content: z.string().optional().default(faker.lorem.paragraphs),
     encoding: z.union([z.literal('string'), z.literal('base64')]).default('string'),
-    owner: z.string(),
-    repo: z.string(),
+    owner: coordinateString,
+    repo: coordinateString,
     path: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(1).optional()),
     sha: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(1).optional())
   })

@@ -5,11 +5,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (revision 3, based on the issue 156 launcher)
+Status: APPROVED (revision 4, based on the issue 156 launcher)
 
 Approval: the user authorized implementation on 2026-12-19. The four
 recommendations below stand. On 2026-12-20 the user authorized revision 3 to
-use LemmaScript 0.6.23 and repeat the proof feasibility checks.
+use LemmaScript 0.6.23 and repeat the proof feasibility checks. On the same
+date the user authorized a separate budget exception and increased ceiling for
+the remaining work. Revision 4 records the chosen limits below.
 
 Roadmap item: `1.3.2` (legacy task label `1.3.3`). See `docs/roadmap.md` §1.3.2
 (line 114 at the reconciled revision). Requires roadmap item 1.3.1, which is
@@ -196,17 +198,12 @@ adds adapters, runtime input validation, a second proof kernel's lemmas, the
 proof acceptance scripts, and coordinate work, and re-estimates from the
 measured spike sizes (117 kernel lines and 298 proof lines).
 
-Budgets for this task:
+The following ceilings apply cumulatively across all three delivery layers
+(`EP-M1`, `EP-M2` to `EP-M4`, and `EP-M5` to `EP-M6`).
 
-- Code: at most 4,900 net lines and 60 files. Estimate: about 1,450 lines of
-  production source across 26 new or changed files; about 2,500 lines of tests,
-  steps, and features across 25 files; about 320 lines of hand-maintained Dafny
-  in 2 files; about 250 lines of proof acceptance scripts in 2 files.
-  Contingency is roughly 8%. This is larger than any earlier task, so delivery
-  is split into three stacked pull requests: `EP-M1`; `EP-M2` to `EP-M4`;
-  `EP-M5` and `EP-M6`.
+- Code: at most 5,600 net lines and 68 files under the revision 4 exception.
 - Configuration: at most 160 net lines and 10 files.
-- Documentation: at most 650 net lines and 12 files.
+- Documentation: at most 650 net lines and 13 files.
 
 Other triggers:
 
@@ -228,6 +225,66 @@ Other triggers:
 - `make test` wall time grows by more than 30 seconds over the `EP-M0`
   baseline: stop and tune property run counts before continuing.
 - A gate fails three times for the same root cause after fixes: escalate.
+
+### Documentation budget exception
+
+On 20 December 2026 the delivery review identified a required standalone
+migration guide. Under the user's budget authorization, increase the
+documentation ceiling by one file, from 12 to 13. Keep the 650 net line
+ceiling. Use the existing ADR, place all three index links in the existing
+contents file and link to the installed example instead of copying its program.
+The new guide covers only the step from 0.6.4 to the planned 0.6.5 release. The
+unreleased changelog already schedules the seed changes under 0.6.5. Keep the
+guide with that entry so consumers see migration advice at the first affected
+upgrade. A later 0.7.0 guide would miss that step. Inherited README changes and
+the removal of the withdrawn braces exception still count.
+
+### Code budget exception (revision 4)
+
+On 2026-12-20 the user authorized a higher ceiling after the `EP-M3`
+escalation. The previous allowance of 4,900 net lines and 60 files left only 10
+lines and two files at `fdae8ed`. The required HTTP feature, step definitions
+and extracted example handlers alone need three new files. The working draft
+briefly reached 4,915 lines while documenting the public API. The committed
+milestone stayed below the old ceiling.
+
+The revised ceiling adds 700 lines and eight files. At `fdae8ed` that leaves
+710 lines and ten files. Reserve up to 450 lines and six files for the HTTP and
+packed-package examples, handler extraction and URL-test migration. Keep the
+remaining 260 lines and four files for verification and review repairs. These
+are planning estimates within a single hard code ceiling. The documentation
+file allowance above also applies. All other ceilings, proof obligations,
+property run counts and gates stand.
+
+| Area at `fdae8ed`                     | Net lines | Files |
+| ------------------------------------- | --------: | ----: |
+| Production source                     | 2,011     | 24    |
+| Tests and support                     | 2,106     | 27    |
+| Scripts                               | 421       | 3     |
+| Proofs including generated companions | 352       | 4     |
+| Total                                 | 4,890     | 58    |
+
+The comparison starts at `8966d6d`, the merge base with `origin/main`. It
+includes 158 lines in six test files inherited from the launcher branch. The
+same code categories measured against `c2a24a2` alone give 4,732 lines in 52
+files. Use the main-based total for enforcement. Before each commit, stage the
+candidate, run `git diff --cached --numstat` against the merge base and apply
+the exclusions above. Recount after any change of base.
+
+Steps taken to control size during `EP-M3`:
+
+- Shared account, repository, ref and numbered coordinates across handle
+  types. Derived the frozen handle factory from the same field map. This
+  removed repeated field declarations while retaining public TypeDoc coverage.
+- Consolidated scenario setup and grouped invalid calls around one seeded
+  repository. The named regression suite fell from 347 to 199 lines.
+- Replaced eight separate generated command helpers with a dispatch table
+  and shared selectors. Factored the corruption catalogue into named mutations
+  with expected diagnostics. The two test files shrank by 105 net lines in that
+  pass. Both independent oracles and the 200-run checks remain.
+- Reused the verified allocator and shared integer schema for both issue and
+  pull request planning. Kept all four proof mutations and the two 500-run
+  number properties. No proof target or validation gate was removed.
 
 ### Proof attempt exception
 
@@ -335,10 +392,52 @@ postcondition, and run all four negative controls.
   All four hosted checks passed on `0b80466` in PR 137. CodeRabbit accepted the
   ref proofs within their trust boundary in
   [assessment sc132-proof-0b80466-01](https://github.com/leynos/simulacat-core/pull/137#issuecomment-7877810905).
-- [ ] `EP-M2` Coordinate agreement, number allocation and its proof, and the
-  pure policy core.
-- [ ] `EP-M3` Scenario builder and actor headers.
-- [ ] `EP-M4` Behavioural, end-to-end, and migration acceptance.
+- [x] Integrated the allocator. Extracted explicit allocation into a separately
+  verified helper to meet the complexity limit. The slow batch verified 17 ref
+  and eight numbering obligations, including the append lemma. In isolated
+  copies of these production sources, regeneration rejected all four mutations
+  with failed postconditions. Changing the increment to two broke the bound and
+  successor guarantees, starting at one broke empty allocation, and deleting
+  either name check broke its respective error guarantee.
+- [x] `make prove` accepted both production files, all expected targets and
+  zero audit findings on each companion. For the 120-second false contract,
+  ordinary check printed `gen-check only` and exited zero. Adding `--slow`
+  produced one failed postcondition at `canary.dfy(10,21)` and exited one.
+  Replacing the guard's integer schema with a number schema in a scratch copy
+  failed both 500-run properties, shrinking to a stored pull request number of
+  1.5 and a single explicit request for 1.5.
+- [x] `EP-M2` Coordinate agreement, number allocation and its proof, and the
+  pure policy core. The first run passed 550 tests in 94.85 seconds. A late
+  check for an unseeded pull request endpoint required fresh validation.
+- [x] Published `d4134fc` in
+      [PR 163](https://github.com/leynos/simulacat-core/pull/163).
+  The final 554 tests passed in 91.96 seconds, including the review regressions
+  for inherited properties, shared login namespaces and padded coordinates.
+  Hosted proof, verification and CodeScene checks passed. CodeRabbit accepted
+  L2 and L3 within the stated assumptions.[^number-review]
+- [x] `EP-M3` Scenario builder and actor headers. Observed the missing public
+  export before implementation. Connected both collaboration planners to the
+  guarded allocator and verified the clock and Faker tripwires on generated
+  builds. The declaration build exposed an inaccessible symbol. Named the brand
+  interface and documented the emitted fields. All 579 tests then passed.
+  Review prompted an integer guard at the public allocator boundary, cause
+  preservation on callback failure and handling of late rejections. The final
+  local run for `93dba8b` passed 582 tests in 72.59 seconds. Hosted CodeScene
+  identified complexity in blob lookup, callback lifetime and the fork
+  regression. Extracted callback invocation and result checks, and simplified
+  the two coordinate lookups.
+- [x] (2026-12-20) Recorded the code budget exception and remeasured the
+  published `EP-M3` tree at `fdae8ed`. All 582 tests, both proof kernels and
+  all four hosted checks passed. The working tree was clean.
+- [x] `EP-M4` Behavioural, end-to-end, and migration acceptance. Extracted
+  handlers in `6aa4b45` after 582 tests and both proofs passed. The missing
+  example failed the inventory check before Cucumber could load. With that
+  registration restored, removing the new steps failed all 37 steps of the new
+  feature alone. Restoring them passed 93 focused tests including the migrated
+  URL checks. Reused the shared write steps and existing example contracts to
+  limit growth. At `db909aa` all 619 tests and the full local gates passed.
+  CodeRabbit CLI found no issues. The code total reached 5,092 net lines across
+  63 files.
 - [ ] `EP-M5` Verification closure.
 - [ ] `EP-M6` Documentation and delivery closure.
 
@@ -436,6 +535,11 @@ on the rebased tree with `zod` 4.6.7.
   repository.
 
 ## Decision log
+
+- `D19` (2026-12-20) Apply the user-authorized code budget exception to the
+  complete stack. Retain the comparison with the merge base on `main` so
+  inherited changes stay visible. The new ceiling covers the remaining
+  acceptance work and review repairs. Escalate again if it is exceeded.
 
 Current decisions only. Each is dated and remains in force unless a later entry
 here replaces it. Replaced decisions are in `Superseded history`.
@@ -659,9 +763,9 @@ normalizes a coordinate, so the stored spelling is the supplied spelling.
   repository exists.
 - Branch and tag names: 1 to 255 ASCII characters; one or more components
   from `[A-Za-z0-9._-]+` joined by single `/`; no component starts with `.` or
-  ends with `.lock`; no `..`; the name does not start with `-` or `refs/` and
-  is not `HEAD`. Compared exactly, because Git ref names are case-sensitive.
-  Branch and tag names share one name space per repository (§1).
+  ends with `.lock`; no `..`; no trailing dot. The name does not start with `-`
+  or `refs/` and is not `HEAD`. Compared exactly, because Git ref names are
+  case-sensitive. Branch and tag names share one name space per repository (§1).
 - Blob path: non-empty; no leading `/`; no leading or trailing character
   that `String.prototype.trim` would remove; no characters in U+0000 to U+001F
   or U+007F. Other Unicode is allowed and is compared by UTF-16 code unit
@@ -678,7 +782,9 @@ Schema agreement. `EP-M2` introduces one `coordinateString` fragment
 (`z.string().trim().min(1)`) in `src/store/entities/shared.ts` and applies it
 to the repository schema's `owner` and `name`, the branch schema's `owner`,
 `repo`, and `name`, and the blob schema's `owner` and `repo`, matching the
-schemas that already trim. Blob `path` is not trimmed.
+schemas that already trim. Blob `path` and repository `default_branch` retain
+their input spelling. The integrity check trims the latter only when resolving
+the branch key, preserving the existing seed schema under `C9`.
 
 Actor lookup. The header value is `user:<login>` with the seeded spelling. A
 header with a different case does not resolve and the request is anonymous;
@@ -1140,7 +1246,11 @@ generated testing, type tests.
   caller's handle container is not.
 - A caught failing call followed by further calls yields a state deeply
   equal to the same sequence without the failing call (generated over the
-  `INV-2` model, with failures of every code).
+  `INV-2` model for all five recoverable operation codes). A branch rejects an
+  invalid derived Git identity with `invalid-input` before advancing state.
+  Aggregate `schema` failures abort publication. The `composition` boundary
+  covers callback failure, asynchronous results and calls after closure.
+  Neither boundary permits another operation on the same live composer.
 - A retained composer, a call deferred with `queueMicrotask` from inside
   the callback, and a thenable return each fail with `composition`.
 - Type tests (`tests/fixture-scenario.test-d.ts`): an organization handle is
@@ -1866,6 +1976,8 @@ zero errors. Both records were complete and included all expected targets. The
 first delivery layer ships the ref kernel. The second layer integrates the
 allocator and repeats the checks against production.
 
+[^number-review]: <https://github.com/leynos/simulacat-core/pull/163#issuecomment-7878467996>
+
 ## Superseded history
 
 Nothing in this section is a requirement. Each entry records what an earlier
@@ -1925,6 +2037,12 @@ revision said and where its replacement is.
 2026-11-15, initial draft, then revision 1 after the community-of-experts
 review. See `Superseded history` for what those revisions held that has since
 changed.
+
+2026-12-20, revision 4:
+
+- Raise the cumulative code ceiling from 4,900 lines in 60 files to 5,600
+  lines in 68 files. Record measured usage, reductions, remaining capacity and
+  the comparison base in the code budget exception.
 
 2026-12-20, revision 3:
 

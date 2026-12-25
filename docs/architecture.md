@@ -60,6 +60,15 @@ state store, then exposes that state through REST and GraphQL surfaces.
   no transport dependencies. The maintained companions in `proofs/` and
   isolated compiler in `tools/prove/` form the
   [LemmaScript and Dafny proof boundary](adrs/adr-0004-lemmascript-proof-boundary.md).
+- `src/store/entities/numbering.ts` supplies `allocateNumber`, the shared
+  issue and pull request allocator. `make prove` verifies this kernel and the
+  ref kernel. Future create actions can reuse both.
+- `src/fixtures/` exposes `buildFixtureScenario`. Its private transaction
+  calls pure planners in `plan-accounts.ts`, `plan-repositories.ts`,
+  `plan-git.ts` and `plan-collaboration.ts`. After conversion, `integrity.ts`
+  validates relationships. `actor-headers.ts` maps handles to actor selections.
+  The module does not start a server or call HTTP adapters. The simulator owns
+  the runtime store.
 - `src/store/builders.ts`
   Provides public fixture builders backed by the same schemas used for seeded
   state.

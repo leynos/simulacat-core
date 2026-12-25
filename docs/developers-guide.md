@@ -674,6 +674,54 @@ make prove
 The verifier covers string policy under JavaScript UTF-16 semantics. Run
 `make test` to check the schema and both transports.
 
+## Maintaining fixture scenarios
+
+The composer in `src/fixtures/` parses each operation before asking a pure
+planner for a candidate state. It publishes only a successful plan. Once the
+callback exits, the composer closes, parses the resulting input, converts it
+and checks every relationship. Keep HTTP adapters and runtime actions outside
+this module.
+
+When adding an entity kind, define its input schema and handle, implement a
+planner and wire it into the transaction. Update the production integrity check
+and the independent test oracle in `tests/support/fixture-integrity-oracle.ts`.
+Add generated calls, a corruption that each oracle must reject, type checks and
+a public read through the simulator. Use the shared property seed for
+reproducibility.
+
+The issue and pull request planners both call `allocateRepositoryNumber` to
+collect numbers from both tables and reject invalid integers. The
+`allocateNumber` kernel in `src/store/entities/numbering.ts` finds the
+successor of the maximum or checks an explicit request. Both kernels run under
+the [same proof gate](#verifying-ref-policy). The `--slow` flag matters because
+a larger manifest timeout can otherwise select generation checks alone. The
+proofs cover the translated kernels. Schema validation, projection to integers,
+the composer, generated code translation and server behaviour remain outside
+those theorems.
+
+After changing a kernel, regenerate from the repository root. For example, to
+update the allocator, run the following commands.
+
+```bash
+(cd tools/prove && bun install --frozen-lockfile --ignore-scripts)
+tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/numbering.ts
+```
+
+Review the merged proof and its generated ancestor `numbering.dfy.gen`
+together. Resolve conflicts in the maintained proof, retain its obligations,
+and update `proofs/expected-targets.json` when targets change. Resolve recovery
+files, then stage the reviewed baseline and check for drift.
+
+```bash
+git add proofs/src/store/entities/numbering.dfy{,.gen} proofs/expected-targets.json
+make prove
+```
+
+Repeat the mutation controls in the
+[ExecPlan](execplans/1-3-2-actor-aware-fixture-builders.md) on scratch copies.
+See [ADR 0004](adrs/adr-0004-lemmascript-proof-boundary.md) for the trust
+boundary.
+
 ## Regenerating bundled assets
 
 ### GraphQL resolver types

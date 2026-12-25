@@ -97,11 +97,12 @@ export function convertRepositoryToGraphql(
 ): GraphQLData['Repository'] {
   const defaultBranchName = repo.default_branch;
   const state = simulationStore.store.getState();
-  const seededDefaultRef = simulationStore.selectors.getRef(state, {
-    owner: repo.owner,
-    repo: repo.name,
-    qualifiedName: defaultBranchName
-  });
+  // Legacy refs may contain significant spaces, even alongside a trimmed key.
+  const lookupDefault = (qualifiedName: string) =>
+    simulationStore.selectors.getRef(state, {owner: repo.owner, repo: repo.name, qualifiedName});
+  const trimmed = defaultBranchName.trim();
+  const seededDefaultRef =
+    lookupDefault(defaultBranchName) ?? (trimmed === defaultBranchName ? undefined : lookupDefault(trimmed));
   const defaultBranchId =
     seededDefaultRef?.node_id ??
     Buffer.from(`Branch:${branchStoreKey({owner: repo.owner, repo: repo.name, name: defaultBranchName})}`).toString(
