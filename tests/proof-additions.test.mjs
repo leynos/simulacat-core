@@ -60,6 +60,11 @@ it('preserves a balanced comment inserted before a generated blank line', () => 
 });
 
 it('rejects split set comparisons after a specification keyword', () => {
+  for (const clause of ['requires', 'ensures']) {
+    const pair = `lemma L() ${clause} |{0}| == |{1}|`;
+    expect(() => assertAllowedAdditions(pair)).toThrow('bodyless');
+    expect(() => assertAllowedAdditions(`${pair} {}`)).not.toThrow();
+  }
   for (const display of ['{0}', '{}', '{\n0\n}']) {
     const lemma = `lemma Missing()\n  ensures\n    ${display}\n    == {1}`;
     expect(() => assertAllowedAdditions(lemma)).toThrow('bodyless');
@@ -123,10 +128,11 @@ it('rejects forbidden constructs in code but permits them in comments', () => {
   }
 });
 
-it('separates declarations even on one line or inside a module', () => {
+it('rejects bodyless declarations in compact modules and disjunctions', () => {
   for (const text of [
     'lemma Missing() ensures false lemma Present() {}',
-    'module M { lemma Missing() ensures false }'
+    'module M { lemma Missing() ensures false }',
+    'lemma Missing() ensures true || {0} == {1}'
   ]) {
     expect(() => assertAllowedAdditions(text)).toThrow('bodyless');
     expect(() => assertAllowedAdditions(`// generated\n${text}`, '// generated')).toThrow('bodyless');
