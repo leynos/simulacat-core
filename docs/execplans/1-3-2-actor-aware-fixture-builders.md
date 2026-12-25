@@ -2209,21 +2209,25 @@ under the original CPU settings.
 
 On 25 December, the root advisory exception expired. Prerequisite #171 removed
 both root exceptions by upgrading minimatch and adapting TypeDoc. The three
-feature layers replayed without conflicts above `dfa4569`. Measure the feature
+feature layers replayed without conflicts above `798fe2c`. Measure the feature
 against that prerequisite to exclude its independent tool changes. The isolated
 proof workspace still reports its own advisories.
 
 The scanner now checks compact declarations separately, ignores parameter
 defaults and distinguishes closing cardinality bars from pending operators.
 Replacing the line-based helpers saved 21 lines, offsetting 20 regression test
-lines without reducing proof coverage. The ref layer passed 656 tests in 93.05
-seconds and composition passed 766 in 96.22 seconds. The verifier checked 17
-ref and eight numbering declarations with zero audit findings.
+lines without reducing proof coverage. A subsequent comparison of two
+cardinalities exposed a second false acceptance. Counting paired bars apart
+from disjunction and simplifying the delimiter lookup saved two further
+implementation lines. Six net test lines cover preconditions, postconditions
+and disjunction, using the existing cases. The ref layer passed 657 tests in
+93.50 seconds and composition passed 767 in 96.14 seconds. The verifier checked
+17 ref and eight numbering declarations with zero audit findings.
 
-The total is 5,596 net code lines in 62 files, leaving four lines and six files
-under the approved exception. Configuration uses 82 net lines in seven files,
-and documentation uses 478 net lines in 12 files. The largest changed code file
-is 362 lines.
+The total is 5,600 net code lines in 62 files. This uses the full approved line
+allowance and leaves six files under the revised ceiling. Configuration uses 82
+net lines in seven files, and documentation uses 478 net lines in 12 files. The
+largest changed code file is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
