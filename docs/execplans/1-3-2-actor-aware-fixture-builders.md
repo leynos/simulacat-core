@@ -2201,16 +2201,29 @@ property counters kept all seven generated classes and offset most of the new
 checks. The 0.7.0 guide covers direct upgrades from 0.6.4 alongside the 0.6.5
 guide.
 
-The final replay onto `9be944a` incorporated the Concordat language metadata.
-The same reply-invariant test timed out on clean main and the candidate under
+The replay onto `9be944a` incorporated the Concordat language metadata. The
+same reply-invariant test timed out on clean main and the candidate under
 contention. No timeout or property count changed. The ref layer then passed 652
 tests in 125.82 seconds and composition passed 762 tests in 112.367 seconds
 under the original CPU settings.
 
-The total is 5,597 net code lines in 62 files, leaving three lines and six
-files under the approved exception. Configuration uses 82 net lines in seven
-files, and documentation uses 478 net lines in 12 files. The largest changed
-code file is 362 lines.
+On 25 December, the root advisory exception expired. Prerequisite #171 removed
+both root exceptions by upgrading minimatch and adapting TypeDoc. The three
+feature layers replayed without conflicts above `dfa4569`. Measure the feature
+against that prerequisite to exclude its independent tool changes. The isolated
+proof workspace still reports its own advisories.
+
+The scanner now checks compact declarations separately, ignores parameter
+defaults and distinguishes closing cardinality bars from pending operators.
+Replacing the line-based helpers saved 21 lines, offsetting 20 regression test
+lines without reducing proof coverage. The ref layer passed 656 tests in 93.05
+seconds and composition passed 766 in 96.22 seconds. The verifier checked 17
+ref and eight numbering declarations with zero audit findings.
+
+The total is 5,596 net code lines in 62 files, leaving four lines and six files
+under the approved exception. Configuration uses 82 net lines in seven files,
+and documentation uses 478 net lines in 12 files. The largest changed code file
+is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
