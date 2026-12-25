@@ -1,8 +1,13 @@
 /** @file Small REST payload builders shared by the OpenAPI handlers. */
 import {blobStoreKey, type GitHubBlob} from '../store/entities.ts';
+import {refLookupNameFromRestPath} from '../store/entities/ref-name.ts';
 
-/** Removes GitHub's REST ref namespace prefix before store lookup. */
-export const normalizeGitRefPath = (ref: string) => ref.replace(/^(heads|tags)\//, '');
+/** Resolves a GitHub REST ref path to its store-facing name. */
+export const normalizeGitRefPath = (ref: string) => {
+  const result = refLookupNameFromRestPath(ref);
+  // An empty name cannot exist in the store, so the existing lookup returns 404.
+  return result.tag === 'found' ? result.qualifiedName : '';
+};
 
 /**
  * Converts a stored blob into GitHub's base64 content response shape.

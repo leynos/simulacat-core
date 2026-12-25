@@ -1,0 +1,14 @@
+{
+  "src/store/entities/ref-name.ts": [
+    "LookupAgreement",
+    "NormalizeIdempotent",
+    "NormalizeIdentity",
+    "PrefixFacts",
+    "Witnesses",
+    "namedRef",
+    "normalizeRefName",
+    "normalizeRefName_ensures",
+    "refLookupNameFromRestPath",
+    "refLookupNameFromRestPath_ensures"
+  ]
+}

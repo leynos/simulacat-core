@@ -5,8 +5,17 @@
 - [#166](https://github.com/leynos/simulacat-core/pull/166) Add opt-in issue
   comments, review replies, redacted observations and simulated write failures.
   See the [migration guide](docs/v0-7-0-migration-guide.md).
+- Upgrading directly from 0.6.4 also includes the 0.6.5 seeded ref changes.
+  See
+  [migrating seeded refs](docs/v0-7-0-migration-guide.md#migrate-seeded-refs).
 
 ## \[0.6.5]
+
+### Ref migration
+
+- A full branch or tag ref now resolves under its short key. Remove nested
+  prefixes and rename colliding branches and tags. See the
+  [migration guide](docs/users-guide.md#migrating-seeded-refs).
 
 ### Enhancements for [0.6.5]
 

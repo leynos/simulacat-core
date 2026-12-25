@@ -637,6 +637,43 @@ as needed. Run `make test`, the required code gates, and documentation checks.
 [cleanup]: ../tests/support/documented-example-cleanup.ts
 [oracle]: ../tests/support/documented-example-observations.ts
 
+## Verifying ref policy
+
+The schema and readers share `src/store/entities/ref-name.ts`. The schema uses
+`normalizeRefName`, GraphQL uses `refLookupName` and the REST adapters pass a
+decoded string to `refLookupNameFromRestPath`. The kernel has no transport
+dependencies. Its REST spelling rule is part of the lookup agreement theorem.
+Keep HTTP decoding and status mapping in the readers.
+
+The CI `prove` job runs `make prove` and reports isolated tool advisories with
+`bun run report:audit` in `tools/prove`. The advisory report is non-blocking.
+
+Use Node, .NET 8 and Dafny 4.11.0 for `make prove`. This gate installs
+LemmaScript 0.6.23 in `tools/prove` from its frozen lockfile. It rejects a
+false postcondition, invokes slow verification and checks fresh results against
+`proofs/expected-targets.json`. To regenerate the ref companion after changing
+the kernel, run these commands from the repository root.
+
+```bash
+(cd tools/prove && bun install --frozen-lockfile --ignore-scripts)
+tools/prove/node_modules/.bin/lsc regen --backend=dafny src/store/entities/ref-name.ts
+```
+
+LemmaScript generates `proofs/src/store/entities/ref-name.dfy.gen` as the merge
+ancestor. It omits the TypeScript module documentation. Keep that file
+unchanged and maintain the proof description in `ref-name.dfy`. Review the
+generated ancestor and maintained proof together. Resolve any recovery files
+before staging the reviewed pair. The gate rejects unstaged proof changes so
+that regeneration cannot silently change the baseline.
+
+```bash
+git add proofs/src/store/entities/ref-name.dfy{,.gen}
+make prove
+```
+
+The verifier covers string policy under JavaScript UTF-16 semantics. Run
+`make test` to check the schema and both transports.
+
 ## Regenerating bundled assets
 
 ### GraphQL resolver types
