@@ -1325,9 +1325,10 @@ Reference implementation (evidence read on 2026-12-26; nothing is on `main`
 
 - #137: `tools/prove/package.json` and `tools/prove/bun.lock` (LemmaScript
   exactly `0.6.23`, isolated from the root manifests, installed with
-  `bun install --frozen-lockfile --ignore-scripts`); host Dafny 4.11.0, .NET 8,
-  and Node (CI provisions them; `scripts/prove.mjs` enforces only the
-  LemmaScript and Dafny versions); `lemmascript.json` (`proof-dir` `proofs`,
+  `bun install --frozen-lockfile --ignore-scripts`); host tools Dafny 4.11.0,
+  .NET 8, Node `20 || >=22`, and Bun 1.3.11, all four provisioned by CI, of
+  which `scripts/prove.mjs` checks only the LemmaScript `0.6.23` and Dafny
+  `4.11.0` versions; `lemmascript.json` (`proof-dir` `proofs`,
   `string-semantics` `javascript-utf16`, `dafny-library` `local`);
   `LemmaScript-files.txt` cross-checked with `proofs/expected-targets.json`;
   `make prove` → `scripts/prove.mjs` (version checks, false-postcondition
@@ -1361,13 +1362,18 @@ Contract as consumed by this plan:
   do not call `make prove`.
 - CI: `make prove` verifies every suite on every pull request and push to
   `main`, never a selection. `make prove-controls` runs by affected paths
-  derived from the manifest and registry: any change to shared tooling,
-  configuration, discovery, the `Makefile`, or the CI workflow runs every
-  control, and a change to one suite's sources or companions runs that suite's
-  controls; if the comparison is inconclusive, every control runs. A weekly
-  scheduled and manually dispatchable run executes both. Only tool downloads
-  may be cached, never proof results. A local run is developer feedback;
-  acceptance evidence is a green `prove` job on the candidate head.
+  derived from the manifest and registry by a selection script, not a
+  handwritten list. A change to any shared path runs every control:
+  `tools/prove/**`, `scripts/prove*`, `scripts/check-proof-results.mjs`,
+  `scripts/proof-additions.mjs`, `lemmascript.json`, `LemmaScript-files.txt`,
+  `proofs/expected-targets.json`, `proofs/controls.json`, the `Makefile`,
+  `tests/proof-suites.test.mjs`, the selection script itself, and the CI
+  workflow. A change to one suite's manifest sources or `proofs/` companions
+  runs that suite's controls. If the changed-file comparison is unavailable or
+  inconclusive, every control runs. `make prove` itself is never selected. A
+  weekly scheduled and manually dispatchable run executes both. Only tool
+  downloads may be cached, never proof results. A local run is developer
+  feedback; acceptance evidence is a green `prove` job on the candidate head.
 - Shared additions, in one separate prerequisite PR after #163 reaches `main`
   (author: `M2`): `S1` the discovery guard `tests/proof-suites.test.mjs` in
   `make test`; `S2` `proofs/controls.json` with declared obligation families and
@@ -1423,8 +1429,10 @@ both planning PRs):
   `html-escape.ts`: `DecodeEscapeAppend`, `DecodeUnitPrefix`, `EscapeSpec`,
   `EscapeSpecNoRawSpecials`, `EscapeSpecSnoc`, `EscapeUnitNoRawSpecials`,
   `decodeEntities`, `escapeHtml`.
-- Obligation families: `html-escape.ts`: `no-raw-specials` (`escapeHtml`
-  output contains no raw `<`, `>`, `"`, or `'`) and `round-trip`
+- Obligation families, declared per source in `proofs/controls.json`, with
+  each control entry naming its family (S1 requires at least one control per
+  declared family): `html-escape.ts`: `no-raw-specials` (`escapeHtml` output
+  contains no raw `<`, `>`, `"`, or `'`) and `round-trip`
   (`decodeEntities(escapeHtml(s)) === s`). `body-selection.ts`:
   `first-acceptable-or-raw` (the representation of the first token that has a
   representation and is not refused, else `raw`).
@@ -1474,9 +1482,9 @@ met when, on a candidate that contains all three suites:
    numbering, label, and representation sources as discovered, with each
    owner's controls present. It fails if a manifest line or expected-target
    entry is deleted, if the last control of a source or of a declared
-   obligation family is deleted, or if an orphan `proofs/**/*.dfy` is added.
-   Removing a family declaration is a visible registry change for review, not
-   detected automatically.
+   obligation family is deleted, or if an orphan `proofs/**/*.dfy` is added. It
+   does not detect removing a family declaration (a visible registry change for
+   review) or removing a redundant extra control within a family.
 2. `make prove` passes, and its reconciliation names every suite's targets.
 3. `make prove-controls` reports, for each suite separately, a non-zero `lsc`
    exit with the expected target failed. For this plan, that is `C1` to `C5`.
