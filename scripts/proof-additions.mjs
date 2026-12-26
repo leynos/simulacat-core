@@ -25,7 +25,7 @@ function executableText(source) {
     text += source.slice(cursor, match.index);
     if (['@"', '"'].includes(match[0])) throw new Error('Unclosed string in proof additions.');
     if (match[0] === '/*') token.lastIndex = afterComment(source, match.index);
-    text += ' ';
+    text += match[0].startsWith('/') ? ' ' : ' 0 ';
     cursor = token.lastIndex;
   }
   return text + source.slice(cursor);
@@ -68,7 +68,7 @@ function endsExpression(before) {
     const bars = before.replaceAll('||', '').split('|').length - 1;
     return !before.endsWith('||') && bars % 2 === 0;
   }
-  return !/(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else)|[=<>!+*(&|,:%{/-])$/.test(before);
+  return !/(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else|multiset)|[=<>!+*(&|,:%{/-])$/.test(before);
 }
 
 /** Rejects block comments spanning generated obligations by scanning each added run separately. */

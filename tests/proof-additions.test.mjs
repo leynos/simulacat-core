@@ -60,11 +60,6 @@ it('preserves a balanced comment inserted before a generated blank line', () => 
 });
 
 it('rejects split set comparisons after a specification keyword', () => {
-  for (const clause of ['requires', 'ensures']) {
-    const pair = `lemma L() ${clause} |{0}| == |{1}|`;
-    expect(() => assertAllowedAdditions(pair)).toThrow('bodyless');
-    expect(() => assertAllowedAdditions(`${pair} {}`)).not.toThrow();
-  }
   for (const display of ['{0}', '{}', '{\n0\n}']) {
     const lemma = `lemma Missing()\n  ensures\n    ${display}\n    == {1}`;
     expect(() => assertAllowedAdditions(lemma)).toThrow('bodyless');
@@ -84,16 +79,9 @@ it('separates generic return types from unfinished membership conditions', () =>
 });
 
 it('requires bodies across modifier-led declaration boundaries', () => {
-  for (const prefix of [
-    'opaque function',
-    'ghost function',
-    'ghost predicate',
-    'static lemma',
-    'least lemma',
-    'greatest predicate',
-    'twostate lemma',
-    'static ghost method'
-  ]) {
+  const expressions = ['opaque function', 'ghost function', 'ghost predicate', 'greatest predicate'];
+  const statements = ['least lemma', 'static lemma', 'twostate lemma', 'static ghost method'];
+  for (const prefix of [...expressions, ...statements]) {
     const signature = `${prefix} Missing()`;
     expect(() => assertAllowedAdditions(`${signature} ensures false`)).toThrow('bodyless');
     expect(() => assertAllowedAdditions(`lemma Previous()\n${signature} {}`)).toThrow('bodyless');
@@ -147,4 +135,16 @@ it('ignores parameter defaults and accepts complete cardinalities', () => {
   }
   for (const size of ['|s|', '(|s|)'])
     expect(() => assertAllowedAdditions(`lemma Length(s: seq<int>)\n ensures 0 <= ${size}\n{}`)).not.toThrow();
+});
+
+it('distinguishes literal, cardinality and multiset operands from bodies', () => {
+  for (const expression of ['"x" == "x"', "'x' == 'x'", 'multiset{0} == multiset{1}', '|{0}| == |{1}|']) {
+    for (const clause of ['requires', 'ensures']) {
+      for (const generated of [undefined, '// generated']) {
+        const source = `${generated ?? ''}\nlemma Compare() ${clause} ${expression}`;
+        expect(() => assertAllowedAdditions(source, generated)).toThrow('bodyless');
+        expect(() => assertAllowedAdditions(`${source} {}`, generated)).not.toThrow();
+      }
+    }
+  }
 });

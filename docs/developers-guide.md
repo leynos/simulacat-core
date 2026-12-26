@@ -648,11 +648,11 @@ Keep HTTP decoding and status mapping in the readers.
 The CI `prove` job runs `make prove` and reports isolated tool advisories with
 `bun run report:audit` in `tools/prove`. The advisory report is non-blocking.
 
-Use Node, .NET 8 and Dafny 4.11.0 for `make prove`. This gate installs
-LemmaScript 0.6.23 in `tools/prove` from its frozen lockfile. It rejects a
-false postcondition, invokes slow verification and checks fresh results against
-`proofs/expected-targets.json`. To regenerate the ref companion after changing
-the kernel, run these commands from the repository root.
+Use Bun 1.3.11, Node, .NET 8 and Dafny 4.11.0 for `make prove`. This gate
+installs LemmaScript 0.6.23 in `tools/prove` from its frozen lockfile. It
+rejects a false postcondition, invokes slow verification and checks fresh
+results against `proofs/expected-targets.json`. To regenerate the ref companion
+after changing the kernel, run these commands from the repository root.
 
 ```bash
 (cd tools/prove && bun install --frozen-lockfile --ignore-scripts)
