@@ -621,6 +621,9 @@ clients. Each simulator instance keeps its own comments and consumes its own
 fault rules. Use synthetic bearer tokens whose mapped login exists in the
 seeded users. `onRequest` receives a bounded set of fields suitable for test
 assertions. Use `createRequestLog(100)` to retain the newest 100 events.
+Requests to `/graphql` carry the fixed route label `/graphql`. The event omits
+the query string, operation name and variables. Unrelated paths such as
+`/private/graphql` retain the `/unmapped` label.
 
 <!-- tested-example: simulate-review-reply -->
 ```typescript

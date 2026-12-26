@@ -3,7 +3,7 @@
  *
  * The protected-requests middleware installs this observer for both parser
  * failures and successful requests. Only shared comment route templates,
- * /health and /user receive named labels. Other paths become /unmapped so
+ * /health, /graphql and /user receive named labels. Other paths become /unmapped so
  * a bounded log can expose retry history without disclosing input paths.
  */
 import type {RequestHandler, Response} from 'express';
@@ -27,7 +27,7 @@ const publicTemplates = z.enum(Object.values(commentRoutes));
 function observationRoute(path: string, response: ObservedResponse, apiRoot: string): string {
   const template = publicTemplates.safeParse(response[routeKey]);
   if (template.success) return template.data;
-  if (path === '/health') return path;
+  if (path === '/health' || path === '/graphql') return path;
   if (path === '/user' || path === `${apiRoot}/user`) return '/user';
   return '/unmapped';
 }
