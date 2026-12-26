@@ -340,8 +340,10 @@ Budget rationale is in `Context and orientation` §Budget survey.
   realigned with v3 names, obligation families, acceptance test, and maintainer
   decisions `M1` to `M7`. Branch rebased onto `main` `9be944a`, dropping the
   redundant #138 base.
-- [ ] Three-way agreement on the shared proof infrastructure recorded in
-  §Shared proof infrastructure and in PRs #136 and #139.
+- [x] (2026-12-26 21:55Z) Three-way agreement on the shared proof
+  infrastructure complete: the 1.5.1 lead applied `K1` to `K4` (#136 `2e529cc`)
+  and recorded the agreement (#136 `8f1003c`); this plan's section and PR #139
+  marked agreed. Maintainer decisions `M1` to `M7` remain open.
 - [ ] Plan approved by the user (including D3, D4, D14).
 - [ ] `EP-M0` Contract harness, manifest, and red baseline.
 - [ ] `EP-M1` Account and repository representations; repository lookup.
@@ -1281,18 +1283,18 @@ obligation; it is not correspondence evidence for the proved functions.
 
 ### Shared proof infrastructure (cross-plan agreement)
 
-Status: PROVISIONAL, pending the lead's application of corrections `K1` to `K4`
-below and confirmation of the final text by all three parties. The
-authoritative text of the shared contract is §Shared formal verification
-contract in the [1.5.1 plan][plan-1-5-1-contract] (contract v3, pushed to #136
-at `600f56c` on 2026-12-26). The 1.5.1 planning agent led the coordination; the
-1.3.2 implementation agent, the authority on what stack #172 implements, agreed
-to v3 with corrections that the lead has applied. This plan agreed to v3 on
-2026-12-26, subject to `K1` to `K4`. This section restates the contract as this
-plan consumes it and records this suite's specifics; where the two texts
-differ, the 1.5.1 text governs and this section is corrected. The agreement
-covers infrastructure and sequencing only. It approves no plan and ratifies no
-architecture; maintainer decisions `M1` to `M7` remain open.
+Status: AGREED on 2026-12-26. The authoritative text of the shared contract is
+§Shared formal verification contract in the [1.5.1 plan][plan-1-5-1-contract]
+(contract v3; three-way agreement recorded at #136 `8f1003c`). The 1.5.1
+planning agent led the coordination; the 1.3.2 implementation agent, the
+authority on what stack #172 implements, agreed to v3 with three corrections;
+this plan agreed to v3 with corrections `K1` to `K4`. All corrections are
+applied in the 1.5.1 text, and this plan reviewed the result at `2e529cc` and
+`8f1003c`. This section restates the contract as this plan consumes it and
+records this suite's specifics; where the two texts differ, the 1.5.1 text
+governs and this section is corrected. The agreement covers infrastructure and
+sequencing only. It approves no plan and ratifies no architecture; maintainer
+decisions `M1` to `M7` remain open.
 
 Reciprocal links:
 
@@ -1390,7 +1392,8 @@ is adopted and strengthened to one per declared obligation family; `R4` (run
 controls when shared infrastructure changes) is adopted with a wider path list.
 This plan adopts v3's names `controls`, `prove-controls`, and `prove-file`.
 
-Corrections sent to the lead on 2026-12-26, against v3 at `600f56c`:
+Corrections sent to the lead on 2026-12-26, against v3 at `600f56c`, all
+applied at `2e529cc`:
 
 - `K1` (factual): the ownership table cites "1.4.2's 54-row exhaustive table"
   as correspondence for this suite. That table discharges INV-pr-lifecycle, a
@@ -2306,3 +2309,8 @@ Dependencies:
   The branch was rebased onto `main` `9be944a`, whose `typos.toml` equals the
   #138 refresh, so #138 is no longer this plan's base; the tolerance comparison
   base becomes the `main` commit at the start of `EP-M0`.
+- 2026-12-26: Mirrored the 1.3.2 implementation agent's three corrections
+  (provisioned host tools versus runner-checked versions, the explicit shared
+  path list with an all-controls fallback, and the narrowed acceptance-test
+  claims), reviewed #136 at `2e529cc` and `8f1003c`, and marked the shared
+  proof agreement complete.
