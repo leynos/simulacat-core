@@ -625,6 +625,9 @@ Requests to `/graphql` carry the fixed route label `/graphql`. The event omits
 the query string, operation name and variables. Unrelated paths such as
 `/private/graphql` retain the `/unmapped` label.
 
+GraphQL accepts both `application/vnd.github+json` and the versioned
+`application/vnd.github.v3+json` media type for JSON results.
+
 <!-- tested-example: simulate-review-reply -->
 ```typescript
 import {createRequestLog, simulation} from 'simulacat-core';

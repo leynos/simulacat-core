@@ -150,7 +150,7 @@ it('counts GraphQL requests without disclosing queries or matching unrelated pat
     const origin = `http://localhost:${server.port}`;
     const response = await fetch(`${origin}/graphql?trace=private`, {
       method: 'POST',
-      headers: {'content-type': 'application/json'},
+      headers: {'content-type': 'application/json', accept: 'application/vnd.github+json'},
       body: JSON.stringify({query: 'query PrivateProbe { __typename }'})
     });
     expect(await response.json()).toEqual({data: {__typename: 'Query'}});
