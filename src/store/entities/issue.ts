@@ -1,4 +1,5 @@
 /** @file GitHub issue fixture schema and canonical issue keys. */
+import {labelSchema} from './label.ts';
 import {z} from 'zod';
 import {ENTITY_ID_OFFSETS} from '../entity-id-offsets.ts';
 import {defaultTimestamp} from './defaults.ts';
@@ -65,6 +66,8 @@ export const githubIssueSchema = z
     title: z.string().trim().min(1),
     /** Issue body text, in Markdown. */
     body: z.string().optional().default(''),
+    /** Labels attached to this fixture, in connection order. */
+    labels: z.array(labelSchema).optional(),
     user: z
       .object({
         /** Username of the account that opened the issue. */

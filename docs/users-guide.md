@@ -741,3 +741,18 @@ request. Turn off `DEBUG` tracing for `router`, its route and layer loggers,
 importing Core. Protected simulations reject these settings at startup. Keep
 tracing disabled throughout the listener's lifetime. Core leaves unrelated
 loggers and other servers' settings unchanged.
+
+## Read repository activity over GraphQL
+
+Seed issues and pull requests with numeric `id`, `user.login`, and optional
+`labels` such as `[{"name": "bug"}]`. The GraphQL connections expose
+`databaseId`, `author.login`, and label nodes. Ordering by `UPDATED_AT` sorts
+before pagination and preserves fixture order on ties. Use explicit unique IDs
+and ISO 8601 timestamps when testing incremental imports.
+
+A ref's commit target supports `history` over seeded parent links. Each SHA
+appears once, newest committer timestamp first. Missing parents end that
+ancestry path. The inclusive `since` and `until` bounds and exact file or
+directory `path` filter apply before Relay pagination. Seed top-level `files`
+entries such as `[{"filename": "docs/guide.md"}]` for path queries. The
+simulator does not infer file changes from trees or follow renames.

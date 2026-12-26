@@ -3,6 +3,7 @@
  */
 // biome-ignore-all lint/complexity/noExcessiveCognitiveComplexity: Baseline converter predates the new complexity gate.
 // biome-ignore-all lint/complexity/noExcessiveLinesPerFunction: Baseline converter predates the new length gate.
+import {orderActivity, type ActivityArgs} from '../activity.ts';
 import type {PageArgs} from '../relay.ts';
 import {applyRelayPagination} from '../relay.ts';
 import {
@@ -60,11 +61,13 @@ interface ConversionContext {
  */
 function paginateRepoItems<K extends 'Issue' | 'PullRequest'>(
   items: DataSchemas[K][],
-  pageArgs: PageArgs,
+  pageArgs: ActivityArgs,
   typeName: K,
   context: ConversionContext
 ) {
-  return applyRelayPagination(items, pageArgs, (item) => context.toGraphql(context.simulationStore, typeName, item));
+  return applyRelayPagination(orderActivity(items, pageArgs), pageArgs, (item) =>
+    context.toGraphql(context.simulationStore, typeName, item)
+  );
 }
 
 /**
@@ -174,7 +177,7 @@ export function convertRepositoryToGraphql(
       const item = simulationStore.selectors.getIssue(state, {owner: repo.owner, repo: repo.name, number});
       return resolveRepoItem(item, 'Issue', {simulationStore, toGraphql});
     },
-    issues(pageArgs: PageArgs) {
+    issues(pageArgs: ActivityArgs) {
       const items = simulationStore.selectors.listIssuesForRepository(state, {owner: repo.owner, repo: repo.name});
       return paginateRepoItems(items, pageArgs, 'Issue', {simulationStore, toGraphql});
     },
@@ -182,7 +185,7 @@ export function convertRepositoryToGraphql(
       const item = simulationStore.selectors.getPullRequest(state, {owner: repo.owner, repo: repo.name, number});
       return resolveRepoItem(item, 'PullRequest', {simulationStore, toGraphql});
     },
-    pullRequests(pageArgs: PageArgs) {
+    pullRequests(pageArgs: ActivityArgs) {
       const items = simulationStore.selectors.listPullRequestsForRepository(state, {
         owner: repo.owner,
         repo: repo.name

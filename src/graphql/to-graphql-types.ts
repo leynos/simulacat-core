@@ -5,7 +5,8 @@
  * types that the resolver conversion helpers compose before handing values to
  * the generated resolver contracts.
  */
-import type {PageArgs} from './relay.ts';
+import type {HistoryArgs, ActivityArgs} from './activity.ts';
+import type {Page, PageArgs} from './relay.ts';
 import type {ExtendedSimulationStore} from '../store/index.ts';
 import type {
   GitHubCommit,
@@ -107,9 +108,9 @@ export interface GraphQLData {
     ref: (args: {qualifiedName: string}) => GraphQLData['Ref'] | undefined;
     refs: (pageArgs: PageArgs & {refPrefix: string}) => RefConnectionType;
     issue: (args: {number: number}) => GraphQLData['Issue'] | undefined;
-    issues: (pageArgs: PageArgs) => IssueConnectionType;
+    issues: (pageArgs: ActivityArgs) => IssueConnectionType;
     pullRequest: (args: {number: number}) => GraphQLData['PullRequest'] | undefined;
-    pullRequests: (pageArgs: PageArgs) => PullRequestConnectionType;
+    pullRequests: (pageArgs: ActivityArgs) => PullRequestConnectionType;
     languages: (pageArgs: PageArgs) => LanguageConnectionType;
     repositoryTopics: (pageArgs: PageArgs) => RepositoryTopicConnectionType;
     visibility: RepositoryVisibility;
@@ -142,6 +143,7 @@ export interface GraphQLData {
   Commit: {
     __typename: 'Commit';
     id: string;
+    history: (args: HistoryArgs) => Page<GraphQLData['Commit']>;
     abbreviatedOid: string;
     oid: string;
     message: string;
@@ -158,6 +160,9 @@ export interface GraphQLData {
   };
   Issue: {
     __typename: 'Issue';
+    databaseId: number;
+    author: {__typename: 'User'; login: string};
+    labels: (args: PageArgs) => Page<{name: string}>;
     id: string;
     number: number;
     title: string;
@@ -175,6 +180,9 @@ export interface GraphQLData {
   };
   PullRequest: {
     __typename: 'PullRequest';
+    databaseId: number;
+    author: {__typename: 'User'; login: string};
+    labels: (args: PageArgs) => Page<{name: string}>;
     id: string;
     number: number;
     title: string;

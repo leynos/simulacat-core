@@ -25,6 +25,11 @@ const nonEmptyTrimmedString = (): z.ZodString => {
   return nonEmpty;
 };
 
+const fileSchema = z.object({
+  /** File path relative to the repository root. */
+  filename: nonEmptyTrimmedString()
+});
+
 const actorSchema = z
   .object({
     /** Display name of the person who authored or committed the change. */
@@ -99,6 +104,8 @@ export const githubCommitSchema = z
     html_url: z.string().optional(),
     /** Git commit object data, distinct from the REST-only fields above. */
     commit: commitObjectSchema,
+    /** Repository-relative paths touched by this commit for history filtering. */
+    files: z.array(fileSchema).optional(),
     /** Top-level REST parent commit references, taking precedence over `commit.parents`. */
     parents: z.array(parentCommitSchema).optional()
   })

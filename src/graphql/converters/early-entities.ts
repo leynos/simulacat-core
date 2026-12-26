@@ -1,4 +1,5 @@
 /** @file GraphQL converters for the early repository-owned entity slices. */
+import {activityFields, commitHistory} from '../activity.ts';
 import {IssueState, PullRequestState} from '../../__generated__/resolvers-types.ts';
 import type {GitHubRepository} from '../../store/entities.ts';
 import type {ExtendedSimulationStore} from '../../store/index.ts';
@@ -110,6 +111,8 @@ export function convertCommitToGraphql(
   return {
     __typename: 'Commit',
     id: commit.node_id,
+    history: (args) =>
+      commitHistory(simulationStore, commit, args, (node) => convertCommitToGraphql(simulationStore, node, baseUrls)),
     abbreviatedOid: commit.sha.slice(0, 7),
     oid: commit.sha,
     message: commit.commit.message,
@@ -182,6 +185,7 @@ export function convertIssueToGraphql(
 
   return {
     __typename: 'Issue',
+    ...activityFields(issue),
     id: issue.node_id,
     number: issue.number,
     title: issue.title,
@@ -223,6 +227,7 @@ export function convertPullRequestToGraphql(
 
   return {
     __typename: 'PullRequest',
+    ...activityFields(pullRequest),
     id: pullRequest.node_id,
     number: pullRequest.number,
     title: pullRequest.title,
