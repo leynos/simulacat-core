@@ -449,6 +449,11 @@ docs/github-graphql-api-audit.md §Explicit Coverage.
   - Success: shared-actions-style workflows can enable auto-merge and see the
     GraphQL state update as mergeability inputs change.
 - [ ] 5.3.2. Add early release-tag lookup support.
+  - Nile Valley can exercise one release independently with
+    `bun src/release-assets.ts seed.json` (#173). Supply string fields `owner`,
+    `repo`, `tag`, `name`, and `content`. Omit `digest` to compute SHA-256 or
+    supply a stale value or null. The isolated loopback server prints its
+    listening port as JSON. The shared API still requires the work below.
   - Requires 3.3.1.
   - Implement `GET /repos/{owner}/{repo}/releases/tags/{tag}` ahead of wider
     Releases parity.
