@@ -45,6 +45,8 @@ test('orders before slicing and projects activity from reachable commits only', 
         pullRequests(first: 1) {nodes {databaseId author {login} labels(first: 1) {nodes {name}}}}
         ref(qualifiedName: "refs/heads/main") {target {... on Commit {
           history(first: 1, path: "docs") {nodes {oid}}
+          exact: history(first: 1, path: "docs/a.md") {nodes {oid}}
+          partial: history(first: 1, path: "doc") {nodes {oid}}
           newer: history(first: 1, since: "2026-01-02T00:00:00Z") {totalCount nodes {oid}}
         }}}
       }
@@ -56,7 +58,14 @@ test('orders before slicing and projects activity from reachable commits only', 
       repository: {
         issues: {nodes: [{...fields, databaseId: 42}], pageInfo: {hasNextPage: true, endCursor: '0'}},
         pullRequests: {nodes: [{...fields, databaseId: 43}]},
-        ref: {target: {history: {nodes: [{oid: 'parent'}]}, newer: {totalCount: 1, nodes: [{oid: 'tip'}]}}}
+        ref: {
+          target: {
+            exact: {nodes: [{oid: 'parent'}]},
+            partial: {nodes: []},
+            history: {nodes: [{oid: 'parent'}]},
+            newer: {totalCount: 1, nodes: [{oid: 'tip'}]}
+          }
+        }
       }
     });
   } finally {

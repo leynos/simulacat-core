@@ -50,6 +50,24 @@ function ancestors(store: ExtendedSimulationStore, tip: Commit): Commit[] {
 /** Compare commits by committer time regardless of their UTC offset. */
 const timestamp = (node: Commit) => Date.parse(node.commit.committer.date);
 
+/** Match a complete file or directory segment, so docs excludes docs-old. */
+function touchesPath(node: Commit, path: string | undefined): boolean {
+  if (!path) return true;
+  return node.files?.some(({filename}) => filename === path || filename.startsWith(`${path}/`)) ?? false;
+}
+
+/** Parse the fixed query bounds once for the entire reachable graph. */
+function historyFilter(args: HistoryArgs) {
+  const path = args.path?.replace(/\/+$/, '');
+  const since = args.since ? Date.parse(args.since) : -Infinity;
+  const until = args.until ? Date.parse(args.until) : Infinity;
+
+  return (node: Commit) => {
+    const date = timestamp(node);
+    return date >= since && date <= until && touchesPath(node, path);
+  };
+}
+
 /** Filter the reachable graph before assigning cursors, including both time bounds.
  * @param store Repository-scoped parent lookup source.
  * @param tip Starting commit.
@@ -63,15 +81,8 @@ export function commitHistory<T>(
   args: HistoryArgs,
   project: (commit: Commit) => T
 ) {
-  const path = args.path?.replace(/\/+$/, '');
-  const since = args.since ? Date.parse(args.since) : -Infinity;
-  const until = args.until ? Date.parse(args.until) : Infinity;
-
-  const matches = ancestors(store, tip).filter((node) => {
-    const date = timestamp(node);
-    if (date < since || date > until) return false;
-    return !path || node.files?.some(({filename}) => filename === path || filename.startsWith(`${path}/`));
-  });
+  const include = historyFilter(args);
+  const matches = ancestors(store, tip).filter((node) => include(node));
   matches.sort((a, b) => timestamp(b) - timestamp(a));
   return applyRelayPagination(matches, args, project);
 }
