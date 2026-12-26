@@ -14,7 +14,10 @@ contract-tested"). It requires `1.4.1`, which is complete.
 
 Implementation must not begin until the user explicitly approves this plan.
 Approval of this plan is also asked to cover the decisions marked "needs user
-confirmation" in `Decision log` (D3, D4, D11, D14).
+confirmation" in `Decision log` (D3, D4, D14). D11 no longer needs its own
+confirmation: the proof milestone consumes the repository's shared formal
+verification infrastructure (see `Verification plan` §Shared proof
+infrastructure) and adds no dependency, toolchain, Make target, or CI job.
 
 ## Purpose / big picture
 
@@ -162,18 +165,19 @@ conflict in `Decision log`, set the status to `BLOCKED`, and escalate.
 Comparison base: `c2e5ddc` (`git merge-base HEAD origin/main` at planning
 time). Every count excludes ExecPlan files, including this one, and these
 generated files: `tests/contracts/github3/uv.lock`, `bun.lock`, `typos.toml`,
-`src/__generated__/**`, and LemmaScript `*.dfy.gen` files.
+`src/__generated__/**`, and LemmaScript `proofs/**/*.dfy.gen` files.
 
 Classification, by whole file unless stated:
 
 - Code: `src/**/*.ts`, `tests/**` except
   `tests/contracts/github3/pyproject.toml` and
   `tests/contracts/github3/.python-version`, `features/**`, and the recipe
-  hunks of `Makefile`. LemmaScript proof files (`src/**/*.dfy`) are code with
-  their own sub-limit.
+  hunks of `Makefile`. Maintained LemmaScript proof companions
+  (`proofs/**/*.dfy`) are code with their own sub-limit.
 - Configuration: `.oxlintrc.json`, `biome.json`, `package.json`, `.gitignore`,
   `.github/**`, `typos.local.toml`, `LemmaScript-files.txt`,
-  `tests/contracts/github3/pyproject.toml`,
+  `proofs/expected-targets.json`, any shared negative-control inventory under
+  `proofs/`, `tests/contracts/github3/pyproject.toml`,
   `tests/contracts/github3/.python-version`, and non-recipe hunks of `Makefile`
   (variables and `.PHONY`).
 - Documentation: `docs/**` except `docs/execplans/**`, `CHANGELOG.md`, and
@@ -194,8 +198,8 @@ another):
 - Files: more than 65 non-ExecPlan files changed or added → stop and escalate.
 - Code: more than 3,100 net lines, excluding proof files → stop and escalate.
   Sub-limits: production TypeScript under `src/` above 1,250 net lines, or
-  proof files (`*.dfy`) above 350 net lines → stop and escalate. No single
-  milestone may add more than 800 net code lines. If cumulative net code
+  proof files (`proofs/**/*.dfy`) above 350 net lines → stop and escalate. No
+  single milestone may add more than 800 net code lines. If cumulative net code
   exceeds 1,700 lines when `EP-M2` closes, stop and re-plan before `EP-M3`.
 - Configuration: more than 170 net lines → stop and escalate.
 - Documentation: more than 600 net lines → stop and escalate.
@@ -203,13 +207,18 @@ another):
   split before continuing; `src/store/index.ts` must end at or below 400 lines
   by the end of `EP-M1` (GAP-store-index-size) and `src/rest/index.ts` by the
   end of `EP-M4` (GAP-rest-index-size), and neither may grow before then.
+- Shared proof infrastructure: any change this plan would need to make to
+  `tools/prove/**`, `lemmascript.json`, `scripts/prove*.mjs`,
+  `scripts/check-proof-results.mjs`, `scripts/proof-additions.mjs`, the `prove`
+  recipe, or the CI `prove` job → stop and escalate. This plan only appends its
+  own suite to the shared inventories.
 - Interface: any change to `src/index.ts` exports, to the `simulation()`
   argument shape, to an exported entity schema's input, or to a public store
   selector's behaviour → stop and escalate.
-- Dependencies: any npm dependency change other than the approval-gated
-  `lemmascript@0.5.22` dev dependency (D11), or any Python dependency other than
-  `github3.py==3.2.0`, `github3.py==4.0.1`, and `ruff==0.17.5` (each with its
-  transitive closure in `uv.lock`) → stop and escalate.
+- Dependencies: any npm dependency change, in the root manifests or in the
+  shared proof tool workspace `tools/prove/`, or any Python dependency other
+  than `github3.py==3.2.0`, `github3.py==4.0.1`, and `ruff==0.17.5` (each with
+  its transitive closure in `uv.lock`) → stop and escalate.
 - Architecture: if a representation needs to read the store, the request, or
   the response directly, or a stored entity schema must gain fields → stop and
   escalate.
@@ -220,7 +229,7 @@ another):
 - Time: if a milestone takes more than 4 hours of active work, excluding
   queueing for compile slots or CI → stop and escalate. The `EP-M0` server-log
   spike is time-boxed separately to 1 hour, and `EP-M3P` proof iteration to 4
-  hours.
+  hours; exceeding it is an escalation, never a fallback to a weaker obligation.
 - Ambiguity: if `github3.py` 3.x and 4.x disagree about a field in a way the
   generated manifest did not predict → stop and present options.
 
@@ -286,11 +295,17 @@ Budget rationale is in `Context and orientation` §Budget survey.
   Severity: medium. Likelihood: low. Mitigation: synthetic IDs live in
   `[2^40, 2^41)`, are derived from a SHA-256 of the login, and are re-derived
   with a salt counter if they equal a seeded ID (INV-account-resolution).
-- Risk: the LemmaScript toolchain (tech preview) cannot model the escaping
-  function's string handling. Severity: medium. Likelihood: medium. Mitigation:
-  the proof milestone is approval-gated and time-boxed, with a defined fallback
-  (the written prefix-code proof plus exhaustive finite checks), recorded in
-  D11.
+- Risk: the shared LemmaScript toolchain cannot verify the production shapes
+  of the escaping and selection functions. Severity: medium. Likelihood: low.
+  Evidence: the 2026-12-26 planning probe verified all three obligations on
+  LemmaScript 0.6.23 and Dafny 4.11.0 with the shared `lemmascript.json`
+  (`Artefacts and notes` §Shared-toolchain probe). Mitigation: `EP-M3P` step 1
+  repeats the probe on the real functions; the milestone is time-boxed and
+  escalates rather than weakening an obligation.
+- Risk: `EP-M3P` is ready before the shared proof infrastructure reaches
+  `main`. Severity: low. Likelihood: medium. Mitigation: `EP-M3P` is the only
+  milestone with that dependency (edge E1 in §Shared proof infrastructure); it
+  may run after `EP-M4`, and no other milestone waits for it.
 - Risk: the contract suite lengthens `make test`. Severity: low. Likelihood:
   high. Mitigation: two Python processes per `bun test` run (one per client
   line), shared by the contract test file and the feature steps; expected
@@ -308,13 +323,21 @@ Budget rationale is in `Context and orientation` §Budget survey.
 - [x] (2026-11-15 23:30Z) Community-of-experts design review (structure and
   contracts, failure modes and operations, verification, alternatives and
   viability) applied; see `Revision note`.
-- [ ] Plan approved by the user (including D3, D4, D11, D14).
+- [x] (2026-12-26 21:00Z) Cross-plan formal verification coordination
+  started with the 1.5.1 (#136) planning agent, which leads it, and the 1.3.2
+  (#137) implementation agent, which is the authority on delivered
+  infrastructure. Shared-toolchain probe run (all three #139 obligations verify
+  on LemmaScript 0.6.23 and Dafny 4.11.0). The 0.5.22 pin, `make proofs`, and
+  the CI Dafny proposal are withdrawn.
+- [ ] Three-way agreement on the shared proof infrastructure recorded in
+  §Shared proof infrastructure and in PRs #136 and #139.
+- [ ] Plan approved by the user (including D3, D4, D14).
 - [ ] `EP-M0` Contract harness, manifest, and red baseline.
 - [ ] `EP-M1` Account and repository representations; repository lookup.
 - [ ] `EP-M2` Repository listings, organization lookup, and user lookup.
 - [ ] `EP-M3` Body media types and issue representation.
-- [ ] `EP-M3P` LemmaScript proof of escaping and media-type selection
-  (approval-gated).
+- [ ] `EP-M3P` LemmaScript proof of escaping and media-type selection on the
+  shared proof infrastructure (blocked on edge E1).
 - [ ] `EP-M4` Pull request representation.
 - [ ] `EP-M5` Delivery closure.
 
@@ -358,6 +381,20 @@ Budget rationale is in `Context and orientation` §Budget survey.
 - Observation: both client lines import and run under CPython 3.14.7; the
   host has `uv` 0.13.2 and Dafny 4.11.0. Impact: one interpreter pin serves
   both environments; a LemmaScript proof is feasible locally.
+- Observation (2026-12-26): three workstreams had proposed three proof
+  toolchains (1.5.1: LemmaScript 0.6.10 through `npx` and a stamp test; this
+  plan: 0.5.22 as a root dev dependency and `make proofs`; 1.3.2: an isolated
+  0.6.23 workspace that is actually implemented on PR #137). Evidence: the
+  three ExecPlans and the PR #137 diff. Impact: this plan consumes the #137
+  infrastructure (§Shared proof infrastructure).
+- Observation (2026-12-26): on LemmaScript 0.6.23 with
+  `string-semantics: javascript-utf16`, string indexing and `slice` model
+  UTF-16 code units, exactly as JavaScript does, so the escaping proof needs no
+  "no lone surrogates" transfer assumption. The no-raw-specials postcondition
+  and the selection contract verified with no hand lemmas; the decode round
+  trip needed three bodied lemmas, which the #137 additions guard accepts.
+  Evidence: `Artefacts and notes` §Shared-toolchain probe. Impact: the
+  approval-gated fallback in D11 is removed.
 - Observation: running `make spelling` on this host regenerates `typos.toml`
   from the shared dictionary (a tokio attribute pattern). The refresh is
   committed separately at the base of this branch. Impact: none on scope; the
@@ -513,24 +550,30 @@ Budget rationale is in `Context and orientation` §Budget survey.
   `members_url`, matching GitHub). Rationale: Constraint 2; the old shapes are
   not GitHub's and are what forced downstream patching. Date/Author:
   2026-11-15, revised after review.
-- D11. Decision (needs user confirmation): add an approval-gated LemmaScript
-  milestone, `EP-M3P`, proving the two pieces of contractual business logic
-  that range over unbounded inputs: the HTML escape (no raw `<`, `>`, `"`, `'`
-  in the output; every `&` starts one of the five entities; a single-pass
-  decode inverts it) and media-type selection over a parsed token list
-  (totality; the result is the first acceptable recognized token, else `raw`).
-  The pull request lifecycle needs no prover: its domain is finite and is
-  enumerated exhaustively (54 rows), which is a complete proof by cases. The
+- D11. Decision (revised 2026-12-26 after cross-plan coordination): add a
+  LemmaScript milestone, `EP-M3P`, proving the two pieces of contractual
+  business logic that range over unbounded inputs: the HTML escape (no raw `<`,
+  `>`, `"`, `'` in the output; every `&` starts one of the five entities; a
+  single-pass decode inverts it) and media-type selection over a parsed token
+  list (totality; the result is the first acceptable recognized token, else
+  `raw`). The pull request lifecycle needs no prover: its domain is finite and
+  is enumerated exhaustively (54 rows), which is a complete proof by cases. The
   Accept-header tokenizer stays outside the proof (string-splitting code best
   covered by properties) and is tied to the proved selector by a correspondence
-  test. Approval covers adding `lemmascript@0.5.22` as a dev dependency, a
-  `LemmaScript-files.txt`, a `make proofs` target included in `make all`, and
-  installing Dafny 4.x in CI. If approval is refused, the substitute is the
-  written prefix-code proof in `Verification plan` plus its finite exhaustive
-  checks, and the refusal is recorded here. Rationale: the user's standing
-  requirement is an exhaustive proof for contractual business logic; escaping
-  and selection qualify; Dafny 4.11 is already on the host. Date/Author:
-  2026-11-15, revised after review.
+  test. The milestone consumes the shared proof infrastructure delivered by
+  roadmap 1.3.2 (PR #137, ADR 0004): LemmaScript 0.6.23 from the isolated
+  `tools/prove/` workspace, Dafny 4.11.0, `make prove`, and the CI `prove` job.
+  It appends this plan's suite to `LemmaScript-files.txt` and
+  `proofs/expected-targets.json` and adds no dependency, Make target, or CI
+  job. There is no fallback to a written proof: if the proof cannot be
+  completed within the time box, stop and escalate. Rationale: the user's
+  standing requirement is an exhaustive proof for contractual business logic;
+  escaping and selection qualify; the user asked for one coherent proof
+  infrastructure; the planning probe showed the shared toolchain verifies all
+  three obligations. Superseded (2026-12-26): `lemmascript@0.5.22` as a root
+  dev dependency, a `make proofs` target in `make all`, and a separate CI Dafny
+  install. Date/Author: 2026-11-15, revised after review; revised 2026-12-26
+  after cross-plan coordination.
 - D12. Decision: lint and format the Python driver with `ruff==0.17.5` from
   the hash-locked `lint` group, wired into `make check-fmt`, `make lint`, and
   `make fmt`; no Python type checker. Rationale: keeps the "no lint or format
@@ -802,8 +845,11 @@ Constraints; `docs/developers-guide.md` §URL derivation, §Linting rules,
 `docs/mocking-services-with-simulacrum-actors-and-stable-keyset-connections.md`
 (actor model behind `/user/repos`); `docs/github-graphql-api-audit.md` (confirm
 GraphQL is untouched); `docs/documentation-style-guide.md`;
-`docs/execplans/1-4-1-derive-rest-ur-ls.md` (URL policy history). The user also
-named `podbot-design.md`; no such file exists in this repository at `c2e5ddc`.
+`docs/execplans/1-4-1-derive-rest-ur-ls.md` (URL policy history);
+`docs/adrs/adr-0004-lemmascript-proof-boundary.md` and the 1.3.2 and 1.5.1
+ExecPlans (shared proof infrastructure; see §Shared proof infrastructure). The
+user also named `podbot-design.md`; no such file exists in this repository at
+`c2e5ddc`.
 
 Skills: `execplans` (this document), `hexagonal-architecture` (boundary checks
 at each milestone), `typescript-router` then
@@ -1051,10 +1097,13 @@ and is recorded as a known store-level limitation in
   attempted. Boundary: the guard self-test exercises it.
 - AXIOM-foundation: `simulation().listen(0, '127.0.0.1')` binds an ephemeral
   loopback port and `ensureClose()` releases it.
-- AXIOM-lemmascript: LemmaScript 0.5.22 translates the annotated functions
-  faithfully within its documented fragment (strings as sequences, `number` as
-  mathematical integers), and Dafny 4.x is sound. Boundary: the correspondence
-  test in `EP-M3P`.
+- AXIOM-lemmascript: LemmaScript 0.6.23 translates the annotated functions
+  faithfully within its documented fragment (strings as sequences of UTF-16
+  code units under `string-semantics: javascript-utf16`, `T | undefined` as
+  `Option`, `number` as mathematical integers), and Dafny 4.11.0 with Z3 is
+  sound. Boundary: the shared acceptance checks of `make prove` and the
+  correspondence tests in `EP-M3P`; see §Shared proof infrastructure for this
+  suite's trusted computing base.
 
 ### Methods per obligation
 
@@ -1117,18 +1166,20 @@ must fail for the stated reason; and the mutation is reverted with
   case, parameters, comma-separated lists, `q=0`, unrecognized prefixes);
   `fast-check` totality and metamorphic properties for `tokenize` (case change,
   appended unrecognized tokens); in `EP-M3P`, a LemmaScript proof of
-  `select_body` (D11) and a correspondence property asserting the shipped
+  `selectBodyRepresentation` (D11) stated over the token fields, not through
+  production helpers, and a correspondence property asserting the shipped
   `negotiateBodyRepresentation(h) === selectBodyRepresentation(
   tokenizeAccept(h))`
   over generated headers. Artefact: `tests/rest-body-media-type.test.ts`,
   `src/rest/representations/body-selection.ts` (proof target). Non-vacuity:
   generators mix recognized tokens into random strings and the coverage test
   requires both hits and misses; mutation: map `text` to `full` → the table
-  fails; for the proof, a deliberately wrong selector (always `raw`) must make
-  Dafny report a failed `ensures`.
+  fails; for the proof, negative controls `C4` (always `raw`) and `C5` (ignore
+  `q=0`) must each fail `selectBodyRepresentation` (§Shared proof
+  infrastructure).
 - Obligation: INV-html-escape.
-  Method: written proof plus checks, then (approval-gated) a LemmaScript proof.
-  Written proof: `escapeHtml` is implemented as a per-character lookup, which
+  Method: LemmaScript proof (`EP-M3P`) plus property checks. Informal outline
+  of the proof: `escapeHtml` is implemented as a per-UTF-16-unit lookup, which
   makes it a monoid morphism from strings to strings. Its images
   `{&amp;, &lt;, &gt;, &quot;, &#39;} ∪ {c | c is not special}` form a prefix
   code: every multi-character image starts with `&`, `&` is never a
@@ -1141,13 +1192,22 @@ must fail for the stated reason; and the mutation is reverted with
   `decode(escapeHtml(b)) === b` over arbitrary Unicode strings, with the
   test-owned single-pass decoder `/&(amp|lt|gt|quot|#39);/g`; and a property
   that the output contains no raw specials. Proof (`EP-M3P`): LemmaScript
-  `ensures` clauses for absence of raw specials and for
-  `decodeSpec(escapeHtml(s)) == s`, by induction over the string. Artefact:
+  `ensures` clauses on `escapeHtml` for absence of raw `<`, `>`, `"`, `'` and
+  for `decodeEntities(escapeHtml(s)) === s`, discharged by the inductive lemmas
+  `EscapeUnitNoRawSpecials`, `EscapeSpecNoRawSpecials`, `DecodeUnitPrefix`,
+  `EscapeSpecSnoc`, and `DecodeEscapeAppend` over the spec function
+  `EscapeSpec`. `decodeEntities` is a production function in the same file, so
+  a differential property ties it to the independent test-owned regex decoder
+  over arbitrary strings, including strings that are not escape outputs;
+  generated strings are bounded to 1,000 units because `decodeEntities`
+  recurses once per unit at runtime. Artefact:
   `tests/rest-body-media-type.test.ts`,
-  `src/rest/representations/html-escape.ts` and its `.dfy`. Non-vacuity:
+  `src/rest/representations/html-escape.ts`, and
+  `proofs/src/rest/representations/html-escape.dfy{,.gen}`. Non-vacuity:
   mutation omitting the `'` mapping → the no-raw-specials property fails;
   mutation double-escaping `&` → the round-trip property fails; for the proof,
-  the same two mutations must make Dafny report a failed `ensures`.
+  negative controls `C1` to `C3` (§Shared proof infrastructure) must each fail
+  their named target.
 - Obligation: INV-account-resolution.
   Method: table for seeded organization, seeded user, a login seeded as both,
   and an unseeded login; `fast-check` property over arbitrary valid logins for
@@ -1203,9 +1263,223 @@ receives), so they get a LemmaScript proof in `EP-M3P`, with properties as the
 regression net and a correspondence property tying the proved functions to the
 shipped code. The proof leaves the Accept tokenizer, the handlers, and
 agreement with `github3.py` unverified; the tokenizer is covered by properties
-and the rest by the contract suite and OpenAPI oracle. If the user declines the
-LemmaScript dependency, the written prefix-code proof and its finite checks
-stand in, and the decision is recorded in `Decision log`.
+and the rest by the contract suite and OpenAPI oracle. The proof runs on the
+repository's shared proof infrastructure; there is no written-proof fallback.
+The 54-row pull request table is the discharge of INV-pr-lifecycle, a separate
+obligation; it is not correspondence evidence for the proved functions.
+
+### Shared proof infrastructure (cross-plan agreement)
+
+Status: PROVISIONAL. This records shared contract v2, drafted on 2026-12-26 by
+the 1.5.1 planning agent (which leads the coordination) and reviewed by the
+1.3.2 implementation agent (the authority on delivered infrastructure), who
+agreed items 1, 2, 4, and 5. This plan agrees to every item, subject to
+refinements `R1` to `R4` below, sent to the lead on 2026-12-26. Replace this
+paragraph with the agreement date once all three parties have confirmed the
+final text in PRs #136 and #139. Agreement among planning agents does not
+ratify an architectural decision; the maintainer decisions listed at the end
+remain open.
+
+Participants:
+
+- Roadmap 1.3.2, implementation PR
+  [#137](https://github.com/leynos/simulacat-core/pull/137), layer one of the
+  GitHub-managed stack #172 (#171 → #137 → #163 → #164, merged in that order):
+  [layer plan][plan-1-3-2-layer], [umbrella plan][plan-1-3-2-umbrella],
+  [ADR 0004][adr-0004].
+- Roadmap 1.5.1, planning PR
+  [#136](https://github.com/leynos/simulacat-core/pull/136):
+  [label plan][plan-1-5-1].
+- Roadmap 1.4.2, planning PR
+  [#139](https://github.com/leynos/simulacat-core/pull/139): this plan.
+
+[plan-1-3-2-layer]: https://github.com/leynos/simulacat-core/blob/1-3-2-actor-aware-fixture-builders/docs/execplans/1-3-2-ref-canonicalization.md
+[plan-1-3-2-umbrella]: https://github.com/leynos/simulacat-core/blob/1-3-2-actor-aware-fixture-builders/docs/execplans/1-3-2-actor-aware-fixture-builders.md
+[adr-0004]: https://github.com/leynos/simulacat-core/blob/1-3-2-actor-aware-fixture-builders/docs/adrs/adr-0004-lemmascript-proof-boundary.md
+[plan-1-5-1]: https://github.com/leynos/simulacat-core/blob/1-5-1-first-class-repository-label-entities/docs/execplans/1-5-1-first-class-repository-label-entities.md
+
+Reference implementation. Present on the PR #137 branch only (nothing has
+landed on `main`, whose `make all` is
+`check-fmt typecheck docs-check lint test spelling`):
+
+- `tools/prove/package.json` and `tools/prove/bun.lock`: `lemmascript`
+  exactly `0.6.23`, isolated from the root manifests, installed with
+  `bun install --frozen-lockfile --ignore-scripts`. Dafny 4.11.0 and .NET 8 are
+  host tools.
+- `lemmascript.json`: `proof-dir` `proofs`, `string-semantics`
+  `javascript-utf16`, `dafny-library` `local`.
+- Discovery: `LemmaScript-files.txt` (source path and timeout per line) and
+  `proofs/expected-targets.json`, cross-checked by `readInventory` in
+  `scripts/check-proof-results.mjs`.
+- Layout: production TypeScript under `src/`; maintained companions
+  `proofs/<source>.dfy` with generated ancestors `proofs/<source>.dfy.gen`,
+  both committed; run records in the ignored `.lemmascript/runs.jsonl`.
+- `make prove` runs `scripts/prove.mjs`: frozen install; exact version checks
+  for `lsc` and Dafny; a false-postcondition canary with `--slow`; tracked
+  companions; `git diff --exit-code -- proofs` before and after; no recovery
+  files; the additions guard (`scripts/proof-additions.mjs`: no `assume`,
+  `{:axiom}`, `{:verify false}`, or bodyless declarations); `dafny audit` with
+  zero findings; reconciliation of the appended records against the expected
+  targets (missing, unexpected, partial, or timed-out targets fail).
+- CI: a separate `prove` job on every pull request and push to `main`, with no
+  path filter, taking 41 to 51 seconds. Only `verify` is a required check.
+- Later layers: #163 adds the numbering suite; #164 records its negative
+  controls by hand. No layer provides an executable controls registry, a
+  discovery guard independent of the manifest, or single-file diagnosis.
+
+Contract v2:
+
+1. Toolchain: adopt the #137 environment unchanged. This plan drops
+   `lemmascript@0.5.22`, `make proofs`, its CI Dafny install, and `make all`
+   integration; 1.5.1 drops its `npx` 0.6.10 pin and proof stamp. Stay on
+   0.6.23. A version bump is one cross-suite change: it updates the runner's
+   and checker's version literals, regenerates the affected companions, and
+   re-runs the canary, every suite, and every control.
+2. Build: `make prove` is the single acceptance command and verifies every
+   manifest entry. A suite joins only by adding manifest lines, expected-target
+   entries, and `proofs/src/...` companions; no suite edits the `prove` recipe.
+   `make all` and `make test` stay free of Dafny; `make prove` is a separate
+   gate and CI job.
+3. A separate shared prerequisite PR, after #163 reaches `main` so that it can
+   seed controls for the ref and numbering suites (author: maintainer
+   decision), adds:
+   - a discovery guard run by `make test`, which finds annotated production
+     sources (`//@ verify`) independently of the manifest and requires them,
+     the manifest, the expected targets, and the controls registry to agree;
+   - a configuration guard: `javascript-utf16` and `local` stay
+     repository-wide; per-file directives that match them are accepted and
+     conflicting ones rejected;
+   - `proofs/controls.json`, a per-suite registry of mutations and expected
+     failed targets, run by `make prove-controls`. Each control must fail its
+     intended obligation; translation, installation, and timeout failures are
+     rejected, as is an `lsc regen` that reports `Created` instead of
+     `Merged`. Scratch copies keep `lemmascript.json`, repository-relative
+     paths, and the maintained `.dfy` with its `.dfy.gen` ancestor, and the
+     `check` record must be complete and non-partial;
+   - `make prove-file FILE=src/...` for single-file diagnosis, a separate
+     target so that acceptance can never be silently narrowed; its output is
+     never acceptance evidence.
+4. CI: `make prove` verifies every suite on every pull request and push, with
+   no affected-only selection and no cached proof evidence (only the tool
+   install and the Dafny binary may be cached, keyed by `tools/prove/bun.lock`
+   and the Dafny version). A weekly scheduled run executes `make prove` and
+   `make prove-controls`. A local stamp is never accepted as evidence.
+5. Ownership: 1.3.2 owns ref canonicalization, identity, lookup agreement, and
+   numbering; 1.5.1 owns label identity, the shared key grammar, and their
+   invariants; this plan owns escaping and media-type selection. Each owner
+   keeps its suite, controls, correspondence tests, trusted computing base, and
+   residual gaps.
+6. PR #17 (shared df12-lints) touches the root `package.json`, `bun.lock`, and
+   `.oxlintrc.json` and deletes `tools/oxlint-plugin-df12/`. It shares no file
+   with the proof tooling and is a prerequisite for neither plan.
+7. Sequencing: neither planning PR stacks on the #137 branches. Non-proof
+   milestones proceed independently. Proof milestones need #137 on `main`; work
+   that consumes the numbering suite waits for #163; the controls gate needs
+   the prerequisite PR, and until it lands a suite runs and records its
+   controls by hand and registers them afterwards.
+
+Refinements proposed by this plan (`R1` to `R4`, pending the lead's
+confirmation):
+
+- `R1` A control passes when its expected target is a member of `failed`, not
+  when `failed` equals it. Evidence: control `C1` below also fails
+  `DecodeUnitPrefix`, a legitimate collateral failure.
+- `R2` The discovery guard also rejects an orphan: a maintained
+  `proofs/**/*.dfy` with no manifest entry.
+- `R3` The registry requires at least one control per manifest file, not only
+  per owner, so that a new file in an existing suite cannot join without one.
+- `R4` `make prove-controls` also runs on pull requests that change the shared
+  proof infrastructure (`tools/prove/**`, `scripts/prove*.mjs`,
+  `scripts/check-proof-results.mjs`, `scripts/proof-additions.mjs`,
+  `lemmascript.json`, `LemmaScript-files.txt`, `proofs/controls.json`, or the
+  `prove` job), because a regression there could otherwise blind the controls
+  until the weekly run. This plan's controls took under one minute in total
+  locally.
+
+Dependency edges for this plan:
+
+- `E1`: `EP-M3P` requires PR #137 on `main`.
+- `E2`: registering controls `C1` to `C5` requires the shared prerequisite PR;
+  until then they are run by hand and recorded in `Artefacts and notes`.
+- There is no edge to #163, #164, #136, or #17. `EP-M0` to `EP-M3`, `EP-M4`,
+  and `EP-M5` have no proof dependency.
+
+This plan's suite (names fixed by the planning probe; any change is made in
+both planning PRs):
+
+- Sources and manifest lines: `src/rest/representations/body-selection.ts 120`
+  and `src/rest/representations/html-escape.ts 120`.
+- Companions: `proofs/src/rest/representations/body-selection.dfy{,.gen}` and
+  `proofs/src/rest/representations/html-escape.dfy{,.gen}`.
+- Expected targets: `body-selection.ts`: `selectBodyRepresentation`.
+  `html-escape.ts`: `DecodeEscapeAppend`, `DecodeUnitPrefix`, `EscapeSpec`,
+  `EscapeSpecNoRawSpecials`, `EscapeSpecSnoc`, `EscapeUnitNoRawSpecials`,
+  `decodeEntities`, `escapeHtml`.
+
+| Control | File                | Mutation                               | Expected target in `failed` | Probe outcome                                                          |
+| ------- | ------------------- | -------------------------------------- | --------------------------- | ---------------------------------------------------------------------- |
+| `C1`    | `html-escape.ts`    | delete the `'` → `&#39;` mapping       | `EscapeUnitNoRawSpecials`   | `Merged`; exit 1; failed `DecodeUnitPrefix`, `EscapeUnitNoRawSpecials` |
+| `C2`    | `html-escape.ts`    | map `&` to `&amp;amp;`                 | `DecodeUnitPrefix`          | `Merged`; exit 1; failed `DecodeUnitPrefix`                            |
+| `C3`    | `html-escape.ts`    | decode `&lt;` as `>`                   | `DecodeUnitPrefix`          | `Merged`; exit 1; failed `DecodeUnitPrefix`                            |
+| `C4`    | `body-selection.ts` | return `'raw'` for an acceptable token | `selectBodyRepresentation`  | `Merged`; exit 1; failed `selectBodyRepresentation`                    |
+| `C5`    | `body-selection.ts` | ignore `isRefused` (`q=0`)             | `selectBodyRepresentation`  | `Merged`; exit 1; failed `selectBodyRepresentation`                    |
+
+Correspondence with the shipped functions:
+
+- LemmaScript extracts the proof model from the production files themselves,
+  so the proved `escapeHtml`, `decodeEntities`, and `selectBodyRepresentation`
+  are the shipped functions, not models of them.
+- Under `javascript-utf16`, `length`, indexing, and `slice` are UTF-16 code
+  units, exactly as at runtime, so no surrogate assumption is needed. Indices
+  are mathematical integers; string lengths stay far below `2^53`.
+- The selection contract is stated over `tokens[k].representation` and
+  `tokens[k].isRefused`, not through production helpers, so mutating a helper
+  cannot silently change the specification.
+- `decodeEntities` defines the round trip's meaning, so a differential
+  property ties it to an independent test-owned regex decoder over arbitrary
+  strings.
+- `negotiateBodyRepresentation(h) === selectBodyRepresentation(tokenizeAccept(h))`
+  over generated headers ties the unproved tokenizer to the proved selector.
+
+Trusted computing base: LemmaScript 0.6.23's translation (the UTF-16 string
+model, `startsWith` and `slice`, `T | undefined` as `Option`, `!== undefined`
+narrowing); Dafny 4.11.0 and Z3; the shared acceptance scripts (`prove.mjs`,
+`check-proof-results.mjs`, `proof-additions.mjs`); V8 string semantics.
+
+Residual gaps, covered by other evidence: `tokenizeAccept` (fast-check
+properties and tables); the `<p>…</p>` wrapping and the empty-body rule in
+`toRestBodyFields` (tables); handler wiring and `github3.py` agreement
+(contract suite and OpenAPI oracle). The proof claims escaping only, not
+agreement with GitHub's Markdown rendering. `decodeEntities` recurses once per
+code unit at runtime, so it is used only by tests and the proof, never on
+request paths.
+
+Executable acceptance test (shared, specified identically in PRs #136 and #139):
+`make test` runs `tests/proof-suites.test.mjs`. That test requires the
+annotated sources, the manifest, the expected targets, and the controls
+registry to agree; rejects orphan companions (`R2`); requires at least one
+control per manifest file (`R3`); and requires a suite from each of 1.3.2,
+1.4.2, and 1.5.1 once that suite has landed. `make prove-controls` then applies
+each control independently to a scratch copy, runs `lsc regen` (which must
+report `Merged`) and `lsc check --backend=dafny --slow` for that file, and
+requires a complete, non-partial, non-zero record whose `failed` list contains
+the named target (`R1`). It finishes by running `make prove` on the unmutated
+tree, which must pass. For this plan, acceptance means both files appear in
+every inventory and `C1` to `C5` behave as tabulated.
+
+Maintainer decisions (not settled by this agreement):
+
+- `M1` Who authors the shared prerequisite PR (item 3). Recommendation: assign
+  it as its own unit of work, independent of any feature plan, after #163
+  merges, so that no feature milestone owns shared infrastructure.
+- `M2` Whether `prove` becomes a required check. Recommendation: yes; the job
+  costs 41 to 51 seconds, and a non-required proof job lets a red proof merge.
+- `M3` How often controls run. Recommendation: weekly plus `R4`'s
+  infrastructure-path trigger, rather than every pull request, unless the
+  maintainer prefers the extra runner minutes for certainty.
+- `M4` Network installation of .NET and Dafny through pinned actions on each
+  run (as #137 does now) versus a cached or prebuilt image. Recommendation:
+  keep the pinned actions; the measured cost is small.
 
 ### Suggested BDD features
 
@@ -1510,34 +1784,65 @@ D7, D10, D11.
 
 End state: issue workflows pass on both lines; all gates pass.
 
-### `EP-M3P` LemmaScript proof of escaping and media-type selection (approval-gated)
+### `EP-M3P` LemmaScript proof of escaping and media-type selection
 
-This milestone runs only if the user approved D11; otherwise record the written
-proof as the discharge and continue with `EP-M4`.
+Requirements: INV-html-escape and INV-body-selection; decision D11; the shared
+contract in `Verification plan` §Shared proof infrastructure. Dependency: edge
+E1 (the 1.3.2 proof infrastructure from PR #137 is on `main`). The milestone
+may run after `EP-M4` if E1 is not yet satisfied; no other milestone waits for
+it. It does not depend on the numbering suite (#163). Load the `lemmascript` and
+`typescript-verification` skills, and read ADR 0004 and the
+`docs/developers-guide.md` proof workflow section that PR #137 adds.
 
-1. Add `lemmascript@0.5.22` as a dev dependency
-   (`bun add -d -E lemmascript@0.5.22`), a `LemmaScript-files.txt` listing
-   `src/rest/representations/html-escape.ts` and
-   `src/rest/representations/body-selection.ts`, and a `make proofs` target
-   (`bunx lsc check --backend=dafny <file>` per listed file) included in
-   `make all`. CI installs Dafny 4.x from a pinned release archive before
-   `make all`.
-2. Annotate `escapeHtml` with `//@ verify`, a pure recursive `decodeSpec`, and
-   `//@ ensures` clauses: no raw special character in the result, every `&`
-   begins an entity, and `decodeSpec(\result) === s`; add loop invariants
-   relating the processed prefix to the output prefix. Annotate
-   `selectBodyRepresentation` with `ensures` clauses for the first acceptable
-   recognized token and the `raw` default.
-3. Run `bunx lsc gen --backend=dafny <file>`, then iterate on `*.dfy` helper
-   lemmas until `make proofs` passes. Never use `//@ assume`. Run the two
-   seeded mutations from `Verification plan` and record Dafny's rejection.
-4. Add the correspondence property to `tests/rest-body-media-type.test.ts`
-   (the shipped `negotiateBodyRepresentation(h)` equals
-   `selectBodyRepresentation(tokenizeAccept(h))`).
-5. Documentation: `docs/developers-guide.md` gains "Formal proofs" (what is
-   proved, the trusted boundary, `make proofs`, the regen workflow).
+1. Feasibility check on the real functions (time box 1 hour, inside the
+   milestone's 4 hours): rebase onto `main`, run `make prove` unchanged, and
+   confirm it passes before this suite joins. Then confirm that `escapeHtml`,
+   `decodeEntities`, and `selectBodyRepresentation`, as shipped in `EP-M3`,
+   have the shapes verified by the planning probe (`Artefacts and notes`
+   §Shared-toolchain probe). If a shape differs, change the production function
+   to the verified shape; never weaken an `ensures`.
+2. Annotate the production files. Both start with the file directives
+   `//@ backend dafny`, `//@ option string-semantics javascript-utf16`, and
+   `//@ option dafny-library local`, which repeat the repository-wide settings
+   in `lemmascript.json`. `html-escape.ts`: `escapeUnit` and `escapeHtml` with
+   `//@ verify`; `decodeEntities` with `//@ pure` and `//@ verify`; the two
+   `ensures` clauses and the loop invariants in the probe. `body-selection.ts`
+   holds `BodyRepresentation` and `AcceptToken` (LemmaScript resolves types in
+   the file; `context.ts` re-exports them) and the two `ensures` clauses of the
+   probe, stated over `tokens[k].representation` and `tokens[k].isRefused`.
+3. Join the shared suite: append
+   `src/rest/representations/body-selection.ts 120` and
+   `src/rest/representations/html-escape.ts 120` to `LemmaScript-files.txt`,
+   and add the two entries with the exact target lists from §Shared proof
+   infrastructure to `proofs/expected-targets.json`. Run
+   `make prove-file FILE=src/rest/representations/html-escape.ts` (if the
+   shared prerequisite PR has landed) or
+   `lsc check --backend=dafny --slow <file>` from
+   `tools/prove/node_modules/.bin` to create the companions, then add the
+   handwritten lemmas to `proofs/src/rest/representations/html-escape.dfy`.
+   Commit both `.dfy` and `.dfy.gen` files. Never use `assume`, `{:axiom}`,
+   `{:verify false}`, or a bodyless declaration; the shared additions guard
+   rejects them.
+4. Run `make prove`; it must pass with every suite on `main`, not only this
+   one.
+5. Negative controls `C1` to `C5`: if the shared controls registry exists,
+   register them and run `make prove-controls`; otherwise run each by hand on a
+   scratch copy (keep `lemmascript.json`, repository-relative paths, and the
+   maintained `.dfy` with its `.dfy.gen` ancestor; `lsc regen` must report
+   `Merged`, not `Created`; the `check` record must be complete, non-partial,
+   non-zero, and list the named target in `failed`), record the outcomes in
+   `Artefacts and notes`, and register them when the registry lands.
+6. Correspondence tests in `tests/rest-body-media-type.test.ts`: the shipped
+   `negotiateBodyRepresentation(h)` equals
+   `selectBodyRepresentation(tokenizeAccept(h))` over generated headers;
+   `decodeEntities` agrees with the test-owned regex decoder over arbitrary
+   strings of at most 1,000 units.
+7. Documentation: add this suite's entry (what is proved, its trusted
+   computing base, residual gaps, controls) to the shared proof section of
+   `docs/developers-guide.md`; do not add a second proof workflow section.
 
-End state: `make proofs` passes; all gates pass.
+End state: `make prove` passes with all suites on `main`; controls `C1` to `C5`
+behave as specified; all ordinary gates pass.
 
 ### `EP-M4` Pull request representation
 
@@ -1608,9 +1913,11 @@ Requirements: REQ-no-patch and every trace link.
 - `EP-M3`: issue workflows green; REQ-issue-read. Recovery: revert.
   Remaining: the proof (if approved), pull requests. Compatibility decision:
   none.
-- `EP-M3P`: proofs green under `make proofs`. Recovery: revert the dev
-  dependency, proof files, and target together. Remaining: pull requests.
-  Compatibility decision: none.
+- `EP-M3P`: this suite green under `make prove` with every other suite on
+  `main`; controls `C1` to `C5` fail as specified. Recovery: revert the
+  annotations, the two manifest lines, the two target entries, and the
+  companions together. Remaining: pull requests (or closure, if `EP-M4` already
+  ran). Compatibility decision: none.
 - `EP-M4`: pull request workflows green; REQ-pr-read; REQ-matrix complete;
   GAP-rest-index-size closed. Recovery: revert. Remaining: closure.
   Compatibility decision: none.
@@ -1675,10 +1982,12 @@ make spelling     2>&1 | tee "/tmp/spelling-$LOG.out"
 make markdownlint 2>&1 | tee "/tmp/markdownlint-$LOG.out"
 ```
 
-From `EP-M3P` onward, also run `make proofs 2>&1 | tee "/tmp/proofs-$LOG.out"`.
-Run `make nixie` only if a Mermaid diagram is added. If `make spelling`
-regenerates `typos.toml` with changes unrelated to this work, commit that
-refresh separately (as already done at the base of this branch).
+From `EP-M3P` onward, also run `make prove 2>&1 | tee "/tmp/prove-$LOG.out"`
+(and `make prove-controls` once the shared registry exists). `make prove` is
+not part of `make all`; it is a separate gate and CI job. Run `make nixie` only
+if a Mermaid diagram is added. If `make spelling` regenerates `typos.toml` with
+changes unrelated to this work, commit that refresh separately (as already done
+at the base of this branch).
 
 ## Validation and acceptance
 
@@ -1727,7 +2036,7 @@ Quality criteria:
   remain.
 - Verification: every obligation in `Verification plan` discharged with its
   non-vacuity evidence and mutation rows recorded; mutations reverted;
-  `make proofs` green if `EP-M3P` ran.
+  `make prove` green with every suite, and controls `C1` to `C5` recorded.
 - Lint and types: `make check-fmt`, `make typecheck`, `make docs-check`,
   `make lint`, `make spelling`, `make markdownlint` green.
 - Security: no served URL leaves the simulator; the egress guard self-test
@@ -1771,6 +2080,43 @@ reference `minimal-repository` (`/users/{username}/repos`, `/orgs/{org}/repos`),
 
 Mutation evidence table (filled during implementation): obligation, file,
 mutation, failing tests, reverted (yes/no).
+
+Shared-toolchain probe (2026-12-26, scratch directories under
+`/tmp/coord-1-4-2`, not committed). The tool workspace came from PR #137's
+`tools/prove/{package.json,bun.lock}` with
+`bun install --frozen-lockfile --ignore-scripts`; `lsc version` printed
+`0.6.23` and `dafny --version` printed `4.11.0+fcb2042d…`. The configuration
+was #137's `lemmascript.json`; the command was
+`lsc check --backend=dafny --slow` over a two-line manifest.
+
+```plaintext
+body-selection.ts  ok exit 0 partial=false failed=[] passed=[selectBodyRepresentation]  lsc 0.6.23
+html-escape.ts     ok exit 0 partial=false failed=[] passed=[DecodeEscapeAppend, DecodeUnitPrefix,
+                   EscapeSpec, EscapeSpecNoRawSpecials, EscapeSpecSnoc, EscapeUnitNoRawSpecials,
+                   decodeEntities, escapeHtml]  lsc 0.6.23   (11 verified, 0 errors; 4.7 s wall for both)
+dafny audit: "Dafny auditor completed with 0 findings"; #137 proof-additions guard: accepted
+```
+
+Two findings shaped the suite. First, putting the no-raw-specials postcondition
+in a quantified loop invariant beside the round-trip invariant made
+`escapeHtml` time out at its 120-second allowance. Proving it once after the
+loop with the inductive lemma `EscapeSpecNoRawSpecials` verified in seconds,
+with the TypeScript `ensures` unchanged. Second, a selection contract phrased
+through production helpers would be vacuous under a helper mutation, so the
+contract is stated over the token fields.
+
+Handwritten additions in `html-escape.dfy` (all bodied; no `assume`): the spec
+function `EscapeSpec(x)` (`""` or `escapeUnit(x[..1]) + EscapeSpec(x[1..])`);
+`DecodeUnitPrefix(c, r)` (for one unit `c`,
+`decodeEntities(escapeUnit(c) + r) == c + decodeEntities(r)`, by case analysis
+with second-character hints); `EscapeSpecSnoc(a, c)`; `DecodeEscapeAppend(x, y)`
+(`decodeEntities(EscapeSpec(x) + y) == x + decodeEntities(y)`, by induction);
+`EscapeUnitNoRawSpecials` and `EscapeSpecNoRawSpecials`. In the method, the
+loop also carries `out == EscapeSpec(s[..i])`, calls `EscapeSpecSnoc` and
+`DecodeEscapeAppend` each iteration, and calls `EscapeSpecNoRawSpecials(s)`
+after the loop. Controls `C1` to `C5` ran on committed scratch baselines through
+`lsc regen`, each reporting `Merged`; the unmutated tree re-verified
+afterwards.
 
 ## Interfaces and dependencies
 
@@ -1872,13 +2218,14 @@ Contract harness: `tests/support/github3-contract-client.ts`,
 
 Dependencies:
 
-- npm: none, except (approval-gated, `EP-M3P`) `lemmascript@0.5.22` as an
-  exact-pinned dev dependency, because the toolchain is a tech preview.
+- npm: none. The proof toolchain (LemmaScript 0.6.23 in `tools/prove/`) is
+  shared repository infrastructure owned by the 1.3.2 delivery and is consumed
+  unchanged.
 - Python, test-only and hash-locked in `tests/contracts/github3/uv.lock`:
   `github3.py==3.2.0` and `github3.py==4.0.1` (with transitive `requests`,
   `uritemplate`, `python-dateutil`, `PyJWT[crypto]`), and `ruff==0.17.5`.
-- Interpreter: CPython 3.14 managed by `uv`. Prover (approval-gated): Dafny
-  4.x.
+- Interpreter: CPython 3.14 managed by `uv`. Prover: the shared Dafny 4.11.0
+  host tool checked by `make prove`.
 
 ## Revision note
 
@@ -1908,3 +2255,15 @@ Dependencies:
   recounted (files 65; code 3,100 with `src/` 1,250 and proofs 350;
   configuration 170; documentation 600; 800 per milestone). Remaining work is
   unchanged in intent; the milestone order gains `EP-M3P`.
+- 2026-12-26: Cross-plan formal verification coordination with the 1.5.1
+  (#136) and 1.3.2 (#137) workstreams. The plan now consumes the shared proof
+  infrastructure that PR #137 implements (LemmaScript 0.6.23 in `tools/prove/`,
+  Dafny 4.11.0, `make prove`, the CI `prove` job) and withdraws the
+  `lemmascript@0.5.22` dev dependency, `make proofs`, `make all` integration,
+  and its own CI Dafny install. D11 loses its approval gate and written-proof
+  fallback. `EP-M3P` is rewritten against the shared contract with exact paths,
+  targets, and controls `C1` to `C5`, backed by a planning probe on the shared
+  toolchain. New §Shared proof infrastructure records contract v2, refinements
+  `R1` to `R4`, dependency edges, this suite's trusted computing base and
+  residual gaps, the shared acceptance test, and maintainer decisions `M1` to
+  `M4`. The agreement is provisional until confirmed in PRs #136 and #139.
