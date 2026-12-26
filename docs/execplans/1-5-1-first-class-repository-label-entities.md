@@ -1507,8 +1507,9 @@ whichever lands second updates.
   blocking. 0.6.24 exists; adopting it is a separate bump, not part of any
   feature plan.
 - M7, housekeeping. #134 is redundant now that `main` carries its
-  `typos.toml`; close it or leave it to the owner. #138 (1.4.2's base) is in
-  the same position: its `typos.toml` also matches `main` at `9be944a`.
+  `typos.toml`; close it or leave it to the owner. #138 (formerly 1.4.2's base)
+  is in the same position: its `typos.toml` also matches `main` at `9be944a`,
+  and #139 has been rebased onto `main` and retargeted there.
 
 [pr17]: https://github.com/leynos/simulacat-core/pull/17
 [pr136]: https://github.com/leynos/simulacat-core/pull/136
