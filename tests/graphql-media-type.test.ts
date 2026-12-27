@@ -1,9 +1,16 @@
 /** @file Exercise GraphQL response negotiation through the simulator's HTTP API. */
 import {expect, it} from 'bun:test';
-import fc from 'fast-check';
 import {simulation} from '../src/index.ts';
 
 const query = JSON.stringify({query: '{ __typename }'});
+const githubJsonAcceptCases = ['application/vnd.github+json', 'application/vnd.github.v3+json'].flatMap((mediaType) =>
+  [mediaType, mediaType.toUpperCase()].flatMap((casedType) =>
+    [casedType, `${casedType}; version=3`].flatMap((entry) => [
+      `${entry}, application/xml`,
+      `application/xml, ${entry}`
+    ])
+  )
+);
 
 /** Sends one GraphQL query with the requested response media type. */
 async function graphqlResponse(port: number | undefined, accept: string): Promise<Response> {
@@ -38,27 +45,15 @@ it('negotiates GitHub JSON and ordinary GraphQL responses at the HTTP boundary',
   }
 });
 
-it('accepts either GitHub JSON type across case, parameters, and list position', async () => {
+it('accepts every GitHub JSON type, case, parameter, and list-position combination', async () => {
   const server = await simulation({}).listen(0);
   try {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom('application/vnd.github+json', 'application/vnd.github.v3+json'),
-        fc.boolean(),
-        fc.boolean(),
-        fc.boolean(),
-        async (mediaType, uppercase, withParameters, prependOtherType) => {
-          const selectedType = uppercase ? mediaType.toUpperCase() : mediaType;
-          const selectedEntry = withParameters ? `${selectedType}; version=3` : selectedType;
-          const accept = prependOtherType ? `application/xml, ${selectedEntry}` : `${selectedEntry}, application/xml`;
-          const response = await graphqlResponse(server.port, accept);
-          expect(response.status).toBe(200);
-          expect(response.headers.get('content-type')).toStartWith('application/json');
-          expect(await response.json()).toEqual({data: {__typename: 'Query'}});
-        }
-      ),
-      {numRuns: 32}
-    );
+    for (const accept of githubJsonAcceptCases) {
+      const response = await graphqlResponse(server.port, accept);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toStartWith('application/json');
+      expect(await response.json()).toEqual({data: {__typename: 'Query'}});
+    }
   } finally {
     await server.ensureClose();
   }
