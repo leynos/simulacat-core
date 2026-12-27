@@ -26,7 +26,11 @@ import type {Plugin} from 'graphql-yoga';
 const customMediaTypeParser: Plugin = {
   onResultProcess({request, result, setResultProcessor}) {
     const acceptHeader = request.headers.get('accept');
-    if (acceptHeader?.includes('application/vnd.github.v3+json') && !isAsyncIterable(result)) {
+    const acceptsGithubJson = acceptHeader?.split(',').some((entry) => {
+      const type = entry.split(';', 1)[0]?.trim().toLowerCase();
+      return type === 'application/vnd.github+json' || type === 'application/vnd.github.v3+json';
+    });
+    if (acceptsGithubJson && !isAsyncIterable(result)) {
       setResultProcessor(processRegularResult, 'application/json');
     }
   }

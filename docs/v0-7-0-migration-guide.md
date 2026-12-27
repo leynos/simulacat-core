@@ -33,7 +33,10 @@ precedence over a token mapping.
 
 Pass the callback from `createRequestLog()` as `onRequest`. Check the snapshot's
 `lost` flag before asserting an exact request count. Individual events contain
-the sequence, method, route template and response status.
+the sequence, method, route template and response status. Requests to
+`/graphql` carry the `/graphql` route label without query details; other
+unrecognized paths retain the `/unmapped` label. GraphQL responses accept both
+`application/vnd.github+json` and `application/vnd.github.v3+json`.
 
 ## 4. Check lower-level integrations
 

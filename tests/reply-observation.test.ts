@@ -142,3 +142,27 @@ it('rejects malformed path escapes before route matching without reflecting URL 
     await server.ensureClose();
   }
 });
+
+it('counts GraphQL requests without disclosing queries or matching unrelated paths', async () => {
+  const log = createRequestLog();
+  const server = await simulation({onRequest: log.onRequest}).listen(0);
+  try {
+    const origin = `http://localhost:${server.port}`;
+    const response = await fetch(`${origin}/graphql?trace=private`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json', accept: 'application/vnd.github+json'},
+      body: JSON.stringify({query: 'query PrivateProbe { __typename }'})
+    });
+    expect(await response.json()).toEqual({data: {__typename: 'Query'}});
+    const other = await fetch(`${origin}/private/graphql`);
+    expect(log.snapshot()).toEqual({
+      lost: false,
+      requests: [
+        {sequence: 1, method: 'POST', route: '/graphql', status: 200},
+        {sequence: 2, method: 'GET', route: '/unmapped', status: other.status}
+      ]
+    });
+  } finally {
+    await server.ensureClose();
+  }
+});
