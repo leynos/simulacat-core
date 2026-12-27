@@ -105,7 +105,7 @@
     "oxlint-tsgolint": "7.0.2004",
     "publint": "^0.3.21",
     "tsdown": "^0.22.7",
-    "typedoc": "^0.28.20",
+    "typedoc": "0.28.20",
     "typescript": "^6.0.3"
   },
   "overrides": {
@@ -124,6 +124,7 @@
     "linkify-it": "5.0.2",
     "lodash": "4.18.1",
     "markdown-it": "14.3.3",
+    "minimatch": "11.0.10",
     "proxy-addr": "2.0.8",
     "qs": "6.17.1",
     "shell-quote": "1.12.0",
@@ -134,5 +135,8 @@
     "effection": "4.0.3",
     "starfx": "0.16.1"
   },
-  "main": "./dist/index.cjs"
+  "main": "./dist/index.cjs",
+  "patchedDependencies": {
+    "typedoc@0.28.20": "patches/typedoc@0.28.20.patch"
+  }
 }

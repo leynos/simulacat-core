@@ -147,14 +147,19 @@ lowest version that clears the advisory and satisfies every declared range. If
 no single version does, prefer upgrading the dependent that pins the vulnerable
 version over forcing a version past its declared range.
 
-Some advisories have no reachable patched release and are covered by a dated
-ledger entry instead:
+The root audit ledger is empty. The minimatch 11.0.10 override clears
+GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 and avoids GHSA-3924-r96c-gp9w.
+Both TypeDoc and graphql-config still declare minimatch 10. The latter uses the
+public matcher unchanged. TypeDoc 0.28.20 is pinned because its Bun patch
+replaces the removed `matchOne` call with partial path matching. Undoing
+pattern negation during traversal preserves the original positive row check.
+Final file matching still honours negation.
 
-- `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), whose only fix is
-  minimatch 11. `typedoc` and `graphql-config` require `^10` and fail at
-  runtime on 11, and no 10.x release is patched. The entries expire on
-  2026-12-24 and 2027-01-05. Remove them only after upgrading both packages,
-  refreshing `bun.lock`, and confirming it resolves minimatch 11.0.8 or later.
+Use a frozen Bun install to apply the patch. When upgrading TypeDoc, check
+whether upstream handles minimatch 11 before dropping the patch and restoring
+the caret range. Remove the override once both tools resolve safe versions
+without it. Verify with `bun why minimatch`,
+`bun test tests/tool-globs.test.mjs`, `make docs-check`, and `bun run audit`.
 
 An expired or undated entry fails the gate, so an exception cannot outlive its
 review.
