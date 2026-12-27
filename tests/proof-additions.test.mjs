@@ -14,6 +14,7 @@ describe('Dafny proof additions', () => {
     expect(() => assertAllowedAdditions('function Singleton(n: int): set<int> { {n} }')).not.toThrow();
     expect(() => assertAllowedAdditions('lemma Missing()\n  ensures {0} == {1}')).toThrow('bodyless');
     expect(() => assertAllowedAdditions('lemma Missing() ensures {0} == {1}')).toThrow('bodyless');
+    expect(() => assertAllowedAdditions('lemma Missing()\n  ensures\n    {0} == {1}')).toThrow('bodyless');
     expect(() => assertAllowedAdditions('lemma Ok() {\n}')).not.toThrow();
   });
 
@@ -30,11 +31,8 @@ describe('Dafny proof additions', () => {
   });
 });
 
-it('rejects a standalone set expression as a lemma body', () => {
-  expect(() => assertAllowedAdditions('lemma Missing()\n  ensures\n    {0} == {1}')).toThrow('bodyless');
-});
-
 it('keeps generated obligations outside handwritten comments', () => {
+  expect(() => assertAllowedAdditions('/* note\n\n*/\n\nlemma Kept() {}', '\nlemma Kept() {}')).not.toThrow();
   const obligation = '  ensures false';
   const hidden = 'lemma Kept()\n  requires |@"\n  ensures false\n"| >= 0\n{}';
   expect(() => assertAllowedAdditions(hidden, 'lemma Kept()\n  ensures false\n{}')).toThrow('Unclosed');
@@ -53,10 +51,6 @@ it('accepts a brace-led statement body after the contract', () => {
     expect(() => assertAllowedAdditions(`${kind} Missing() ensures 0 in {0}`)).toThrow('bodyless');
   }
   expect(() => assertAllowedAdditions('lemma Added()\n  ensures true\n{ assert true; }')).not.toThrow();
-});
-
-it('preserves a balanced comment inserted before a generated blank line', () => {
-  expect(() => assertAllowedAdditions('/* note\n\n*/\n\nlemma Kept() {}', '\nlemma Kept() {}')).not.toThrow();
 });
 
 it('rejects split set comparisons after a specification keyword', () => {
@@ -95,22 +89,11 @@ it('requires bodies across modifier-led declaration boundaries', () => {
 });
 
 it('rejects forbidden constructs in code but permits them in comments', () => {
-  for (const construct of [
-    'assume false;',
-    'expect false;',
-    'decreases *',
-    '{:only}',
-    '{:extern}',
-    '{:extern "c_name"}',
-    '{:verify false }',
-    '{:verify /*skip*/ false}',
-    '{:axiom }',
-    '@Extern',
-    '@extern',
-    '@Axiom',
-    '@Verify(false)',
-    '@VerifyOnly'
-  ]) {
+  const statements = ['assume false;', 'expect false;', 'decreases *'];
+  const attributes = ['{:only}', '{:extern}', '{:extern "c_name"}', '{:axiom }'];
+  const disabled = ['{:verify false }', '{:verify /*skip*/ false}'];
+  const annotations = ['@Extern', '@extern', '@Axiom', '@Verify(false)', '@VerifyOnly'];
+  for (const construct of [...statements, ...attributes, ...disabled, ...annotations]) {
     expect(() => assertAllowedAdditions(`// ${construct}`)).not.toThrow();
     expect(() => assertAllowedAdditions(construct)).toThrow('forbidden');
   }
@@ -120,6 +103,7 @@ it('rejects bodyless declarations in compact modules and disjunctions', () => {
   for (const text of [
     'lemma Missing() ensures false lemma Present() {}',
     'module M { lemma Missing() ensures false }',
+    ...['class', 'module', 'trait'].map((kind) => `lemma Missing() ensures false\n${kind} C {}`),
     'lemma Missing() ensures true || {0} == {1}'
   ]) {
     expect(() => assertAllowedAdditions(text)).toThrow('bodyless');
@@ -138,13 +122,23 @@ it('ignores parameter defaults and accepts complete cardinalities', () => {
 });
 
 it('distinguishes literal, cardinality and multiset operands from bodies', () => {
-  for (const expression of ['"x" == "x"', "'x' == 'x'", 'multiset{0} == multiset{1}', '|{0}| == |{1}|']) {
+  const match = 'match b { case true => false case false => false }';
+  for (const expression of [match, '"x" == "x"', "'x' == 'x'", 'multiset{0} == multiset{1}', '|{0}| == |{1}|']) {
     for (const clause of ['requires', 'ensures']) {
       for (const generated of [undefined, '// generated']) {
-        const source = `${generated ?? ''}\nlemma Compare() ${clause} ${expression}`;
+        const source = `${generated ?? ''}\nlemma Compare(b: bool) ${clause} ${expression}`;
         expect(() => assertAllowedAdditions(source, generated)).toThrow('bodyless');
         expect(() => assertAllowedAdditions(`${source} {}`, generated)).not.toThrow();
       }
     }
   }
+});
+
+it('keeps generated contracts contiguous while allowing helper contracts and proof steps', () => {
+  const header = 'lemma Target(b: bool)\n  ensures b\n';
+  const base = `${header}{\n}`;
+  for (const extra of ['|| true', 'requires false'])
+    expect(() => assertAllowedAdditions(`${header}${extra}\n{\n}`, base)).toThrow('contract');
+  const helper = 'lemma Helper(b: bool) requires b {}';
+  expect(() => assertAllowedAdditions(`${helper}\n${header}{\n  Helper(b);\n}`, base)).not.toThrow();
 });

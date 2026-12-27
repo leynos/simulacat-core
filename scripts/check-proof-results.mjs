@@ -13,22 +13,18 @@ const sourcePathSchema = z
   .string()
   .regex(/^src\/.+\.ts$/)
   .refine((file) => !file.split('/').includes('..'));
-const targetListSchema = z
-  .array(z.string().min(1))
-  .min(1)
-  .refine((targets) => new Set(targets).size === targets.length);
+/** Require a non-empty set without silently dropping duplicate entries. */
+const uniqueList = (item) =>
+  item
+    .array()
+    .min(1)
+    .refine((xs) => new Set(xs).size === xs.length);
+const targetListSchema = uniqueList(z.string().min(1));
 const expectedTargetsSchema = z
   .record(sourcePathSchema, targetListSchema)
   .refine((targets) => Object.keys(targets).length > 0);
-const manifestFilesSchema = z
-  .array(sourcePathSchema)
-  .min(1)
-  .refine((files) => new Set(files).size === files.length);
-const runLogEntrySchema = z.looseObject({
-  type: z.string(),
-  cmd: z.string(),
-  file: z.string()
-});
+const manifestFilesSchema = uniqueList(sourcePathSchema);
+const runLogEntrySchema = z.looseObject({type: z.string(), cmd: z.string(), file: z.string()});
 const verificationRecordSchema = z.looseObject({
   type: z.literal('verify'),
   cmd: z.literal('check'),
@@ -41,12 +37,8 @@ const verificationRecordSchema = z.looseObject({
   lsc: z.literal('0.6.23')
 });
 
-const argumentsSchema = z.tuple([
-  z.string().min(1),
-  z.string().min(1),
-  z.coerce.number().int().nonnegative(),
-  z.string().min(1)
-]);
+const filePath = z.string().min(1);
+const argumentsSchema = z.tuple([filePath, filePath, z.coerce.number().int().nonnegative(), filePath]);
 if (import.meta.main) {
   const parsedArguments = argumentsSchema.safeParse(process.argv.slice(2));
   if (!parsedArguments.success) {
@@ -112,8 +104,14 @@ function assertInventoriesAgree(manifest, inventory) {
   }
 }
 
-/** Parses only the run records appended by this invocation. */
-function readAppendedRecords(file, offset) {
+/**
+ * Reads the current run from a shared or newly created verification log.
+ * @param file JSONL path.
+ * @param offset Number of earlier lines to skip.
+ * @returns Parsed records in append order.
+ * @example readAppendedRecords('.lemmascript/runs.jsonl', 0)
+ */
+export function readAppendedRecords(file, offset) {
   return readFileSync(file, 'utf8')
     .split(/\r?\n/)
     .slice(offset)
