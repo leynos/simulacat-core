@@ -33,27 +33,31 @@ function executableText(source) {
 
 /** Check each declaration separately, including compact module members. */
 function assertNoBodylessDeclarations(text) {
-  const declarations = text.split(/\b(?:lemma|method|function|predicate)\b/).slice(1);
+  const declarations = text.split(
+    /(?=\b(?:lemma|method|function|predicate|class|module|trait|datatype|codatatype|newtype|type|iterator|constructor)\b)/
+  );
   for (const declaration of declarations) {
+    if (!/^(?:lemma|method|function|predicate)\b/.test(declaration)) continue;
     if (!hasDeclarationBody(declaration)) throw new Error(`Proof addition has a bodyless declaration: ${declaration}`);
   }
 }
 
-const depthChanges = {'(': 1, '[': 1, ')': -1, ']': -1};
+const depthChanges = {'(': 1, '[': 1, '{': 1, ')': -1, ']': -1, '}': -1};
 
 /** Ignore set defaults inside parameters and braces that supply contract operands. */
 function hasDeclarationBody(declaration) {
   let depth = 0;
-  for (const token of declaration.matchAll(/[()[\]]|\{(?!:)/g)) {
-    if (token[0] !== '{') depth += depthChanges[token[0]];
-    else if (isBodyCandidate(depth, declaration.slice(0, token.index))) return true;
+  for (const token of declaration.matchAll(/[()[\]{}]/g)) {
+    if (token[0] === '{' && isBodyCandidate(depth, declaration, token.index)) return true;
+    depth += depthChanges[token[0]];
   }
   return false;
 }
 
 /** Only braces at the declaration level can start a body. */
-function isBodyCandidate(depth, prefix) {
-  return depth === 0 && startsBody(prefix);
+function isBodyCandidate(depth, declaration, index) {
+  if (depth !== 0 || /^\{\s*(?::|case\b)/.test(declaration.slice(index))) return false;
+  return startsBody(declaration.slice(0, index));
 }
 
 /** Generic return types end in >, but comparisons in specifications need a right operand. */
@@ -64,11 +68,20 @@ function startsBody(prefix) {
 
 /** A closing cardinality bar completes an operand. A logical disjunction does not. */
 function endsExpression(before) {
-  if (before.endsWith('|')) {
-    const bars = before.replaceAll('||', '').split('|').length - 1;
-    return !before.endsWith('||') && bars % 2 === 0;
-  }
+  if (before.endsWith('|')) return !before.endsWith('||') && before.split('|').length % 2 === 1;
   return !/(?:\b(?:ensures|requires|decreases|reads|modifies|in|then|else|multiset)|[=<>!+*(&|,:%{/-])$/.test(before);
+}
+
+/** lsc emits a signature at column zero and opens its body on a separate line. */
+function inHeader(line, active) {
+  return active ? !line.trimStart().startsWith('{') : /^(?:lemma|function|method|predicate)\b/.test(line);
+}
+
+/** Reject executable lines inserted between a generated signature and its body. */
+function checkedRun(pending, header) {
+  const addition = executableText(pending);
+  if (header && addition.trim()) throw new Error('Insertion in generated contract.');
+  return addition;
 }
 
 /** Rejects block comments spanning generated obligations by scanning each added run separately. */
@@ -76,20 +89,21 @@ function addedCode(maintained, generated) {
   const baseline = generated.split(/\r?\n/);
   const runs = [];
   let index = 0;
-  let pending = [];
+  let pending = '';
+  let header = false;
   for (const line of maintained.split(/\r?\n/)) {
     if (line !== baseline[index]) {
-      pending.push(line);
+      pending += `${line}\n`;
       continue;
     }
     index += 1;
-    // Blank lines are interchangeable and cannot carry an obligation.
     if (!line.trim()) continue;
-    runs.push(executableText(pending.join('\n')));
-    pending = [];
+    runs.push(checkedRun(pending, header));
+    header = inHeader(line, header);
+    pending = '';
   }
   if (index !== baseline.length) throw new Error('Maintained proof is not additions-only.');
-  runs.push(executableText(pending.join('\n')));
+  runs.push(executableText(pending));
   return runs.join('\n');
 }
 

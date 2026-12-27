@@ -11,7 +11,7 @@ import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import os from 'node:os';
 import path from 'node:path';
 import {z} from 'zod';
-import {readInventory} from './check-proof-results.mjs';
+import {readAppendedRecords, readInventory} from './check-proof-results.mjs';
 import {assertAllowedAdditions} from './proof-additions.mjs';
 
 const root = process.cwd();
@@ -30,11 +30,6 @@ const canaryRecordSchema = z.object({
   partial: z.literal(false),
   failed: z.array(z.string()).refine((targets) => targets.includes('canary_ensures')),
   lsc: z.literal('0.6.23')
-});
-const runLogEntrySchema = z.looseObject({
-  type: z.string(),
-  cmd: z.string(),
-  file: z.string()
 });
 /** Runs a child process with the pinned LemmaScript workspace on PATH. */
 function run(command, args, options = {}) {
@@ -148,11 +143,9 @@ export function canary(n: number): number {
       throw new Error(`False-postcondition canary behaved unexpectedly (exit ${result.status}).`);
     }
     const runLogPath = path.join(directory, '.lemmascript/runs.jsonl');
-    const canaryEntry = readFileSync(runLogPath, 'utf8')
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => runLogEntrySchema.parse(JSON.parse(line)))
-      .findLast((entry) => entry.cmd === 'check' && entry.file === 'canary.ts');
+    const canaryEntry = readAppendedRecords(runLogPath, 0).findLast(
+      (entry) => entry.cmd === 'check' && entry.file === 'canary.ts'
+    );
     if (!canaryEntry) throw new Error('Canary verification did not append its failure record.');
     const canaryRecord = canaryRecordSchema.safeParse(canaryEntry);
     if (!canaryRecord.success)
