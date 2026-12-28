@@ -121,8 +121,9 @@ state store, then exposes that state through REST and GraphQL surfaces.
   Loads the GraphQL SDL, builds the Yoga handler, and registers the custom
   media-type parser plugin.
 - `src/graphql/activity.ts`
-  Defines activity and history argument types, applies Relay pagination to
-  store query results, and projects seeded authors for the request.
+  Defines activity and history argument types, validates history time strings,
+  applies Relay pagination to store query results, and projects seeded authors
+  for the request.
 - `src/graphql/relay.ts`
   Defines `applyRelayPagination` and the associated cursor-pagination types.
 - `src/graphql/resolvers.ts`
@@ -173,9 +174,10 @@ Selectors provide the higher-level joins the handlers need:
 
 Repository activity ordering and reachable-commit history filtering live in
 `src/store/activity-query.ts`. The store helper accepts a scoped parent lookup
-and returns filtered, ordered entities. GraphQL applies Relay pagination and
-request-bound projections after that query; REST may reuse the same domain
-selection without importing GraphQL types.
+and parsed epoch bounds, then returns filtered, ordered entities. GraphQL
+validates time strings and applies Relay pagination and request-bound
+projections after that query; REST may reuse the same domain selection without
+importing GraphQL types.
 
 Commit history uses explicit `files` metadata and committer timestamps. It
 walks seeded parent links once per SHA, applies inclusive time and exact file

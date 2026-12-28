@@ -58,6 +58,14 @@ const invalidHistoryQuery = `query {
   }
 }`;
 
+const invalidUntilQuery = `query {
+  repository(owner: "acme", name: "demo") {
+    ref(qualifiedName: "refs/heads/main") {
+      target {... on Commit {history(first: 1, until: "invalid") {nodes {oid}}}}
+    }
+  }
+}`;
+
 const largeId = 2_147_483_648;
 const largeIssueNumber = largeId - 10_000;
 const largePullNumber = largeId - 20_000;
@@ -133,6 +141,15 @@ test('orders before slicing and projects activity from reachable commits only', 
     await expect(graphql(invalidHistoryQuery, {baseUrl: `http://127.0.0.1:${server.port}`})).rejects.toThrow(
       'Invalid since timestamp'
     );
+    const stateBefore = server.simulationStore.store.getState();
+    await expect(graphql(invalidUntilQuery, {baseUrl: `http://127.0.0.1:${server.port}`})).rejects.toThrow(
+      'Invalid until timestamp'
+    );
+    const stateAfter = server.simulationStore.store.getState();
+    expect(stateAfter.commits).toBe(stateBefore.commits);
+    expect(stateAfter.refs).toBe(stateBefore.refs);
+    expect(stateAfter.issues).toBe(stateBefore.issues);
+    expect(stateAfter.pullRequests).toBe(stateBefore.pullRequests);
   } finally {
     await server.ensureClose();
   }
@@ -179,16 +196,16 @@ test('history sorts matching commits before cursor slicing and honours inclusive
       sha: 'tip',
       parents: [{sha: 'middle'}],
       files: [{filename: 'docs/a.md'}],
-      commit: {committer: {date: '2026-01-03T00:00:00Z'}}
+      commit: {committer: {date: '2026-01-01T00:00:00Z'}}
     },
     {
       ...coords,
       sha: 'middle',
       parents: [{sha: 'old'}],
       files: [{filename: 'docs/a.md'}],
-      commit: {committer: {date: '2026-01-02T00:00:00Z'}}
+      commit: {committer: {date: '2026-01-03T00:00:00Z'}}
     },
-    {...coords, sha: 'old', files: [{filename: 'docs/a.md'}], commit: {committer: {date: '2026-01-01T00:00:00Z'}}}
+    {...coords, sha: 'old', files: [{filename: 'docs/a.md'}], commit: {committer: {date: '2026-01-02T00:00:00Z'}}}
   ];
   const server = await simulation({initialState: {...activityState, commits}}).listen({port: 0, host: '127.0.0.1'});
   try {
@@ -208,9 +225,9 @@ test('history sorts matching commits before cursor slicing and honours inclusive
       repository: {
         ref: {
           target: {
-            first: {nodes: [{oid: 'tip'}], pageInfo: {hasNextPage: true, endCursor: '0'}},
-            second: {nodes: [{oid: 'middle'}], pageInfo: {hasNextPage: true, endCursor: '1'}},
-            bounded: {nodes: [{oid: 'middle'}, {oid: 'old'}]}
+            first: {nodes: [{oid: 'middle'}], pageInfo: {hasNextPage: true, endCursor: '0'}},
+            second: {nodes: [{oid: 'old'}], pageInfo: {hasNextPage: true, endCursor: '1'}},
+            bounded: {nodes: [{oid: 'old'}, {oid: 'tip'}]}
           }
         }
       }

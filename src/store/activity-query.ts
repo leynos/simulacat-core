@@ -2,7 +2,7 @@
 import type {GitHubCommit} from './entities.ts';
 
 export type ActivityOrder = {orderBy?: {field: string; direction: string}};
-export type CommitHistoryFilter = {since?: string; until?: string; path?: string};
+export type CommitHistoryFilter = {since?: number | undefined; until?: number | undefined; path?: string | undefined};
 
 /** Put malformed timestamps after valid ones in either direction. */
 const compareTimes = (left: string, right: string, sign: number): number => {
@@ -24,14 +24,6 @@ export function orderActivity<T extends {updated_at: string}>(items: T[], {order
   return items.toSorted((left, right) => compareTimes(left.updated_at, right.updated_at, sign));
 }
 
-/** Parse a supplied history bound without silently treating an error as empty history. */
-const parseBound = (value: string | undefined, name: 'since' | 'until', fallback: number): number => {
-  if (value === undefined) return fallback;
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) throw new Error(`Invalid ${name} timestamp`);
-  return parsed;
-};
-
 /** Match a complete file or directory segment, so docs excludes docs-old. */
 const touchesPath = (node: GitHubCommit, path: string | undefined): boolean => {
   if (!path) return true;
@@ -42,6 +34,21 @@ const touchesPath = (node: GitHubCommit, path: string | undefined): boolean => {
 const isWithinTimeBounds = (timestamp: number, filters: CommitHistoryFilter, since: number, until: number): boolean => {
   if (Number.isNaN(timestamp)) return filters.since === undefined && filters.until === undefined;
   return timestamp >= since && timestamp <= until;
+};
+
+/** Traverse only parents resolved by the caller's repository-scoped lookup. */
+const reachableCommits = (tip: GitHubCommit, findParent: (sha: string) => GitHubCommit | undefined): GitHubCommit[] => {
+  const seen = new Map<string, GitHubCommit>();
+  const pending = [tip];
+  for (const node of pending) {
+    if (seen.has(node.sha)) continue;
+    seen.set(node.sha, node);
+    for (const {sha} of node.parents) {
+      const parent = findParent(sha);
+      if (parent) pending.push(parent);
+    }
+  }
+  return [...seen.values()];
 };
 
 /** Read reachable commits once, then filter and order before GraphQL slices them.
@@ -55,20 +62,10 @@ export function historyCommits(
   findParent: (sha: string) => GitHubCommit | undefined,
   filters: CommitHistoryFilter
 ): GitHubCommit[] {
-  const since = parseBound(filters.since, 'since', -Infinity);
-  const until = parseBound(filters.until, 'until', Infinity);
+  const since = filters.since ?? -Infinity;
+  const until = filters.until ?? Infinity;
   const path = filters.path?.replace(/\/+$/, '');
-  const seen = new Map<string, GitHubCommit>();
-  const pending = [tip];
-  for (const node of pending) {
-    if (seen.has(node.sha)) continue;
-    seen.set(node.sha, node);
-    for (const {sha} of node.parents) {
-      const parent = findParent(sha);
-      if (parent) pending.push(parent);
-    }
-  }
-  const matches = [...seen.values()].filter((node) => {
+  const matches = reachableCommits(tip, findParent).filter((node) => {
     const timestamp = Date.parse(node.commit.committer.date);
     return isWithinTimeBounds(timestamp, filters, since, until) && touchesPath(node, path);
   });

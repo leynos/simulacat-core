@@ -7,6 +7,14 @@ import {applyRelayPagination, type PageArgs} from './relay.ts';
 export type ActivityArgs = PageArgs & {orderBy?: {field: string; direction: string}};
 export type HistoryArgs = PageArgs & {since?: string; until?: string; path?: string};
 
+/** Reject malformed transport timestamps before reading store state. */
+const parseHistoryBound = (value: string | undefined, name: 'since' | 'until'): number | undefined => {
+  if (value === undefined) return undefined;
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) throw new Error(`Invalid ${name} timestamp`);
+  return parsed;
+};
+
 /** Project the common activity identity and label connection from the REST fixture.
  * @param store Store containing the separately seeded user projection.
  * @param item Stored issue or pull request.
@@ -43,11 +51,16 @@ export function commitHistory<T>(
   args: HistoryArgs,
   project: (commit: DataSchemas['Commit']) => T
 ) {
+  const filters = {
+    since: parseHistoryBound(args.since, 'since'),
+    until: parseHistoryBound(args.until, 'until'),
+    path: args.path
+  };
   const state = store.store.getState();
   const matches = historyCommits(
     tip,
     (sha) => store.selectors.getCommit(state, {owner: tip.owner, repo: tip.repo, sha}),
-    args
+    filters
   );
   return applyRelayPagination(matches, args, project);
 }

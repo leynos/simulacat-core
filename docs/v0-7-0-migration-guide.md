@@ -61,7 +61,9 @@ IDs remain accepted. A GraphQL `databaseId` beyond signed 32-bit `Int` returns
 `null` with a coercion error; choose in-range IDs for GraphQL reads. Use valid
 timestamps for incremental imports. A commit target's `history` walks reachable
 parents and filters inclusive `since` and `until` bounds or an exact file or
-directory `path` before pagination. Invalid time bounds return an error. See the
+directory `path` before pagination. Use `orderBy: UPDATED_AT` on issue or pull
+request connections to sort before Relay slicing. Invalid time bounds return an
+error. See the
 [repository activity guide](users-guide.md#read-repository-activity-over-graphql).
 
 ## What does not need to change
