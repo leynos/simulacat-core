@@ -116,6 +116,9 @@ function corrupt(name: string, code: Corruption['code'], apply: Corruption['appl
   return {name, code, apply};
 }
 const corruptions = [
+  corrupt('unknown blob repository', 'unknown-reference', (state) => {
+    rowAt(state.blobs).repo = 'ghost';
+  }),
   corrupt('unknown owner', 'unknown-reference', (state) => {
     rowAt(state.repositories).owner = 'ghost';
   }),
