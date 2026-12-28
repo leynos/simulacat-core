@@ -1958,10 +1958,10 @@ observation counters in scratch copies. All 26 tests passed.
   and a cross-owner pull request. Every program includes all eight kinds. The
   same programs compare converted coordinates, input containment and array
   lengths, including caught failures. Both oracles reported the expected error
-  on each of 200 corruptions. Counts were 19 unknown owners, 20 unknown
-  authors, 20 unknown memberships, 21 wrong installations, 18 missing heads, 24
-  wrong head SHAs, 19 foreign bases, 20 dangling parents, 21 padded collisions
-  and 18 case-only duplicates.
+  on each of 200 corruptions. Counts were 16 unknown blob repositories, 21
+  unknown owners, 19 unknown authors, 14 unknown memberships, 18 wrong
+  installations, 27 missing heads, 15 wrong head SHAs, 14 foreign bases, 17
+  dangling parents, 14 padded collisions and 25 case-only duplicates.
 - `INV-3` exercised 249 stored issues and 251 stored pull requests across
   all eight boundary values. The 500 mixed sequences contained 965 automatic,
   1,150 valid explicit and 851 invalid requests. Removing integrality checks
@@ -2256,10 +2256,20 @@ Clean main timed out in a different queued write test. Using the CI pin, Bun
 1.3.11, with the same CPU settings and unchanged timeout, the ref layer passed
 660 tests in 160.751 seconds and composition passed 770 in 180.771 seconds. The
 complete stack passed 773 tests in 183.549 seconds, including 70.315 seconds
-for the published examples. This exceeded the 174.85-second limit. Repeat under
-lower host load with identical settings and coverage.
+for the published examples. This exceeded the 174.85-second limit. Two more
+runs took 177.574 and 175.063 seconds. The fixture properties together took
+1.207, 1.068 and 0.897 seconds respectively across the three runs. Reducing
+counts could not recover the first two overruns. Retaining 200 runs per
+property, the repeat at lower load passed in 148.204 seconds on `7ed5e63`.
 
-The total is 5,599 net code lines in 62 files. This leaves one line and six
+On 28 December, removing blob validation failed both a named test and the
+generated oracle comparison. Bypassing the open and closed pull request
+timestamp guards separately failed the corresponding field-path tests. Sharing
+a single-row selector and grouping lifecycle cases saved two net lines. Weave
+retained the ownership checks alongside the new cases. The composition layer
+passed 774 tests in 146.856 seconds.
+
+The total is 5,597 net code lines in 62 files. This leaves three lines and six
 files under the revised ceiling. Configuration uses 82 net lines in seven
 files, and documentation uses 478 net lines in 12 files. The largest changed
 code file is 362 lines.
