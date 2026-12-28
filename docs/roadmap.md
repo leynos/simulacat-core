@@ -219,6 +219,9 @@ docs/github-rest-api-audit.md §Recommended Follow-Ups.
   - Fix broken or partial ref behaviours that prevent meaningful reads.
   - Success: GraphQL can answer repository ref and history queries without
     placeholder-only data.
+  - PR #175 adds seeded-parent commit history with time and path filters. This
+    step stays open until the repository-ref behaviour and complete success
+    criterion are validated together.
 - [ ] 2.1.2. Add basic tree traversal backed by repository blob state.
   - Carries the tree-traversal portion of legacy task label `2.1.1`.
   - Requires 2.1.1.

@@ -453,9 +453,12 @@ values outside the signed 32-bit range. Commit filenames retain significant
 whitespace for exact path queries.
 
 The current entity model is intentionally narrow. It supports early read
-surfaces for refs, commits, issues, and pull requests. Do not expand it into
-reviews, labels, timelines, mergeability, checks, or actor-aware permissions
-without updating the relevant roadmap item and design documentation.
+surfaces for refs, commits, issues, pull requests, and fixture-only issue and
+pull request labels. The latter are embedded names, not the mutable
+repository-scoped label entities planned in roadmap step 1.5 and the
+[repository label design](architecture.md#repository-label-slice). Do not add
+reviews, timelines, mergeability, checks, or actor-aware permissions without
+updating the relevant roadmap item and design documentation.
 
 ### Shared write actions
 

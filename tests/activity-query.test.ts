@@ -5,6 +5,7 @@ import {commitHistory} from '../src/graphql/activity.ts';
 import {historyCommits, orderActivity} from '../src/store/activity-query.ts';
 import {buildCommitFixture, buildIssueFixture, buildPullRequestFixture} from '../src/store/builders.ts';
 import {githubCommitSchema, githubIssueSchema, githubPullRequestSchema} from '../src/store/entities.ts';
+import {labelSchema} from '../src/store/entities/label.ts';
 import {ENTITY_ID_OFFSETS} from '../src/store/entity-id-offsets.ts';
 import type {ExtendedSimulationStore} from '../src/store/index.ts';
 
@@ -104,6 +105,12 @@ test('commit filenames keep significant whitespace and reject empty paths', () =
   const commit = githubCommitSchema.parse({...coordinates, sha: 'spaced', files: [{filename: ' docs/a.md '}]});
   expect(commit.files?.[0]?.filename).toBe(' docs/a.md ');
   expect(githubCommitSchema.safeParse({...coordinates, files: [{filename: ''}]}).success).toBe(false);
+});
+
+test('fixture label names trim display whitespace and reject empty names', () => {
+  expect(labelSchema.parse({name: ' bug '}).name).toBe('bug');
+  expect(labelSchema.safeParse({name: ''}).success).toBe(false);
+  expect(labelSchema.safeParse({name: ' '}).success).toBe(false);
 });
 
 test('invalid commit history bounds fail clearly before traversal', () => {

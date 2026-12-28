@@ -171,3 +171,51 @@ test('large REST IDs remain seeded while nullable GraphQL databaseId reports coe
     await server.ensureClose();
   }
 });
+
+test('history sorts matching commits before cursor slicing and honours inclusive until', async () => {
+  const commits = [
+    {
+      ...coords,
+      sha: 'tip',
+      parents: [{sha: 'middle'}],
+      files: [{filename: 'docs/a.md'}],
+      commit: {committer: {date: '2026-01-03T00:00:00Z'}}
+    },
+    {
+      ...coords,
+      sha: 'middle',
+      parents: [{sha: 'old'}],
+      files: [{filename: 'docs/a.md'}],
+      commit: {committer: {date: '2026-01-02T00:00:00Z'}}
+    },
+    {...coords, sha: 'old', files: [{filename: 'docs/a.md'}], commit: {committer: {date: '2026-01-01T00:00:00Z'}}}
+  ];
+  const server = await simulation({initialState: {...activityState, commits}}).listen({port: 0, host: '127.0.0.1'});
+  try {
+    const query = `query {
+      repository(owner: "acme", name: "demo") {
+        ref(qualifiedName: "refs/heads/main") {
+          target {... on Commit {
+            first: history(first: 1, path: "docs") {nodes {oid} pageInfo {hasNextPage endCursor}}
+            second: history(first: 1, after: "0", path: "docs") {nodes {oid} pageInfo {hasNextPage endCursor}}
+            bounded: history(until: "2026-01-02T00:00:00Z", path: "docs") {nodes {oid}}
+          }}
+        }
+      }
+    }`;
+    const result = await graphql(query, {baseUrl: `http://127.0.0.1:${server.port}`});
+    expect(result).toEqual({
+      repository: {
+        ref: {
+          target: {
+            first: {nodes: [{oid: 'tip'}], pageInfo: {hasNextPage: true, endCursor: '0'}},
+            second: {nodes: [{oid: 'middle'}], pageInfo: {hasNextPage: true, endCursor: '1'}},
+            bounded: {nodes: [{oid: 'middle'}, {oid: 'old'}]}
+          }
+        }
+      }
+    });
+  } finally {
+    await server.ensureClose();
+  }
+});
