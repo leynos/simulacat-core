@@ -19,7 +19,7 @@ const historyBound = fc.integer({min: 0, max: 10});
 const historyBounds = fc.tuple(historyBound, historyBound);
 
 /** Build one pull request for activity ordering contracts. */
-const makePull = (number: number, updated_at: string) =>
+const makePull = ({number, updated_at}: {number: number; updated_at: string}) =>
   buildPullRequestFixture({
     ...coordinates,
     number,
@@ -38,7 +38,14 @@ for (const [name, items] of [
       buildIssueFixture({...coordinates, number: 3, title: 'New', updated_at: newest})
     ]
   ],
-  ['pull requests', [makePull(1, oldest), makePull(2, invalid), makePull(3, newest)]]
+  [
+    'pull requests',
+    [
+      makePull({number: 1, updated_at: oldest}),
+      makePull({number: 2, updated_at: invalid}),
+      makePull({number: 3, updated_at: newest})
+    ]
+  ]
 ] as const) {
   test(`${name} put malformed timestamps after valid chronological results`, () => {
     expect(
@@ -74,7 +81,13 @@ test('updated ordering is stable on equal timestamps', () => {
 });
 
 /** Assert the generated order and stable tie rule in either direction. */
-const expectChronologicalOrder = (items: {number: number; updated_at: string}[], descending: boolean): void => {
+const expectChronologicalOrder = ({
+  items,
+  descending
+}: {
+  items: {number: number; updated_at: string}[];
+  descending: boolean;
+}): void => {
   for (let index = 1; index < items.length; index++) {
     const left = Date.parse(items[index - 1]!.updated_at);
     const right = Date.parse(items[index]!.updated_at);
@@ -90,7 +103,7 @@ test('updated ordering preserves sortedness and all identities for arbitrary fix
       const direction = descending ? 'DESC' : 'ASC';
       const sorted = orderActivity(items, {orderBy: {field: 'UPDATED_AT', direction}});
       expect(sorted.map((item) => item.number).toSorted((a, b) => a - b)).toEqual(items.map((item) => item.number));
-      expectChronologicalOrder(sorted, descending);
+      expectChronologicalOrder({items: sorted, descending});
     }),
     {numRuns: 100}
   );
@@ -119,8 +132,9 @@ test('commit filenames keep significant whitespace and reject empty paths', () =
   expect(githubCommitSchema.safeParse({...coordinates, files: [{filename: ' '}]}).success).toBe(false);
 });
 
-test('fixture label names trim display whitespace and reject empty names', () => {
+test('fixture label names trim display whitespace and reject empty or missing names', () => {
   expect(labelSchema.parse({name: ' bug '}).name).toBe('bug');
+  expect(labelSchema.safeParse({}).success).toBe(false);
   expect(labelSchema.safeParse({name: ''}).success).toBe(false);
   expect(labelSchema.safeParse({name: ' '}).success).toBe(false);
 });
@@ -198,7 +212,15 @@ test('unbounded history puts malformed commit times last', () => {
 });
 
 /** Build one node's reachable parents with a possible shared link or cycle. */
-const generatedParents = (index: number, length: number, cyclic: boolean): {sha: string}[] => {
+const generatedParents = ({
+  index,
+  length,
+  cyclic
+}: {
+  index: number;
+  length: number;
+  cyclic: boolean;
+}): {sha: string}[] => {
   const parents: {sha: string}[] = [];
   if (index + 1 < length) parents.push({sha: `sha-${index + 1}`});
   else if (cyclic) parents.push({sha: 'sha-0'});
@@ -207,12 +229,12 @@ const generatedParents = (index: number, length: number, cyclic: boolean): {sha:
 };
 
 /** Build a reachable chain with shared parents and an optional final cycle. */
-const generatedCommits = (times: number[], cyclic: boolean) =>
+const generatedCommits = ({times, cyclic}: {times: number[]; cyclic: boolean}) =>
   times.map((seconds, index) =>
     buildCommitFixture({
       ...coordinates,
       sha: `sha-${index}`,
-      parents: generatedParents(index, times.length, cyclic),
+      parents: generatedParents({index, length: times.length, cyclic}),
       files: [{filename: index % 2 === 0 ? 'docs/a.md' : 'docs-old/b.md'}],
       commit: {committer: {date: new Date(seconds * 1000).toISOString()}}
     })
@@ -221,9 +243,7 @@ const generatedCommits = (times: number[], cyclic: boolean) =>
 /** Independent expected predicate for a bounded, exact-segment path query. */
 const expectedHistoryMatch = (
   node: ReturnType<typeof buildCommitFixture>,
-  path: string,
-  since: number,
-  until: number
+  {path, since, until}: {path: string; since: number; until: number}
 ): boolean => {
   const timestamp = Date.parse(node.commit.committer.date);
   const normalizedPath = path.replace(/\/+$/, '');
@@ -243,14 +263,14 @@ test('reachable history property preserves bounds, identities, order, and varied
       fc.constantFrom('docs', 'docs/', 'docs-old', 'docs/a.md', 'doc'),
       historyBounds,
       (times, cyclic, path, [firstBound, secondBound]) => {
-        const commits = generatedCommits(times, cyclic);
+        const commits = generatedCommits({times, cyclic});
         const lookup = new Map(commits.map((node) => [node.sha, node]));
         const since = Math.min(firstBound, secondBound) * 1000;
         const until = Math.max(firstBound, secondBound) * 1000;
         const matching = historyCommits(commits[0]!, (sha) => lookup.get(sha), {path, since, until});
         expect(matching.map((node) => node.sha).toSorted()).toEqual(
           commits
-            .filter((node) => expectedHistoryMatch(node, path, since, until))
+            .filter((node) => expectedHistoryMatch(node, {path, since, until}))
             .map((node) => node.sha)
             .toSorted()
         );

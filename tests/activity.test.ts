@@ -112,6 +112,13 @@ const largeIdQuery = `query {
 test('orders before slicing and projects activity from reachable commits only', async () => {
   const server = await simulation({initialState: activityState}).listen({port: 0, host: '127.0.0.1'});
   try {
+    const seededState = server.simulationStore.store.getState();
+    const entitiesBeforeRead = structuredClone({
+      issues: seededState.issues,
+      pullRequests: seededState.pullRequests,
+      refs: seededState.refs,
+      commits: seededState.commits
+    });
     const result = await graphql(activityQuery, {baseUrl: `http://127.0.0.1:${server.port}`});
     const fields = {
       author: {
@@ -138,6 +145,13 @@ test('orders before slicing and projects activity from reachable commits only', 
         }
       }
     });
+    const stateAfterRead = server.simulationStore.store.getState();
+    expect({
+      issues: stateAfterRead.issues,
+      pullRequests: stateAfterRead.pullRequests,
+      refs: stateAfterRead.refs,
+      commits: stateAfterRead.commits
+    }).toEqual(entitiesBeforeRead);
     await expect(graphql(invalidHistoryQuery, {baseUrl: `http://127.0.0.1:${server.port}`})).rejects.toThrow(
       'Invalid since timestamp'
     );
