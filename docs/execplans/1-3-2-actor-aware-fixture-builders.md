@@ -2210,8 +2210,12 @@ under the original CPU settings.
 On 25 December, the root advisory exception expired. Prerequisite #171 removed
 both root exceptions by upgrading minimatch and adapting TypeDoc. The three
 feature layers replayed without conflicts above `798fe2c`. Measure the feature
-against that prerequisite to exclude its independent tool changes. The isolated
-proof workspace still reports its own advisories.
+against that prerequisite to exclude its independent tool changes. On 27
+December, #171 landed as `74b9571`. Its tree matches `798fe2c`. Both lower
+layers retained identical trees and patch series on replay, and the top layer
+replayed without conflicts. The root manifest and lockfile now match main
+across all three layers. The isolated proof workspace still reports its own
+advisories.
 
 The scanner now checks compact declarations separately, ignores parameter
 defaults and distinguishes closing cardinality bars from pending operators.
@@ -2224,10 +2228,41 @@ and disjunction, using the existing cases. The ref layer passed 657 tests in
 93.50 seconds and composition passed 767 in 96.14 seconds. The verifier checked
 17 ref and eight numbering declarations with zero audit findings.
 
-The total is 5,600 net code lines in 62 files. This uses the full approved line
-allowance and leaves six files under the revised ceiling. Configuration uses 82
-net lines in seven files, and documentation uses 478 net lines in 12 files. The
-largest changed code file is 362 lines.
+On 26 December, the proof scanner rejected a valid quoted comparison and
+accepted a bodyless multiset comparison. Preserve a neutral operand for
+literals and treat the multiset keyword as requiring an operand. Grouping
+modifier cases by declaration kind and sharing the cardinality matrix kept the
+change at zero net lines. Both scanning modes now check strings, characters,
+cardinalities and multisets under both contract clauses with and without a
+body. The guide lists Bun 1.3.11 alongside the proof prerequisites.
+
+The ref layer passed 658 tests in 165.751 seconds elapsed on repeat. Under
+contention the determinism test exceeded five seconds on the composition layer.
+It passed in 401 milliseconds alone. The repeat passed all 768 tests in 219.481
+seconds elapsed. The hosted run took 128.60 seconds for the tests and 149
+seconds for the combined gate. The hosted comparison is supplementary. Keep the
+original local timing limit, timeout and all 200 generated programs.
+
+On 28 December, all three layers replayed cleanly over #176 at `cd6fd27`,
+retaining its GraphQL trace label and media type handling. The scanner now
+stops at sibling declarations, skips match arms and protects the generated
+signature and specification from insertions. Inserting either `|| true` or
+`requires false` into the REST companion failed validation. Sharing the
+verification log reader and grouping regression cases saved one net line across
+the repair, without removing proof targets.
+
+The pagination case timed out three times under Bun 1.4.4 and passed alone.
+Clean main timed out in a different queued write test. Using the CI pin, Bun
+1.3.11, with the same CPU settings and unchanged timeout, the ref layer passed
+660 tests in 160.751 seconds and composition passed 770 in 180.771 seconds. The
+complete stack passed 773 tests in 183.549 seconds, including 70.315 seconds
+for the published examples. This exceeded the 174.85-second limit. Repeat under
+lower host load with identical settings and coverage.
+
+The total is 5,599 net code lines in 62 files. This leaves one line and six
+files under the revised ceiling. Configuration uses 82 net lines in seven
+files, and documentation uses 478 net lines in 12 files. The largest changed
+code file is 362 lines.
 
 The two kernel headers added 15 net code lines to explain the proof links. The
 guide identifies the generated ancestors in three further lines. Fresh
