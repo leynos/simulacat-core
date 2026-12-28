@@ -14,12 +14,13 @@ function seedRepository(input: Partial<Omit<ScenarioRepositoryInput, 'owner' | '
 }
 
 /** Requires a builder call to report a structured invalid-input error. */
-function expectInvalidInput(build: () => void) {
+function expectInvalidInput(build: () => void, field?: string) {
   try {
     build();
   } catch (error) {
     expect(error).toBeInstanceOf(FixtureScenarioError);
     expect(error).toMatchObject({code: 'invalid-input'});
+    if (field) expect(error).toMatchObject({violations: [{path: ['attributes', field]}]});
     return;
   }
   throw new Error('Expected invalid fixture input');
@@ -29,6 +30,28 @@ function expectInvalidInput(build: () => void) {
 function isDeeplyFrozen<Value>(value: Value): boolean {
   if (!(value instanceof Object)) return true;
   return Object.isFrozen(value) && Object.values(value).every((child) => isDeeplyFrozen(child));
+}
+
+for (const [kind, state, field] of [
+  ['issue', 'open', 'closed_at'],
+  ['pullRequest', 'open', 'closed_at'],
+  ['pullRequest', 'closed', 'merged_at']
+] as const) {
+  it(`rejects ${field} for ${state} ${kind}`, () => {
+    expectInvalidInput(
+      () =>
+        buildFixtureScenario((scenario) => {
+          const author = scenario.user({login: 'alice'});
+          const repository = scenario.repository({owner: author, name: 'widgets'});
+          const attributes = {[field]: '2024-01-02T03:04:05.000Z'};
+          const input = {repository, author, title: 'Change', state, attributes};
+          if (kind === 'issue') return scenario.issue(input);
+          const head = scenario.branch({repository, name: 'feature'});
+          return scenario.pullRequest({...input, head});
+        }),
+      field
+    );
+  });
 }
 
 describe('fixture attributes and ownership', () => {
@@ -60,7 +83,7 @@ describe('fixture attributes and ownership', () => {
     expect(result.initialState.issues?.[0]?.closed_at).toBe('2024-01-02T03:04:05.000Z');
   });
 
-  it('rejects owned, nested unknown and state-incompatible fields', () => {
+  it('rejects owned and nested unknown fields', () => {
     expectInvalidInput(() =>
       buildFixtureScenario((scenario) => {
         const alice = scenario.user({login: 'alice'});
@@ -76,21 +99,6 @@ describe('fixture attributes and ownership', () => {
     const security = {advanced_security: {status: 'enabled'}};
     Reflect.set(security.advanced_security, 'extra', true);
     expectInvalidInput(() => seedRepository({attributes: {security_and_analysis: security}}));
-    expectInvalidInput(() =>
-      buildFixtureScenario((scenario) => {
-        const alice = scenario.user({login: 'alice'});
-        const acme = scenario.organization({login: 'acme', members: [alice]});
-        const widgets = scenario.repository({owner: acme, name: 'widgets'});
-        return scenario.issue({
-          repository: widgets,
-          author: alice,
-          title: 'Open',
-          attributes: {
-            closed_at: '2024-01-02T03:04:05.000Z'
-          }
-        });
-      })
-    );
   });
 
   it('copies caller inputs and freezes its state and handles', () => {
