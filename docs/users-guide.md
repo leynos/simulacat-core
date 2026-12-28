@@ -746,13 +746,20 @@ loggers and other servers' settings unchanged.
 
 Seed issues and pull requests with numeric `id`, `user.login`, and optional
 `labels` such as `[{"name": "bug"}]`. The GraphQL connections expose
-`databaseId`, `author.login`, and label nodes. Ordering by `UPDATED_AT` sorts
-before pagination and preserves fixture order on ties. Use explicit unique IDs
-and ISO 8601 timestamps when testing incremental imports.
+`databaseId`, a seeded author's profile fields, and label nodes. Seed the
+matching login in `initialState.users` to resolve `author`; an unseeded author
+is `null`. REST accepts larger integer IDs, but GraphQL's nullable
+`databaseId: Int` returns `null` with a coercion error when an explicit or
+number-derived ID exceeds its signed 32-bit range. Ordering by `UPDATED_AT`
+sorts before pagination, preserves fixture order on ties, and places malformed
+timestamps after valid ones. Use explicit unique IDs and ISO 8601 timestamps
+when testing incremental imports.
 
 A ref's commit target supports `history` over seeded parent links. Each SHA
 appears once, newest committer timestamp first. Missing parents end that
 ancestry path. The inclusive `since` and `until` bounds and exact file or
 directory `path` filter apply before Relay pagination. Seed top-level `files`
 entries such as `[{"filename": "docs/guide.md"}]` for path queries. The
-simulator does not infer file changes from trees or follow renames.
+simulator preserves filename whitespace exactly and does not infer file changes
+from trees or follow renames. An invalid `since` or `until` value returns a
+GraphQL error rather than an empty history.

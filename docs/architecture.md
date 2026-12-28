@@ -167,6 +167,12 @@ Selectors provide the higher-level joins the handlers need:
 - shallow commit reachability from a seeded ref
 - pull request relation lookup for base refs, head refs, and linked issues
 
+Repository activity ordering and reachable-commit history filtering live in
+`src/store/activity-query.ts`. The store helper accepts a scoped parent lookup
+and returns filtered, ordered entities. GraphQL applies Relay pagination and
+request-bound projections after that query; REST may reuse the same domain
+selection without importing GraphQL types.
+
 The early collaboration slices are deliberately narrow. They model enough state
 for REST and GraphQL reads to agree on refs, commits, issues, and pull
 requests, but they do not yet own collaboration policy. Mutations,

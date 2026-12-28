@@ -72,6 +72,7 @@ type ConverterSelectorStubs = {
 /** Members a converter test is allowed to stub. */
 type TestStoreSurface = {
   store: {getState: () => Record<string, never>};
+  schema: {users: {selectTableAsList: () => []}};
   selectors: {
     getRef: () => undefined;
     getRepository: () => RepositoryLookup | undefined;
@@ -87,13 +88,14 @@ const asTestStore = (store: TestStoreSurface): ExtendedSimulationStore => {
   return Object.assign(base, store);
 };
 
-// Each test supplies only the stubs its conversion reaches; every other
-// selector and schema slice stays unreachable because the fixtures carry no
-// linked owner, default branch, or pull request relations.
+// Each test supplies only the stubs its conversion reaches. The empty user
+// table makes fixture authors nullable without reaching account conversion;
+// other schema slices remain unused by these narrow projection tests.
 /** Builds a minimal store surface with per-test selector stubs. */
 const makeRepositoryConverterStore = (stubs?: ConverterSelectorStubs): ExtendedSimulationStore =>
   asTestStore({
     store: {getState: () => ({})},
+    schema: {users: {selectTableAsList: () => []}},
     selectors: {
       getRef: () => {},
       getRepository: stubs?.getRepository ?? (() => {}),
@@ -192,7 +194,7 @@ describe('issue and pull request GraphQL URL conversion', () => {
     });
 
     expect(projectIssueUrls(issue, baseUrls).html_url).toBe('http://localhost:3300/test-org/test-repo/issues/42');
-    const graphqlIssue = convertIssueToGraphql(repositoryStore, issue, baseUrls);
+    const graphqlIssue = convertIssueToGraphql(repositoryStore, issue, toGraphql, baseUrls);
     expect(graphqlIssue.url).toBe('http://localhost:3300/test-org/test-repo/issues/42');
   });
 
@@ -267,6 +269,7 @@ describe('pure GraphQL projection failures', () => {
         convertIssueToGraphql(
           store,
           withNullHtmlUrl(buildIssueFixture({...coordinates, number: 42, title: 'Issue'})),
+          toGraphql,
           baseUrls
         )
     },

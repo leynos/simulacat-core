@@ -172,12 +172,14 @@ export function convertRefToGraphql(
  *
  * @param simulationStore Simulation store used for resolving relations.
  * @param issue Issue fixture to convert.
+ * @param toGraphql Dispatcher used for a seeded author.
  * @param baseUrls Request-derived API and web bases for URL projection.
  * @returns The GraphQL issue object.
  */
 export function convertIssueToGraphql(
   simulationStore: ExtendedSimulationStore,
   issue: DataSchemas['Issue'],
+  toGraphql: ToGraphqlDispatcher,
   baseUrls: BaseUrls
 ): GraphQLData['Issue'] {
   const projectedIssue = projectIssueUrls(issue, baseUrls);
@@ -185,7 +187,7 @@ export function convertIssueToGraphql(
 
   return {
     __typename: 'Issue',
-    ...activityFields(issue),
+    ...activityFields(simulationStore, issue, toGraphql),
     id: issue.node_id,
     number: issue.number,
     title: issue.title,
@@ -227,7 +229,7 @@ export function convertPullRequestToGraphql(
 
   return {
     __typename: 'PullRequest',
-    ...activityFields(pullRequest),
+    ...activityFields(simulationStore, pullRequest, toGraphql),
     id: pullRequest.node_id,
     number: pullRequest.number,
     title: pullRequest.title,

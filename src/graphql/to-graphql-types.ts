@@ -161,7 +161,7 @@ export interface GraphQLData {
   Issue: {
     __typename: 'Issue';
     databaseId: number;
-    author: {__typename: 'User'; login: string};
+    author: GraphQLData['User'] | null;
     labels: (args: PageArgs) => Page<{name: string}>;
     id: string;
     number: number;
@@ -181,7 +181,7 @@ export interface GraphQLData {
   PullRequest: {
     __typename: 'PullRequest';
     databaseId: number;
-    author: {__typename: 'User'; login: string};
+    author: GraphQLData['User'] | null;
     labels: (args: PageArgs) => Page<{name: string}>;
     id: string;
     number: number;

@@ -27,7 +27,7 @@ const nonEmptyTrimmedString = (): z.ZodString => {
 
 const fileSchema = z.object({
   /** File path relative to the repository root. */
-  filename: nonEmptyTrimmedString()
+  filename: z.string().min(1)
 });
 
 const actorSchema = z

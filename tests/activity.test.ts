@@ -16,51 +16,113 @@ const item = {
   labels: [{name: 'bug'}]
 };
 
-test('orders before slicing and projects activity from reachable commits only', async () => {
-  const server = await simulation({
-    initialState: {
-      users: [],
-      organizations: [{login: 'acme'}],
-      repositories: [{owner: 'acme', name: 'demo'}],
-      branches: [{...coords, name: 'main'}],
-      blobs: [],
-      issues: [{...coords, number: 1, title: 'Old', updated_at: older}, item],
-      pullRequests: [{...item, number: 3, id: 43, base: {ref: 'main', sha: 'tip'}, head: {ref: 'work', sha: 'side'}}],
-      refs: [{...coords, qualifiedName: 'main', object: {sha: 'tip'}}],
-      commits: [
-        {...coords, sha: 'tip', parents: [{sha: 'parent'}], commit: {committer: {date: recent}}},
-        {...coords, sha: 'parent', files: [{filename: 'docs/a.md'}], commit: {committer: {date: older}}},
-        {...coords, sha: 'side', files: [{filename: 'docs/b.md'}]}
-      ]
+const activityState = {
+  users: [{login: 'ada', organizations: []}],
+  organizations: [{login: 'acme'}],
+  repositories: [{owner: 'acme', name: 'demo'}],
+  branches: [{...coords, name: 'main'}],
+  blobs: [],
+  issues: [{...coords, number: 1, title: 'Old', updated_at: older}, item],
+  pullRequests: [{...item, number: 3, id: 43, base: {ref: 'main', sha: 'tip'}, head: {ref: 'work', sha: 'side'}}],
+  refs: [{...coords, qualifiedName: 'main', object: {sha: 'tip'}}],
+  commits: [
+    {...coords, sha: 'tip', parents: [{sha: 'parent'}], commit: {committer: {date: recent}}},
+    {...coords, sha: 'parent', files: [{filename: 'docs/a.md '}], commit: {committer: {date: older}}},
+    {...coords, sha: 'side', files: [{filename: 'docs/b.md'}]}
+  ]
+};
+
+const activityQuery = `query {
+  repository(owner: "acme", name: "demo") {
+    issues(first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes {databaseId author {login url avatarUrl resourcePath} labels(first: 1) {nodes {name}}}
+      pageInfo {hasNextPage endCursor}
     }
-  }).listen({port: 0, host: '127.0.0.1'});
+    pullRequests(first: 1) {nodes {databaseId author {login url avatarUrl resourcePath} labels(first: 1) {nodes {name}}}}
+    old: issue(number: 1) {author {login url}}
+    ref(qualifiedName: "refs/heads/main") {target {... on Commit {
+      history(first: 1, path: "docs") {nodes {oid}}
+      exact: history(first: 1, path: "docs/a.md ") {nodes {oid}}
+      trimmed: history(first: 1, path: "docs/a.md") {nodes {oid}}
+      partial: history(first: 1, path: "doc") {nodes {oid}}
+      newer: history(first: 1, since: "2026-01-02T00:00:00Z") {totalCount nodes {oid}}
+    }}}
+  }
+}`;
+
+const invalidHistoryQuery = `query {
+  repository(owner: "acme", name: "demo") {
+    ref(qualifiedName: "refs/heads/main") {
+      target {... on Commit {history(first: 1, since: "invalid") {nodes {oid}}}}
+    }
+  }
+}`;
+
+const largeId = 2_147_483_648;
+const largeIssueNumber = largeId - 10_000;
+const largePullNumber = largeId - 20_000;
+const largeIdState = {
+  users: [],
+  organizations: [{login: 'acme'}],
+  repositories: [{owner: 'acme', name: 'demo'}],
+  branches: [],
+  blobs: [],
+  issues: [
+    {...coords, number: 4, title: 'Explicit issue', id: largeId},
+    {...coords, number: largeIssueNumber, title: 'Default issue'}
+  ],
+  pullRequests: [
+    {
+      ...item,
+      number: 5,
+      title: 'Explicit pull',
+      id: largeId,
+      base: {ref: 'main', sha: 'tip'},
+      head: {ref: 'work', sha: 'side'}
+    },
+    {
+      ...coords,
+      number: largePullNumber,
+      title: 'Default pull',
+      base: {ref: 'main', sha: 'tip'},
+      head: {ref: 'work', sha: 'side'}
+    }
+  ],
+  refs: [],
+  commits: []
+};
+
+const largeIdQuery = `query {
+  repository(owner: "acme", name: "demo") {
+    explicitIssue: issue(number: 4) {number databaseId}
+    defaultIssue: issue(number: ${largeIssueNumber}) {number databaseId}
+    explicitPull: pullRequest(number: 5) {number databaseId}
+    defaultPull: pullRequest(number: ${largePullNumber}) {number databaseId}
+  }
+}`;
+
+test('orders before slicing and projects activity from reachable commits only', async () => {
+  const server = await simulation({initialState: activityState}).listen({port: 0, host: '127.0.0.1'});
   try {
-    const result = await graphql(
-      `query {
-      repository(owner: "acme", name: "demo") {
-        issues(first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) {
-          nodes {databaseId author {login} labels(first: 1) {nodes {name}}}
-          pageInfo {hasNextPage endCursor}
-        }
-        pullRequests(first: 1) {nodes {databaseId author {login} labels(first: 1) {nodes {name}}}}
-        ref(qualifiedName: "refs/heads/main") {target {... on Commit {
-          history(first: 1, path: "docs") {nodes {oid}}
-          exact: history(first: 1, path: "docs/a.md") {nodes {oid}}
-          partial: history(first: 1, path: "doc") {nodes {oid}}
-          newer: history(first: 1, since: "2026-01-02T00:00:00Z") {totalCount nodes {oid}}
-        }}}
-      }
-    }`,
-      {baseUrl: `http://127.0.0.1:${server.port}`}
-    );
-    const fields = {author: {login: 'ada'}, labels: {nodes: [{name: 'bug'}]}};
+    const result = await graphql(activityQuery, {baseUrl: `http://127.0.0.1:${server.port}`});
+    const fields = {
+      author: {
+        login: 'ada',
+        url: `http://127.0.0.1:${server.port}/ada`,
+        resourcePath: '/ada',
+        avatarUrl: 'https://github.com/images/error/octocat_happy.gif'
+      },
+      labels: {nodes: [{name: 'bug'}]}
+    };
     expect(result).toEqual({
       repository: {
         issues: {nodes: [{...fields, databaseId: 42}], pageInfo: {hasNextPage: true, endCursor: '0'}},
         pullRequests: {nodes: [{...fields, databaseId: 43}]},
+        old: {author: null},
         ref: {
           target: {
             exact: {nodes: [{oid: 'parent'}]},
+            trimmed: {nodes: []},
             partial: {nodes: []},
             history: {nodes: [{oid: 'parent'}]},
             newer: {totalCount: 1, nodes: [{oid: 'tip'}]}
@@ -68,6 +130,43 @@ test('orders before slicing and projects activity from reachable commits only', 
         }
       }
     });
+    await expect(graphql(invalidHistoryQuery, {baseUrl: `http://127.0.0.1:${server.port}`})).rejects.toThrow(
+      'Invalid since timestamp'
+    );
+  } finally {
+    await server.ensureClose();
+  }
+});
+
+test('large REST IDs remain seeded while nullable GraphQL databaseId reports coercion errors', async () => {
+  const server = await simulation({initialState: largeIdState}).listen({port: 0, host: '127.0.0.1'});
+  try {
+    const root = `http://127.0.0.1:${server.port}`;
+    const issueResponse = await fetch(`${root}/repos/acme/demo/issues/4`);
+    expect(issueResponse.status).toBe(200);
+    expect(await issueResponse.json()).toMatchObject({id: largeId});
+    const pullResponse = await fetch(`${root}/repos/acme/demo/pulls/5`);
+    expect(pullResponse.status).toBe(200);
+    expect(await pullResponse.json()).toMatchObject({id: largeId});
+
+    const response = await fetch(`${root}/graphql`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({query: largeIdQuery})
+    });
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(JSON.parse(body)).toMatchObject({
+      data: {
+        repository: {
+          explicitIssue: {number: 4, databaseId: null},
+          defaultIssue: {number: largeIssueNumber, databaseId: null},
+          explicitPull: {number: 5, databaseId: null},
+          defaultPull: {number: largePullNumber, databaseId: null}
+        }
+      }
+    });
+    expect(body).toContain('Int cannot represent non 32-bit signed integer value');
   } finally {
     await server.ensureClose();
   }
