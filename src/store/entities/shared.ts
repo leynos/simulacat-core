@@ -1,6 +1,9 @@
 /** @file Shared Zod fragments for seeded GitHub entity schemas. */
 import {z} from 'zod';
 
+/** Trims and requires one non-empty stored coordinate component. */
+export const coordinateString = z.string().trim().min(1);
+
 /**
  * Validates and normalizes the `admin`/`push`/`pull` permission triple
  * shared by repository and installation fixtures.
