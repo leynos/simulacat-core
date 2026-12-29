@@ -221,6 +221,22 @@ const id = repositoryNodeId({owner: 'acme', name: 'awesome-repo'});
 console.log(id);
 ```
 
+## Migrating seeded refs
+
+A short `main` and `refs/heads/main` select the same branch. A full
+`refs/tags/v1` keeps its namespace even for a commit target. An unqualified
+name uses the object type. Other namespaces such as `refs/pull/1/head` keep
+their full key. Use the same short or full name in GraphQL. REST also accepts
+`heads/main` and `tags/v1` after the `git/ref/` path segment.
+
+Remove empty names, incomplete prefixes such as `refs/tags` and repeated
+prefixes such as `refs/heads/refs/heads/main`. A branch and tag with the same
+short name collide in a repository. Rename one before seeding both.
+
+REST interprets a leading `heads/` or `tags/` as a namespace. To request a
+branch literally named `heads/main`, use `git/ref/heads/heads/main`. For a
+branch named `tags/v1`, use `git/ref/heads/tags/v1`.
+
 ## Fixture builders
 
 Use the fixture builders when tests need parsed repository, branch, ref,
@@ -547,6 +563,20 @@ parse time. Repositories with the same short `name` remain distinct when their
 coexist safely.
 
 ## Breaking changes
+
+### 1.3.2 — Seeded ref keys (unreleased)
+
+Check these changes before the next pre-1.0 minor upgrade (0.7.0) or when
+testing the unreleased 0.6.5 changes. See
+[Migrating seeded refs](#migrating-seeded-refs) for accepted spellings and
+collision handling.
+
+| Seed input                           | Earlier behaviour                   | New behaviour       |
+| ------------------------------------ | ----------------------------------- | ------------------- |
+| `refs/heads/main` or `refs/tags/v1`  | Full spelling could become the key  | Uses `main` or `v1` |
+| Empty name after a prefix            | Could produce an empty key          | Rejected            |
+| Nested namespace                     | Could become a literal key          | Rejected            |
+| `refs/`, `refs/heads` or `refs/tags` | Could be treated as an ordinary ref | Rejected            |
 
 ### 1.1.1 — Narrowed store key helper input types
 

@@ -18,24 +18,10 @@ import type {BaseUrls} from '../../http/request-url.ts';
 import {GraphqlProjectionError} from '../projection-error.ts';
 import type {ExtendedSimulationStore} from '../../store/index.ts';
 import {branchStoreKey, repositoryNodeId} from '../../store/keys.ts';
+import {refLookupName} from '../../store/entities/ref-name.ts';
 import {projectRepositoryUrls} from '../../urls/index.ts';
 import {RepositoryVisibility} from '../../__generated__/resolvers-types.ts';
 import type {User} from '../../__generated__/resolvers-types.ts';
-
-/**
- * Normalizes a Git ref name for repository ref lookup.
- *
- * @param qualifiedName Ref name supplied by GraphQL, such as
- * `refs/heads/main`.
- * @returns The lookup ref name with a leading `refs/heads/` or `refs/tags/`
- * prefix removed.
- *
- * @example
- * ```ts
- * normalizeRefLookup('refs/heads/main') // 'main'
- * ```
- */
-const normalizeRefLookup = (qualifiedName: string) => qualifiedName.replace(/^refs\/(heads|tags)\//, '');
 
 interface ConversionContext {
   simulationStore: ExtendedSimulationStore;
@@ -157,10 +143,13 @@ export function convertRepositoryToGraphql(
           name: defaultBranchName
         },
     ref({qualifiedName}: {qualifiedName: string}) {
+      const lookup = refLookupName(qualifiedName);
+      if (lookup.tag === 'missing') return;
+
       const ref = simulationStore.selectors.getRef(state, {
         owner: repo.owner,
         repo: repo.name,
-        qualifiedName: normalizeRefLookup(qualifiedName)
+        qualifiedName: lookup.qualifiedName
       });
       return ref ? toGraphql(simulationStore, 'Ref', ref) : undefined;
     },
