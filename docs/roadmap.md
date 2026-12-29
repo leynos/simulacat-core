@@ -111,7 +111,11 @@ docs/github-rest-api-audit.md §Extension Surface.
   - Delivered: `PATCH /repos/{owner}/{repo}` updates repository
     `description` and `homepage` through `updateRepository`, and the result is
     observable through REST repository reads and GraphQL `repository`.
-- [ ] 1.3.2. Publish actor-aware fixture builders.
+- [x] 1.3.2. Publish actor-aware fixture builders.
+  - Delivered: the
+    [scenario composer](users-guide.md#composing-actor-aware-fixture-scenarios)
+    seeds related rows and actor handles. HTTP scenarios and an installed
+    package example exercise the public API.
   - Carries legacy task label `1.3.3`.
   - Requires 1.3.1.
   - Provide builders for repositories, refs, issues, and pull requests without

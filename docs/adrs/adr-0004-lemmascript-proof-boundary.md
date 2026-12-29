@@ -83,3 +83,13 @@ the final candidate.
 
 - [ExecPlan 1.3.2](../execplans/1-3-2-actor-aware-fixture-builders.md)
 - [LemmaScript 0.6.23 specification](https://github.com/midspiral/LemmaScript/tree/9ca0e126d1c8ddbfdf7bae574c487de4df13c05f)
+
+## Addendum of 20 December 2026
+
+Short and qualified branch or tag names now resolve to the same store key.
+Repository, branch and blob schemas trim owner and repository coordinates
+before key construction. Duplicate keys fail conversion. This preserves
+agreement between seed rows and lookups. Blob paths keep their spelling.
+
+The production proofs verified 17 ref and eight allocator declarations. Both
+Dafny audits returned zero findings.
