@@ -26,14 +26,12 @@ export function activityFields(
   item: DataSchemas['Issue'] | DataSchemas['PullRequest'],
   toGraphql: ToGraphqlDispatcher
 ) {
-  const user = store.schema.users
-    .selectTableAsList(store.store.getState())
-    .find(({login}) => login === item.user.login);
+  const user = linkedUser(store, item.user.login, toGraphql);
   return {
     databaseId: item.id,
     // The schema permits a missing actor, but every returned User must satisfy
     // Actor's non-null URL and resource path fields.
-    author: user ? toGraphql(store, 'User', user) : null,
+    author: user,
     labels: (args: PageArgs) => applyRelayPagination(item.labels ?? [], args)
   };
 }
@@ -63,4 +61,41 @@ export function commitHistory<T>(
     filters
   );
   return applyRelayPagination(matches, args, project);
+}
+
+/** A Git author may have no corresponding account on the simulated host. */
+function linkedUser(store: ExtendedSimulationStore, login: string | null, project: ToGraphqlDispatcher) {
+  const account = store.schema.users.selectTableAsList(store.store.getState()).find((user) => user.login === login);
+  return account ? project(store, 'User', account) : null;
+}
+
+/** Project independent author and commit pages for a pull request.
+ * @param store Seeded GitHub accounts.
+ * @param pull Request with explicit membership in connection order.
+ * @param project Request-scoped GraphQL dispatcher.
+ * @returns Merge status and a lazy commit connection.
+ */
+export function pullRequestActivity(
+  store: ExtendedSimulationStore,
+  pull: DataSchemas['PullRequest'],
+  project: ToGraphqlDispatcher
+) {
+  return {
+    mergeable: conflictStatus(pull.mergeable),
+    mergeStateStatus: pull.mergeable_state?.toUpperCase() ?? 'UNKNOWN',
+    commits: (args: PageArgs) =>
+      applyRelayPagination(pull.commit_authors ?? [], args, ({sha, logins}) => ({
+        commit: {
+          oid: sha,
+          authors: (page: PageArgs) =>
+            applyRelayPagination(logins, page, (login) => ({user: linkedUser(store, login, project)}))
+        }
+      }))
+  };
+}
+
+/** The API reports an unknown result until it has checked for conflicts. */
+function conflictStatus(mergeable: boolean | null) {
+  if (mergeable === null) return 'UNKNOWN';
+  return mergeable ? 'MERGEABLE' : 'CONFLICTING';
 }
