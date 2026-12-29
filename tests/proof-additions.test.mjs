@@ -135,7 +135,7 @@ it('distinguishes literal, cardinality and multiset operands from bodies', () =>
 });
 
 it('keeps generated contracts contiguous while allowing helper contracts and proof steps', () => {
-  const header = 'lemma Target(b: bool)\n  ensures b\n';
+  const header = 'lemma Target(b: bool)\n  ensures b &&\n    {0} == {0}\n';
   const base = `${header}{\n}`;
   for (const extra of ['|| true', 'requires false'])
     expect(() => assertAllowedAdditions(`${header}${extra}\n{\n}`, base)).toThrow('contract');

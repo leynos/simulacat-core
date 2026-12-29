@@ -77,6 +77,11 @@ function parseJson(contents, schema, label) {
   } catch (error) {
     throw new Error(`Invalid JSON in ${label}.`, {cause: error});
   }
+  return validate(value, schema, label);
+}
+
+/** Identifies the input that failed schema validation. */
+function validate(value, schema, label) {
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new Error(`Invalid ${label}: ${parsed.error.message}`);
   return parsed.data;
@@ -89,19 +94,15 @@ function readManifest(file) {
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'))
     .map((line) => line.split(/\s+/, 1)[0]);
-  return manifestFilesSchema.parse(manifest);
+  return validate(manifest, manifestFilesSchema, `LemmaScript manifest ${file}`);
 }
 
 /** Fails when expected targets and manifest inputs do not describe the same files. */
 function assertInventoriesAgree(manifest, inventory) {
-  const missingInventory = manifest.filter((file) => !inventory.includes(file));
-  if (missingInventory.length > 0) {
-    throw new Error(`Manifest files missing from expected-target inventory: ${missingInventory.join(', ')}`);
-  }
-  const missingManifest = inventory.filter((file) => !manifest.includes(file));
-  if (missingManifest.length > 0) {
-    throw new Error(`Expected-target files missing from manifest: ${missingManifest.join(', ')}`);
-  }
+  const missing = manifest.filter((file) => !inventory.includes(file));
+  if (missing.length > 0) throw new Error(`Files missing from expected-target inventory: ${missing.join(', ')}`);
+  const extra = inventory.filter((file) => !manifest.includes(file));
+  if (extra.length > 0) throw new Error(`Expected-target files missing from manifest: ${extra.join(', ')}`);
 }
 
 /**

@@ -82,6 +82,8 @@ for (const invalid of [
 }
 
 it('requires the manifest and target inventory to agree in both directions', () => {
+  for (const files of [[source, source], ['outside.ts']])
+    expect(check([{}], 0, files).stderr).toContain(`Invalid LemmaScript manifest ${manifest}`);
   expect(check([{}], 0, [source, 'src/other.ts']).stderr).toContain('missing from expected-target inventory');
   fixture(({write, execute}) => {
     write(inventory, JSON.stringify({[source]: ['First'], 'src/other.ts': ['Other']}));

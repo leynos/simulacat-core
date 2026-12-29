@@ -74,7 +74,7 @@ function endsExpression(before) {
 
 /** lsc emits a signature at column zero and opens its body on a separate line. */
 function inHeader(line, active) {
-  return active ? !line.trimStart().startsWith('{') : /^(?:lemma|function|method|predicate)\b/.test(line);
+  return active ? line.trimEnd() !== '{' : /^(?:lemma|function|method|predicate)\b/.test(line);
 }
 
 /** Reject executable lines inserted between a generated signature and its body. */
