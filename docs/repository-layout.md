@@ -15,7 +15,10 @@ The [architecture](architecture.md) describes runtime boundaries; the
 - `repository-mock-data/` contains JSON fixture data used by the simulator.
 - `schema/` contains the bundled REST and GraphQL schemas; see its
   [README](../schema/README.md).
-- `tools/` contains the local Oxlint plugin.
+- `tools/` contains the local `oxlint-plugin-df12` and the isolated
+  `tools/prove/` workspace.
+- `proofs/` contains Dafny companions and `expected-targets.json`.
+  `lemmascript.json` and `LemmaScript-files.txt` configure verification.
 - `example/` contains the TypeScript example server.
 - `bin/` contains the Node CLI entry points for `simulacat-core` and
   `simulacat-core-seeded`.
