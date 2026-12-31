@@ -3,16 +3,18 @@
 ## Who should read this
 
 This guide covers the planned minor release for teams testing GitHub issue
-comments or pull request review replies. Existing simulations need no changes.
-The new features are opt-in. There are no breaking changes to existing calls.
+comments, pull request review replies, and repository activity over GraphQL.
+Existing simulations need no changes. The new features are opt-in. There are no
+breaking changes to existing calls.
 
 ## Impact at a glance
 
-| Obligation        | Change                                                             |
-| ----------------- | ------------------------------------------------------------------ |
-| Review if enabled | Disable upstream HTTP tracing before using protected simulations.  |
-| Optional          | Supply `comments` to seed conversations or simulate failed writes. |
-| Optional          | Supply `onRequest` to collect redacted response events.            |
+| Obligation        | Change                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| Review if enabled | Disable upstream HTTP tracing before using protected simulations.   |
+| Optional          | Supply `comments` to seed conversations or simulate failed writes.  |
+| Optional          | Supply `onRequest` to collect redacted response events.             |
+| Optional          | Query issue, pull request, and reachable commit history in GraphQL. |
 
 ## 1. Check tracing settings
 
@@ -50,6 +52,20 @@ standalone helper counters for HTTP activity. Use the same seeded identities in
 each layer. Prefer `simulation` to coordinate these settings and activate
 protected logging.
 
+## 5. Read repository activity
+
+GraphQL repository reads now expose issue and pull request connections with
+`databaseId`, labels, and authors. Seed an author in `initialState.users` to
+resolve its full profile; an unseeded author is `null`. Existing REST integer
+IDs remain accepted. A GraphQL `databaseId` beyond signed 32-bit `Int` returns
+`null` with a coercion error; choose in-range IDs for GraphQL reads. Use valid
+timestamps for incremental imports. A commit target's `history` walks reachable
+parents and filters inclusive `since` and `until` bounds or an exact file or
+directory `path` before pagination. Use `orderBy: UPDATED_AT` on issue or pull
+request connections to sort before Relay slicing. Invalid time bounds return an
+error. See the
+[repository activity guide](users-guide.md#read-repository-activity-over-graphql).
+
 ## What does not need to change
 
 Callers that omit both options retain existing logging and routing behaviour.
@@ -60,6 +76,7 @@ Repository-only action builders still accept the original table inputs.
 - [ ] Check tracing settings when enabling either option.
 - [ ] Confirm that any seeded author and token mapping names an existing user.
 - [ ] Verify stored replies independently after a simulated failed response.
+- [ ] Seed matching users and valid IDs and timestamps for activity reads.
 
 ## Common errors and fixes
 

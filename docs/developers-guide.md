@@ -439,10 +439,26 @@ logic for their identity, lookup, and relation policy in schemas, key helpers,
 selectors, and shared actions. REST and GraphQL adapters should call those
 helpers rather than re-deriving owner/repo keys locally.
 
+`src/store/activity-query.ts` owns pure ordering and reachable-commit filtering.
+`orderActivity` sorts `UPDATED_AT` before Relay slicing, keeps fixture order
+on ties, and puts malformed timestamps last. `historyCommits` traverses each
+SHA once, accepts a repository-scoped parent lookup and parsed epoch bounds,
+and filters exact file or directory paths before returning newest-first
+results. The GraphQL adapter in `src/graphql/activity.ts` validates time
+strings, applies Relay pagination, and converts seeded authors through the
+request-bound user projector. It returns `null` for an unseeded author because
+`Actor.url` and `Actor.resourcePath` are non-null. Issue and pull request
+schemas keep REST-compatible integer IDs. GraphQL's nullable `databaseId: Int`
+returns `null` and a coercion error for values outside the signed 32-bit range.
+Commit filenames retain significant whitespace for exact path queries.
+
 The current entity model is intentionally narrow. It supports early read
-surfaces for refs, commits, issues, and pull requests. Do not expand it into
-reviews, labels, timelines, mergeability, checks, or actor-aware permissions
-without updating the relevant roadmap item and design documentation.
+surfaces for refs, commits, issues, pull requests, and fixture-only issue and
+pull request labels. The latter are embedded names, not the mutable
+repository-scoped label entities planned in roadmap step 1.5 and the
+[repository label design](architecture.md#repository-label-slice). Do not add
+reviews, timelines, mergeability, checks, or actor-aware permissions without
+updating the relevant roadmap item and design documentation.
 
 ### Shared write actions
 

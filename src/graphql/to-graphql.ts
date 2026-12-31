@@ -44,7 +44,7 @@ function makeConverterMap(
     Repository: (entity) => convertRepositoryToGraphql(simulationStore, entity, toGraphql, baseUrls),
     Ref: (entity) => convertRefToGraphql(simulationStore, entity, toGraphql),
     Commit: (entity) => convertCommitToGraphql(simulationStore, entity, baseUrls),
-    Issue: (entity) => convertIssueToGraphql(simulationStore, entity, baseUrls),
+    Issue: (entity) => convertIssueToGraphql(simulationStore, entity, toGraphql, baseUrls),
     PullRequest: (entity) => convertPullRequestToGraphql(simulationStore, entity, toGraphql, baseUrls)
   };
 }

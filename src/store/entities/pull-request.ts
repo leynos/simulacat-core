@@ -1,4 +1,5 @@
 /** @file GitHub pull request fixture schema and canonical pull request keys. */
+import {labelSchema} from './label.ts';
 import {z} from 'zod';
 import {ENTITY_ID_OFFSETS} from '../entity-id-offsets.ts';
 import {defaultTimestamp} from './defaults.ts';
@@ -128,6 +129,8 @@ export const githubPullRequestSchema = z
     body: z.string().optional().default(''),
     /** Whether the pull request is still a draft. */
     draft: z.boolean().optional().default(false),
+    /** Labels attached to this fixture, in connection order. */
+    labels: z.array(labelSchema).optional(),
     user: z
       .object({
         /** Username of the account that opened the pull request. */

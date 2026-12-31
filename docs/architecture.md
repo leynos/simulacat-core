@@ -32,7 +32,8 @@ state store, then exposes that state through REST and GraphQL surfaces.
 - `src/store/entities/branch.ts`
   Defines `githubBranchSchema`, `GitHubBranch`, and `branchStoreKey`.
 - `src/store/entities/commit.ts`
-  Defines `githubCommitSchema`, `GitHubCommit`, and `commitStoreKey`.
+  Defines `githubCommitSchema`, `GitHubCommit`, and `commitStoreKey`. Optional
+  `files` metadata records changed paths for history filtering.
 - `src/store/entities/issue.ts`
   Defines `githubIssueSchema`, `GitHubIssue`, and `issueStoreKey`.
 - `src/store/entities/installation.ts`
@@ -48,9 +49,9 @@ state store, then exposes that state through REST and GraphQL surfaces.
   Defines `githubRepositorySchema`, `GitHubRepository`, and
   `repositoryStoreKey`.
 - `src/store/entities/label.ts`
-  Planned early vertical-slice module for repository labels. It will define a
-  repository-scoped `GitHubLabel`, canonical `labelStoreKey`, URL defaults, and
-  fixture parsing once roadmap step 1.5 lands.
+  Defines `labelSchema` for embedded issue and pull request fixture labels.
+  Roadmap step 1.5 will add the separate repository-scoped `GitHubLabel`,
+  canonical `labelStoreKey`, URL defaults, and mutable label routes.
 - `src/store/keys.ts`
   Re-exports canonical key helpers and parsing helpers for repositories,
   branches, blobs, refs, commits, issues, pull requests, and future repository
@@ -119,6 +120,10 @@ state store, then exposes that state through REST and GraphQL surfaces.
 - `src/graphql/handler.ts`
   Loads the GraphQL SDL, builds the Yoga handler, and registers the custom
   media-type parser plugin.
+- `src/graphql/activity.ts`
+  Defines activity and history argument types, validates history time strings,
+  applies Relay pagination to store query results, and projects seeded authors
+  for the request.
 - `src/graphql/relay.ts`
   Defines `applyRelayPagination` and the associated cursor-pagination types.
 - `src/graphql/resolvers.ts`
@@ -166,6 +171,18 @@ Selectors provide the higher-level joins the handlers need:
 - ref, commit, issue, and pull request lookup scoped by owner and repository
 - shallow commit reachability from a seeded ref
 - pull request relation lookup for base refs, head refs, and linked issues
+
+Repository activity ordering and reachable-commit history filtering live in
+`src/store/activity-query.ts`. The store helper accepts a scoped parent lookup
+and parsed epoch bounds, then returns filtered, ordered entities. GraphQL
+validates time strings and applies Relay pagination and request-bound
+projections after that query; REST may reuse the same domain selection without
+importing GraphQL types.
+
+Commit history uses explicit `files` metadata and committer timestamps. It
+walks seeded parent links once per SHA, applies inclusive time and exact file
+or directory filters, and sorts before pagination. It does not reconstruct
+trees or follow renames. These limits keep the fixture model explicit.
 
 The early collaboration slices are deliberately narrow. They model enough state
 for REST and GraphQL reads to agree on refs, commits, issues, and pull
@@ -288,9 +305,11 @@ update behaviour. The label slice should remain narrow:
 - mutable label routes accept ordinary local Authorization headers by default
   without token validation.
 
-Issue label assignment is later work. It should reuse the repository label
-entity rather than adding a second label representation under issue
-collaboration.
+Issue and pull request fixtures may embed `labelSchema` names for read-only
+GraphQL label connections. This does not create repository label entities or
+mutable assignment. Roadmap step 1.5 will add the repository-scoped label
+entity; later assignment should refer to that entity rather than perpetuate the
+embedded fixture representation.
 
 ## Simulator control APIs
 
