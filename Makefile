@@ -1,4 +1,4 @@
-.PHONY: all fmt check-fmt typecheck docs-check lint biomejs oxlint test \
+.PHONY: all fmt check-fmt typecheck docs-check lint biomejs oxlint test yamllint actionlint \
 	build clean generate markdownlint nixie spelling
 
 # `make fmt` fixes Markdown in place, so the linter has to be a real
@@ -41,7 +41,7 @@ typecheck:
 docs-check: typecheck
 	bun run docs:check
 
-lint: biomejs oxlint
+lint: biomejs oxlint yamllint actionlint
 
 biomejs:
 	bun run lint
@@ -69,3 +69,14 @@ spelling: ## Enforce en-GB-oxendict spelling and shared phrase corrections
 
 nixie:
 	nixie --no-sandbox
+
+YAMLLINT ?= yamllint
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)
