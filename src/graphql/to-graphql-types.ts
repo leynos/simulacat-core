@@ -197,6 +197,11 @@ export interface GraphQLData {
     mergedAt: string | null;
     state: PullRequestState;
     isDraft: boolean;
+    mergeable: string;
+    mergeStateStatus: string;
+    commits: (
+      args: PageArgs
+    ) => Page<{commit: {oid: string; authors: (args: PageArgs) => Page<{user: GraphQLData['User'] | null}>}}>;
     baseRefName: string;
     baseRefOid: string;
     headRefName: string;

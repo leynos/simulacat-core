@@ -250,3 +250,55 @@ test('history sorts matching commits before cursor slicing and honours inclusive
     await server.ensureClose();
   }
 });
+
+test('pages pull request commits and preserves unlinked authors independently of conflict status', async () => {
+  const initialState = {
+    ...activityState,
+    pullRequests: activityState.pullRequests.map((pull) => ({
+      ...pull,
+      mergeable: true,
+      mergeable_state: 'blocked' as const,
+      commit_authors: [
+        {sha: 'parent', logins: ['ada', null]},
+        {sha: 'side', logins: ['absent']}
+      ]
+    }))
+  };
+  const server = await simulation({initialState}).listen({port: 0, host: '127.0.0.1'});
+  try {
+    const result = await graphql(
+      `query {
+      repository(owner: "acme", name: "demo") {
+        pullRequest(number: 3) {
+          mergeable mergeStateStatus autoMergeRequest { enabledAt mergeMethod }
+          first: commits(first: 1) {
+            totalCount pageInfo {hasNextPage endCursor}
+            nodes {commit {oid authors(first: 1) {totalCount nodes {user {login}}}}}
+          }
+          next: commits(first: 1, after: "0") {
+            nodes {commit {oid authors(first: 1) {nodes {user {login}}}}}
+          }
+        }
+      }
+    }`,
+      {baseUrl: `http://127.0.0.1:${server.port}`}
+    );
+    expect(result).toEqual({
+      repository: {
+        pullRequest: {
+          mergeable: 'MERGEABLE',
+          mergeStateStatus: 'BLOCKED',
+          autoMergeRequest: null,
+          first: {
+            totalCount: 2,
+            pageInfo: {hasNextPage: true, endCursor: '0'},
+            nodes: [{commit: {oid: 'parent', authors: {totalCount: 2, nodes: [{user: {login: 'ada'}}]}}}]
+          },
+          next: {nodes: [{commit: {oid: 'side', authors: {nodes: [{user: null}]}}}]}
+        }
+      }
+    });
+  } finally {
+    await server.ensureClose();
+  }
+});

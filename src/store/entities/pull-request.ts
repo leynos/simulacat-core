@@ -4,6 +4,14 @@ import {z} from 'zod';
 import {ENTITY_ID_OFFSETS} from '../entity-id-offsets.ts';
 import {defaultTimestamp} from './defaults.ts';
 
+const authorLogin = z.string().trim().min(1).nullable();
+const commitAuthorsSchema = z.object({
+  /** Object identifier returned as GraphQL Commit.oid. */
+  sha: z.string().trim().min(1),
+  /** Author accounts in credit order, with null for an unlinked identity. */
+  logins: z.array(authorLogin)
+});
+
 const pullRequestStateSchema = z.enum(['open', 'closed', 'merged']);
 
 type PullRequestStoreKeyInput = {
@@ -151,6 +159,12 @@ export const githubPullRequestSchema = z
     merged_at: z.string().nullable().optional(),
     /** Whether the pull request can be merged without conflicts, or `null` if unknown. */
     mergeable: z.boolean().nullable().optional().default(null),
+    /** Merge policy is independent of whether the branch conflicts. */
+    mergeable_state: z
+      .enum(['behind', 'blocked', 'clean', 'dirty', 'draft', 'has_hooks', 'unknown', 'unstable'])
+      .optional(),
+    /** Ordered PR membership and accounts, independent of default branch history. */
+    commit_authors: z.array(commitAuthorsSchema).optional(),
     /** REST API URL for the pull request. */
     url: z.string().optional(),
     /** Web URL for viewing the pull request. */
